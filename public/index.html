@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rift Stats</title>
+  <meta name="description" content="Fast, ad-free League of Legends stats.">
+  <link rel="preconnect" href="https://ddragon.leagueoflegends.com">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/">Rift<span>Stats</span></a>
+    <div class="search">
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Champion or Riot ID (Name#TAG)" aria-label="Search champions or players">
+      <kbd>/</kbd>
+      <ul id="suggest" role="listbox" hidden></ul>
+    </div>
+    <select id="platform" aria-label="Region"></select>
+  </header>
+  <div id="banner" hidden></div>
+  <main id="view" aria-live="polite"><p class="muted pad">Loading…</p></main>
+  <footer>
+    Rift Stats isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+    involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or
+    registered trademarks of Riot Games, Inc.
+  </footer>
+</body>
+</html>

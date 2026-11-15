@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rift-stats",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-01",
+
+  // The site itself: plain static files served from Cloudflare's edge.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+
+  // Replace database_id with the id printed by `npx wrangler d1 create rift-stats`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rift-stats",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // The crawler: runs once a minute.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "vars": {
+    // Which server to crawl (na1, euw1, eun1, kr, br1, la1, la2, jp1, oc1, tr1, ru, me1, sg2, tw2, vn2).
+    "PLATFORM": "na1",
+    // Matches ingested per cron run. 3/min keeps D1 writes inside the free tier (~100k rows/day).
+    "MATCHES_PER_RUN": "3",
+    // Hard cap on Riot API calls per run, leaving room in a dev key's limit for player lookups.
+    "MAX_RIOT_CALLS_PER_RUN": "10"
+  },
+
+  "observability": { "enabled": true }
+}

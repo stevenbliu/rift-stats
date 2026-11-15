@@ -1,0 +1,21 @@
+{
+  "name": "rift-stats",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "db:migrate:local": "wrangler d1 migrations apply rift-stats --local",
+    "db:migrate:remote": "wrangler d1 migrations apply rift-stats --remote",
+    "sample": "node scripts/sample-data.mjs && wrangler d1 execute rift-stats --local --file=sample-data.sql",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261113.1",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.40.0"
+  }
+}

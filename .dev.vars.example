@@ -1,0 +1,3 @@
+# Copy to .dev.vars and paste your key from https://developer.riotgames.com
+# Leave it out to run in sample mode (fake player data, crawler off).
+RIOT_API_KEY=RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
