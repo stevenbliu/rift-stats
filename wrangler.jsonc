@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "rift-stats",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "faec6814-aa11-4b6b-9451-f69f4e88e7be",
       "migrations_dir": "migrations"
     }
   ],

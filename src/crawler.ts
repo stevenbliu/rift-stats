@@ -8,7 +8,7 @@
 import type { Env } from "./env";
 import { getMeta, setMeta } from "./db";
 import {
-  BudgetExhausted, PLATFORMS, RateLimitedError, RiotClient, platformHost, regionHost,
+  BudgetExhausted, PLATFORMS, RateLimitedError, RiotApiError, RiotClient, platformHost, regionHost,
 } from "./riot";
 import {
   TIERS, type MatchDto, type Tier, type Totals, applyRow, comparePatch, emptyTotals, extractMatch, parseDetail,
@@ -17,6 +17,8 @@ import {
 const RECRAWL_AFTER_MS = 12 * 60 * 60 * 1000; // revisit a player at most twice a day
 const MATCH_WINDOW_SEC = 4 * 24 * 60 * 60; // only queue games from the last 4 days
 const IDS_PER_PLAYER = 20;
+const KEY_INVALID_BACKOFF_MS = 60 * 60 * 1000;
+const REFILL_ATTEMPTS = 3;
 const APEX_SLICE = 200; // Master can have thousands of players; seed a slice at a time
 const DIVISIONS = ["I", "II", "III", "IV"];
 const APEX: Partial<Record<Tier, string>> = {
@@ -50,7 +52,10 @@ export async function crawl(env: Env, now = Date.now()): Promise<CrawlResult> {
   try {
     let pending = await nextPending(env.DB, perRun);
     if (pending.length < perRun) {
-      await refill(env, riot, routes.match, now, result);
+      // Many ladder players haven't played recently, so try a few (each from the next tier) before giving up.
+      for (let attempt = 0; attempt < REFILL_ATTEMPTS && result.queued === 0; attempt++) {
+        await refill(env, riot, routes.match, now, result);
+      }
       pending = await nextPending(env.DB, perRun);
     }
     for (const p of pending) {
@@ -62,6 +67,10 @@ export async function crawl(env: Env, now = Date.now()): Promise<CrawlResult> {
       result.stopped = e.message;
     } else if (e instanceof BudgetExhausted) {
       result.stopped = e.message;
+    } else if (e instanceof RiotApiError && (e.status === 401 || e.status === 403)) {
+      // Dev keys expire every 24h. Pause for an hour instead of failing every minute.
+      await setMeta(env.DB, "backoff_until", String(now + KEY_INVALID_BACKOFF_MS));
+      result.stopped = `Riot API key rejected (${e.status}); paused for 1 hour. Update it with: npx wrangler secret put RIOT_API_KEY`;
     } else {
       throw e;
     }

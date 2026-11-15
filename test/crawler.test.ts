@@ -129,6 +129,27 @@ describe("crawler", () => {
     expect(r2.skipped).toMatch(/backoff/);
   });
 
+  it("tries another player when the first has no recent games", async () => {
+    let idCalls = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/ids")) {
+        idCalls++;
+        if (idCalls === 1) return new Response("[]", { status: 200 });
+      }
+      return fakeRiot(url);
+    });
+    const r = await crawl(env, 1_000_000_000_000);
+    expect(idCalls).toBe(2);
+    expect(r).toMatchObject({ seeded: 2, queued: 4, ingested: 3 }); // IRON player was idle, BRONZE player had games
+  });
+
+  it("pauses for an hour when the key is rejected", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
+    const r = await crawl(env, 1_000_000_000_000);
+    expect(r.stopped).toMatch(/key rejected/);
+    expect(q("SELECT value FROM meta WHERE key = 'backoff_until'")[0].value).toBe(String(1_000_000_000_000 + 3_600_000));
+  });
+
   it("respects the per-run call budget", async () => {
     const r = await crawl({ ...env, MAX_RIOT_CALLS_PER_RUN: "2" }, 1_000_000_000_000);
     expect(r.calls).toBe(2);
