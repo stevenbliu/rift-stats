@@ -80,7 +80,7 @@ Cloudflare Workers Builds watches `main`: every push runs the checks, applies ne
 - Build command: `npm run check`
 - Deploy command: `npm run deploy:ci`
 - Build watch paths, exclude: `*.md`, `test/*`
-- API token: create a new one, then add **Account → D1 → Edit** to it under My Profile → API Tokens (migrations need it; the generated token doesn't have it)
+- API token: create a new one (it needs D1 Edit for migrations, which the generated token includes)
 
 A deploy restarts the crawler, which refetches matches it hadn't saved yet (up to `FLUSH_MINUTES`). Secrets such as `RIOT_API_KEY` stay on the Worker and are not part of a deploy.
 
