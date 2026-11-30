@@ -1,8 +1,9 @@
 // Runs the real crawler against an in-memory SQLite database (same SQL as D1) and a fake Riot API.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crawl } from "../src/crawler";
+import { CrawlEngine } from "../src/crawler";
+import { handleApi } from "../src/api";
 import type { Env } from "../src/env";
 import type { MatchDto, ParticipantDto } from "../src/stats";
 
@@ -48,25 +49,21 @@ function match(id: string, opts: { queueId?: number; champOffset?: number } = {}
   }));
   return {
     metadata: { matchId: id, participants: parts.map((p) => p.puuid) },
-    info: { queueId: opts.queueId ?? 420, gameVersion: "16.22.1.1", gameDuration: 1700, participants: parts },
+    info: { queueId: opts.queueId ?? 420, gameVersion: "16.22.1.1", gameDuration: 1700, participants: parts, teams: [{ teamId: 100, bans: [{ championId: 7 }] }] },
   };
 }
 
 let calls: string[] = [];
-let rateLimitNext = false;
 function fakeRiot(url: string): Response {
   calls.push(url);
-  if (rateLimitNext) {
-    rateLimitNext = false;
-    return new Response("", { status: 429, headers: { "Retry-After": "30" } });
-  }
   const u = new URL(url);
   const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
-  if (u.pathname.includes("/challengerleagues/")) return json({ entries: [{ puuid: "c1" }, { puuid: "c2" }] });
-  if (u.pathname.includes("/league/v4/entries/RANKED_SOLO_5x5/")) return json([{ puuid: `${u.pathname.split("/")[6]}-a` }]);
-  if (u.pathname.endsWith("/ids")) return json(["NA1_1", "NA1_2", "NA1_3", "NA1_ARAM"]);
+  if (u.pathname.includes("/challengerleagues/")) return json({ entries: [{ puuid: "c2", leaguePoints: 900 }, { puuid: "c1", leaguePoints: 1500 }] });
+  if (u.pathname.includes("/grandmasterleagues/")) return json({ entries: [{ puuid: "g1", leaguePoints: 700 }] });
+  if (u.pathname.includes("/masterleagues/")) return json({ entries: [{ puuid: "m1", leaguePoints: 50 }] });
+  if (u.pathname.endsWith("/ids")) return json(["NA1_1", "NA1_2", "NA1_3", "NA1_0"]);
   const m = u.pathname.match(/\/matches\/(NA1_\w+)$/);
-  if (m) return json(m[1] === "NA1_ARAM" ? match(m[1], { queueId: 450 }) : match(m[1], { champOffset: Number(m[1].slice(4)) }));
+  if (m) return json(m[1] === "NA1_0" ? match(m[1], { queueId: 450 }) : match(m[1], { champOffset: Number(m[1].slice(4)) }));
   return new Response("", { status: 404 });
 }
 
@@ -74,85 +71,421 @@ let sqlite: DatabaseSync;
 let env: Env;
 beforeEach(() => {
   sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  const dir = new URL("../migrations/", import.meta.url);
+  for (const f of readdirSync(dir).sort()) sqlite.exec(readFileSync(new URL(f, dir), "utf8"));
   env = {
     DB: d1(sqlite), ASSETS: {} as Fetcher, RIOT_API_KEY: "test", PLATFORM: "na1",
-    MATCHES_PER_RUN: "3", MAX_RIOT_CALLS_PER_RUN: "10",
+    CRAWLER: {} as Env["CRAWLER"], FLUSH_MINUTES: "30",
   };
   calls = [];
-  rateLimitNext = false;
   vi.stubGlobal("fetch", async (url: string) => fakeRiot(url));
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const T = 1_000_000_020_000;
+const MIN = 60_000;
+const TICK = 8_000;
+const HOUR = 60 * MIN;
 const q = (sql: string) => sqlite.prepare(sql).all() as any[];
+const meta = (key: string) => q(`SELECT value FROM meta WHERE key = '${key}'`)[0]?.value;
+const state = (p = "na1") => JSON.parse(q(`SELECT data FROM crawl_state WHERE platform = '${p}'`)[0].data);
+const summary = (p = "na1") => JSON.parse(q(`SELECT data FROM summaries WHERE platform = '${p}'`)[0].data);
+const visited = () => calls.filter((c) => c.includes("/ids")).map((c) => c.match(/by-puuid\/(\w+)/)![1]);
+const idle = (url: string) => (url.includes("/ids") ? (calls.push(url), new Response("[]")) : fakeRiot(url));
 
 describe("crawler", () => {
   it("does nothing in sample mode", async () => {
-    const r = await crawl({ ...env, RIOT_API_KEY: undefined });
+    const r = await new CrawlEngine({ ...env, RIOT_API_KEY: undefined }).tick(T);
     expect(r.skipped).toMatch(/sample/);
     expect(calls).toHaveLength(0);
   });
 
-  it("seeds a tier, queues matches and ingests them", async () => {
-    const r = await crawl(env, 1_000_000_000_000);
-    expect(r).toMatchObject({ seeded: 1, queued: 4, ingested: 3 });
-    expect(q("SELECT puuid, tier FROM players")).toEqual([{ puuid: "IRON-a", tier: "IRON" }]);
-    expect(q("SELECT matches FROM patch_totals")).toEqual([{ matches: 3 }]);
-    expect(q("SELECT SUM(games) g FROM champ_stats")[0].g).toBe(30);
-    expect(q("SELECT value FROM meta WHERE key = 'latest_patch'")[0].value).toBe("16.22");
+  it("starts with the highest-LP Challenger, counts their matches and saves them", async () => {
+    const r = await new CrawlEngine(env).tick(T);
+    expect(r).toMatchObject({ queued: 4, ingested: 3, ignored: 1, saved: "na1" }); // the ignored one is an ARAM game
+    expect(visited()).toEqual(["c1", "c2", "g1", "m1"]);
+    expect(state().ladder.map((p: any) => p[0])).toEqual(["c1", "c2", "g1", "m1"]);
+    expect(meta("latest_patch")).toBe("16.22");
 
-    const top = q("SELECT * FROM champ_stats WHERE champ = 101 AND role = 'TOP'")[0]; // NA1_1: TOP is champ 101
-    expect(top).toMatchObject({ games: 1, wins: 1, tier: "IRON", patch: "16.22" });
-    expect(JSON.parse(top.detail)).toEqual({ ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] } });
+    const top = JSON.parse(q("SELECT data FROM champ_data WHERE patch = '16.22' AND champ = 101 AND platform = 'na1'")[0].data);
+    expect(top["TOP|CHALLENGER"]).toEqual({
+      g: 1, w: 1,
+      m: [1, 1700, 1, 1, 1, 100, 9000, 10000, 0, 10, 5, 50000, 0, 1, 0, ...Array(16).fill(0)],
+      d: {
+        ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
+        sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, mx: {}, lv: {},
+      },
+    });
+    expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });
+    expect(summary().cells["101|TOP|CHALLENGER"]).toHaveLength(2 + 15); // page-only metrics left out
+    expect(q("SELECT matches FROM summaries")).toEqual([{ matches: 3 }]);
   });
 
-  it("skips other queues and never counts a match twice", async () => {
-    await crawl(env, 1_000_000_000_000);
-    const r2 = await crawl(env, 1_000_000_060_000);
-    expect(r2).toMatchObject({ ignored: 1 }); // the ARAM game
-    expect(q("SELECT COUNT(*) n FROM pending_matches")[0].n).toBe(0);
-
-    // Next tier's player returns the same match ids: nothing new should be queued or counted.
-    const r3 = await crawl(env, 1_000_000_120_000);
-    expect(r3.queued).toBe(0);
-    expect(q("SELECT matches FROM patch_totals")).toEqual([{ matches: 3 }]);
-    expect(q("SELECT COUNT(*) n FROM matches")[0].n).toBe(4);
+  it("serves what it saved", async () => {
+    await new CrawlEngine(env).tick(T);
+    const get = async (p: string) => (await handleApi(new Request(`http://x${p}`), env)).json() as any;
+    const list = await get("/api/champions?tier=challenger&server=na1");
+    expect(list).toMatchObject({ patch: "16.22", totalMatches: 3, banMatches: 3, bans: { 7: 3 } });
+    expect(list.champions.find((c: any) => c.champ === 101 && c.role === "TOP")).toMatchObject({ games: 1, wins: 1, m_games: 1, gold: 9000 });
+    expect((await get("/api/champions?tier=challenger&server=kr")).champions).toEqual([]);
+    expect((await get("/api/champions?server=nope")).error).toMatch(/server/);
+    const one = await get("/api/champion?id=101&tier=master_plus");
+    expect(one).toMatchObject({ totalMatches: 3, roles: expect.arrayContaining([expect.objectContaining({ role: "TOP", games: 1 })]) });
+    expect(await get("/api/status")).toMatchObject({ matches: 3, matchesByServer: { na1: 3 }, players: 4, crawler: { lastMatchAt: T } });
   });
 
-  it("backs off after a 429", async () => {
-    rateLimitNext = true;
-    const r = await crawl(env, 1_000_000_000_000);
-    expect(r.stopped).toMatch(/rate limit/);
-    expect(q("SELECT value FROM meta WHERE key = 'backoff_until'")[0].value).toBe(String(1_000_000_000_000 + 30_000));
-    const r2 = await crawl(env, 1_000_000_010_000);
-    expect(r2.skipped).toMatch(/backoff/);
-  });
-
-  it("tries another player when the first has no recent games", async () => {
-    let idCalls = 0;
+  it("batches many matches into few writes", async () => {
+    // Every visit finds 20 new games; all ten champions are the same each time.
+    let n = 0;
     vi.stubGlobal("fetch", async (url: string) => {
-      if (url.includes("/ids")) {
-        idCalls++;
-        if (idCalls === 1) return new Response("[]", { status: 200 });
-      }
+      if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: 20 }, () => `NA1_${++n}`)));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
+    });
+    const e = new CrawlEngine(env);
+    const firstSave = (await e.tick(T)).ingested;
+    const writes = () => Number(q("SELECT total_changes() n")[0].n);
+    const before = writes();
+    let ingested = 0, t = T;
+    while (t < T + 29 * MIN) ingested += (await e.tick((t += TICK))).ingested;
+    expect(writes()).toBe(before); // nothing written between saves
+    expect(ingested).toBeGreaterThan(50);
+    ingested += (await e.tick(T + 31 * MIN)).ingested;
+    expect(writes() - before).toBeLessThanOrEqual(13); // 10 champions, summary, progress
+    expect(q("SELECT matches FROM summaries")[0].matches).toBe(ingested + firstSave);
+  });
+
+  it("stays within the rate limit for a region", async () => {
+    let n = 0, made = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      made++;
+      if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: 20 }, () => `NA1_${++n}`)));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
+    });
+    const e = new CrawlEngine({ ...env, RIOT_CALLS_PER_2MIN: "30" });
+    for (let t = T; t < T + 2 * MIN; t += TICK) expect((await e.tick(t)).calls).toBeLessThanOrEqual(15);
+    const first = made;
+    expect(first).toBeLessThanOrEqual(30);
+    await e.tick(T + 2 * MIN + TICK);
+    expect(made).toBeGreaterThan(first);
+  });
+
+  it("never makes more calls per tick than the free plan allows", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: 20 }, () => `NA1_${++n}`)));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
+    });
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,euw1,na1,vn2,eun1,br1" });
+    for (let i = 0; i < 4; i++) expect((await e.tick(T + i * TICK)).calls).toBeLessThanOrEqual(48);
+  });
+
+  it("returns to Challengers soonest and skips those not due", async () => {
+    vi.stubGlobal("fetch", async (url: string) => idle(url));
+    const e = new CrawlEngine(env);
+    await e.tick(T);
+    expect(visited()).toEqual(["c1", "c2", "g1", "m1"]);
+    expect((await e.tick(T + TICK)).calls).toBe(0); // nobody due, nothing refetched
+    await e.tick(T + 2 * HOUR);
+    expect(visited().slice(4)).toEqual(["c1", "c2"]);
+    await e.tick(T + 4 * HOUR);
+    expect(visited().slice(6)).toEqual(["c1", "c2", "g1"]);
+  });
+
+  it("only asks for games since the last visit", async () => {
+    vi.stubGlobal("fetch", async (url: string) => idle(url));
+    const e = new CrawlEngine(env);
+    await e.tick(T);
+    await e.tick(T + 5 * HOUR);
+    const starts = calls.filter((c) => c.includes("/by-puuid/c1/")).map((c) => Number(new URL(c).searchParams.get("startTime")));
+    expect(starts).toEqual([(T - 72 * HOUR) / 1000, (T - 2 * HOUR) / 1000]);
+  });
+
+  it("fetches the best player's matches first", async () => {
+    const queue = [["NA1_1", 0, 50], ["NA1_2", 2, 201500], ["NA1_3", 1, 100700]].map(([id, rank, prio]) => ({ id, rank, prio, tries: 0 }));
+    sqlite.prepare("INSERT INTO crawl_state (platform, data, saved_at) VALUES ('na1', ?, ?)").run(JSON.stringify({ queue, apexAt: T, masterAt: T }), T);
+    await new CrawlEngine(env).tick(T);
+    expect(calls.map((c) => c.split("/").pop()).filter((c) => c !== "timeline")).toEqual(["NA1_2", "NA1_3", "NA1_1"]);
+  });
+
+  it("covers several servers and keeps their stats apart", async () => {
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr, euw1,na1,bogus" });
+    const saved = [];
+    for (let i = 0; i < 3; i++) saved.push((await e.tick(T + i * TICK)).saved);
+    expect(saved.sort()).toEqual(["euw1", "kr", "na1"]); // one save per tick
+    expect(calls.some((c) => c.startsWith("https://kr.api"))).toBe(true);
+    expect(calls.some((c) => c.startsWith("https://asia.api") && c.includes("/ids"))).toBe(true);
+    expect(q("SELECT platform, matches FROM summaries ORDER BY platform")).toEqual(
+      ["euw1", "kr", "na1"].map((platform) => ({ platform, matches: 3 })));
+  });
+
+  it("never counts a match twice, even after a restart", async () => {
+    await new CrawlEngine(env).tick(T);
+    const again = new CrawlEngine(env); // fresh memory, same database
+    const r = await again.tick(T + 3 * HOUR); // Challengers due again, same match ids come back
+    expect(visited().filter((p) => p === "c1")).toHaveLength(2);
+    expect(r).toMatchObject({ queued: 0, ingested: 0 });
+    expect(summary().totals.CHALLENGER.matches).toBe(3);
+  });
+
+  it("refetches unsaved matches after a restart", async () => {
+    sqlite.prepare("INSERT INTO crawl_state (platform, data, saved_at) VALUES ('na1', '{}', ?)").run(T - MIN);
+    expect(await new CrawlEngine(env).tick(T)).toEqual(expect.not.objectContaining({ saved: expect.anything() })); // not due, then lost
+    const e = new CrawlEngine(env);
+    expect(await e.tick(T + MIN)).toMatchObject({ ingested: 3 });
+    expect((await e.tick(T + 30 * MIN)).saved).toBe("na1");
+    expect(summary().totals.CHALLENGER.matches).toBe(3);
+  });
+
+  it("goes back to the saved progress when a save fails", async () => {
+    const e = new CrawlEngine(env);
+    const real = env.DB.batch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    env.DB.batch = async () => { throw new Error("D1 down"); };
+    await e.tick(T);
+    env.DB.batch = real;
+    expect((await e.tick(T + MIN)).calls).toBe(0); // waits before trying again
+    const r = await e.tick(T + 6 * MIN);
+    expect(r).toMatchObject({ ingested: 3, saved: "na1" });
+    expect(summary().totals.CHALLENGER.matches).toBe(3);
+  });
+
+  it("adds to what is already saved", async () => {
+    sqlite.prepare("INSERT INTO champ_data VALUES ('16.22', 101, 'na1', ?)").run(JSON.stringify({ "TOP|CHALLENGER": { g: 4, w: 1, d: { ks: { 8010: [4, 1] } } } }));
+    sqlite.prepare("INSERT INTO summaries VALUES ('16.22', 'na1', 9, ?)").run(JSON.stringify({ cells: { "101|TOP|CHALLENGER": [4, 1] }, totals: { CHALLENGER: { matches: 9 } } }));
+    await new CrawlEngine(env).tick(T);
+    const cell = JSON.parse(q("SELECT data FROM champ_data WHERE champ = 101")[0].data)["TOP|CHALLENGER"];
+    expect(cell).toMatchObject({ g: 5, w: 2, d: { ks: { 8010: [5, 2] }, sp: { "4-14": [1, 1] } } });
+    expect(cell.m[0]).toBe(1); // metrics only for the new game
+    expect(summary().cells["101|TOP|CHALLENGER"].slice(0, 3)).toEqual([5, 2, 1]);
+    expect(summary().totals.CHALLENGER).toEqual({ matches: 12, banMatches: 3, bans: { 7: 3 } });
+  });
+
+  it("skips games from before the newest patch", async () => {
+    sqlite.exec("INSERT INTO meta VALUES ('latest_patch', '16.23')");
+    expect(await new CrawlEngine(env).tick(T)).toMatchObject({ ingested: 0, ignored: 4 });
+    expect(meta("latest_patch")).toBe("16.23");
+  });
+
+  it("backs off one region after a 429 and carries on with the others", async () => {
+    let limited = true;
+    vi.stubGlobal("fetch", async (url: string) =>
+      limited && url.includes("//na1.") ? new Response("", { status: 429, headers: { "Retry-After": "30" } }) : fakeRiot(url));
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "na1,kr" });
+    const r = await e.tick(T);
+    expect(r.ingested).toBe(3); // kr
+    expect(r.stopped).toEqual([expect.stringMatching(/americas: .*rate limit/)]);
+    limited = false;
+    calls = [];
+    await e.tick(T + 10_000);
+    expect(calls.some((c) => c.includes("//na1.") || c.includes("//americas."))).toBe(false);
+    expect((await e.tick(T + 30_000)).ingested).toBe(3); // na1
+  });
+
+  it("pauses for an hour when the key is rejected, and keeps what it had", async () => {
+    const e = new CrawlEngine(env);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
+    expect((await e.tick(T)).stopped[0]).toMatch(/key rejected/);
+    expect(meta("backoff_until")).toBe(String(T + HOUR));
+    expect(e.paused(T + MIN)).toBe(true);
+    vi.stubGlobal("fetch", async (url: string) => fakeRiot(url));
+    expect((await e.tick(T + MIN)).skipped).toMatch(/rejected/);
+    expect((await new CrawlEngine(env).tick(T + MIN)).skipped).toMatch(/rejected/); // also after a restart
+    expect(await e.tick(T + HOUR)).toMatchObject({ ingested: 3 });
+    expect(meta("rejected_key")).toBe("");
+  });
+
+  it("resumes at once when a rejected key is replaced", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
+    await new CrawlEngine(env).tick(T);
+    vi.stubGlobal("fetch", async (url: string) => fakeRiot(url));
+    expect((await new CrawlEngine({ ...env, RIOT_API_KEY: "new" }).tick(T + MIN)).ingested).toBe(3);
+    expect(meta("rejected_key")).toBe("");
+  });
+
+  it("ignores a pause left behind by the previous version", async () => {
+    sqlite.exec(`INSERT INTO meta VALUES ('backoff_until', '${T + HOUR}')`);
+    expect((await new CrawlEngine(env).tick(T)).ingested).toBe(3);
+  });
+
+  it("doesn't let a match that keeps failing block the queue", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (url.endsWith("/matches/NA1_3") ? new Response("", { status: 500 }) : fakeRiot(url)));
+    const e = new CrawlEngine(env);
+    expect(await e.tick(T)).toMatchObject({ ingested: 2, failed: 1 });
+    expect(await e.tick(T + TICK)).toMatchObject({ failed: 0 }); // not hammered
+    let failed = 1;
+    for (let t = T + 5 * MIN; t < T + 90 * MIN; t += 5 * MIN) failed += (await e.tick(t)).failed;
+    expect(failed).toBe(5);
+    await e.tick(T + 3 * HOUR);
+    expect(state().queue).toEqual([]);
+    expect(Object.values(state().seen).flat()).toContain("NA1_3");
+  });
+
+  it("keeps a match queued through a network error", async () => {
+    let down = true;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (down && /\/matches\/NA1_\d+$/.test(url)) throw new TypeError("connection reset");
       return fakeRiot(url);
     });
-    const r = await crawl(env, 1_000_000_000_000);
-    expect(idCalls).toBe(2);
-    expect(r).toMatchObject({ seeded: 2, queued: 4, ingested: 3 }); // IRON player was idle, BRONZE player had games
+    const e = new CrawlEngine(env);
+    expect((await e.tick(T)).stopped[0]).toMatch(/reach Riot/);
+    down = false;
+    expect((await e.tick(T + TICK)).ingested).toBe(3);
   });
 
-  it("pauses for an hour when the key is rejected", async () => {
-    vi.stubGlobal("fetch", async () => new Response("", { status: 403 }));
-    const r = await crawl(env, 1_000_000_000_000);
-    expect(r.stopped).toMatch(/key rejected/);
-    expect(q("SELECT value FROM meta WHERE key = 'backoff_until'")[0].value).toBe(String(1_000_000_000_000 + 3_600_000));
+  it("fetches the ladder again when player ids belong to another Riot app", async () => {
+    const ladder = [["old1", 2, 999, 0], ["old2", 0, 10, 0]];
+    sqlite.prepare("INSERT INTO crawl_state (platform, data) VALUES ('na1', ?)").run(JSON.stringify({ ladder, apexAt: T, masterAt: T }));
+    vi.stubGlobal("fetch", async (url: string) => (url.includes("/by-puuid/old") ? new Response("", { status: 400 }) : fakeRiot(url)));
+    const r = await new CrawlEngine(env).tick(T);
+    expect(state().ladder.map((p: any) => p[0])).toEqual(["c1", "c2", "g1", "m1"]);
+    expect(r.ingested).toBe(3);
+  });
+});
+
+describe("patches", () => {
+  it("adds up the selected ones", async () => {
+    await new CrawlEngine(env).tick(T); // 16.22
+    const row = q("SELECT data FROM summaries")[0].data, champ = q("SELECT data FROM champ_data WHERE champ = 101")[0].data;
+    sqlite.prepare("INSERT INTO summaries VALUES ('16.21', 'na1', 3, ?)").run(row);
+    sqlite.prepare("INSERT INTO champ_data VALUES ('16.21', 101, 'na1', ?)").run(champ);
+    const get = async (p: string) => (await handleApi(new Request(`http://x/api/${p}`), env)).json() as any;
+    expect(await get("champions?patch=")).toMatchObject({ patch: "16.22", totalMatches: 3 });
+    expect(await get("champions?patch=16.21")).toMatchObject({ patch: "16.21", totalMatches: 3 });
+    expect(await get("champions?patch=16.21,16.22,bogus")).toMatchObject({ patch: "16.22, 16.21", totalMatches: 6, bans: { 7: 6 } });
+    const one = await get("champion?id=101&patch=16.21,16.22");
+    expect(one.roles.find((r: any) => r.role === "TOP").games).toBe(2);
+    expect((await get("champion?id=101&patch=16.21,16.22&server=kr")).roles).toEqual([]);
+  });
+});
+
+describe("clear times", () => {
+  // Each match has two junglers: x1 (team 100, clears at 2:52 from red) and x6 (team 200, dies on the way).
+  const timeline = {
+    info: {
+      participants: Array.from({ length: 10 }, (_, i) => ({ participantId: i + 1, puuid: `x${i}` })),
+      frames: [0, 60_020, 120_040, 180_060, 240_080].map((timestamp, f) => ({
+        timestamp,
+        participantFrames: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, {
+          participantId: i + 1, jungleMinionsKilled: f * 8, minionsKilled: 0, position: { x: 7800, y: 4000 },
+        }])),
+        events: f === 3 ? [
+          { type: "LEVEL_UP", timestamp: 172_431, participantId: 2, level: 4 },
+          { type: "LEVEL_UP", timestamp: 175_000, participantId: 7, level: 4 },
+          { type: "CHAMPION_KILL", timestamp: 150_000, killerId: 1, victimId: 7 },
+        ] : [],
+      })),
+    },
+  };
+  let n = 0;
+  const serve = async (url: string) => {
+    calls.push(url);
+    if (url.endsWith("/timeline")) return new Response(JSON.stringify(timeline));
+    if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: 20 }, () => `NA1_${++n}`)));
+    const m = url.match(/\/matches\/(NA1_\d+)$/);
+    return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
+  };
+  const timelines = () => calls.filter((c) => c.endsWith("/timeline")).length;
+  const matches = () => calls.filter((c) => /\/matches\/NA1_\d+$/.test(c)).length;
+
+  it("spends only its share of calls and saves what it measures", async () => {
+    vi.stubGlobal("fetch", serve);
+    const e = new CrawlEngine(env);
+    let t = T, clears = 0;
+    for (let i = 0; i < 12; i++) clears += (await e.tick((t += TICK))).clears;
+    clears += (await e.tick(T + 40 * MIN)).clears;
+    expect(timelines()).toBeGreaterThan(5);
+    expect(timelines() / (timelines() + matches())).toBeLessThanOrEqual(0.36);
+    expect(clears).toBe(timelines()); // one of the two junglers each time
+
+    const cells = Object.entries(JSON.parse(q("SELECT data FROM champ_data WHERE champ = 101")[0].data) as Record<string, any>);
+    const clr = cells.filter(([k]) => k.startsWith("JUNGLE|")).flatMap(([, c]) => Object.entries(c.d.clr) as [string, number[]][]);
+    expect([...new Set(clr.map(([k]) => k))]).toEqual(["172|red|100"]);
+    expect(clr.reduce((n, [, [g]]) => n + g, 0)).toBe(timelines());
+    expect(q("SELECT COUNT(*) n FROM champ_data WHERE champ = 106 AND data LIKE '%172|%'")[0].n).toBe(0);
+    const list = (await (await handleApi(new Request("http://x/api/champions?tier=master_plus"), env)).json()) as any;
+    expect(list.clears).toEqual({ 101: [timelines(), 172, 172 * timelines()] });
   });
 
-  it("respects the per-run call budget", async () => {
-    const r = await crawl({ ...env, MAX_RIOT_CALLS_PER_RUN: "2" }, 1_000_000_000_000);
-    expect(r.calls).toBe(2);
-    expect(r.stopped).toMatch(/budget/);
+  it("records item order, skill order and starting items for everyone", async () => {
+    const withBuilds = structuredClone(timeline) as any;
+    withBuilds.info.frames[0].events = [
+      { type: "ITEM_PURCHASED", timestamp: 5_000, participantId: 1, itemId: 1055 },
+      ...[1, 2, 3, 1, 1, 4, 1, 2, 1].map((skillSlot, i) => ({ type: "SKILL_LEVEL_UP", timestamp: i, participantId: 1, skillSlot, levelUpType: "NORMAL" })),
+      ...[3006, 3031, 3036].map((itemId, i) => ({ type: "ITEM_PURCHASED", timestamp: 600_000 + i, participantId: 1, itemId })),
+    ];
+    const item = (total: number, tags: string[] = []) => ({ gold: { total, purchasable: true }, tags, maps: { 11: true } });
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/versions.json")) return new Response('["16.23.1","16.22.1"]');
+      if (url.endsWith("/16.22.1/data/en_US/item.json")) {
+        return new Response(JSON.stringify({ data: { 1055: item(450), 3006: item(1100, ["Boots"]), 3031: item(3500), 3036: item(3100) } }));
+      }
+      if (url.endsWith("/timeline")) return new Response(JSON.stringify(withBuilds));
+      return serve(url);
+    });
+    const e = new CrawlEngine(env);
+    await e.tick(T);
+    await e.tick(T + 31 * MIN);
+    const res = await handleApi(new Request("http://x/api/champion?id=100&tier=master_plus"), env);
+    const r = ((await res.json()) as any).roles[0];
+    const g = r.path["8010|3006"][0];
+    expect(g).toBeGreaterThan(1);
+    expect(r.path).toEqual({ "8010|3006": [g, g], "8010|3006>3031": [g, g], "8010|3006>3031>3036": [g, g] });
+    expect(r.st).toEqual({ 1055: [g, g] });
+    expect(r.mx).toEqual({ QWE: [g, g] });
+    expect(r.lv["6R"]).toEqual([g, g]);
+  });
+
+  it("can be turned off", async () => {
+    vi.stubGlobal("fetch", serve);
+    await new CrawlEngine({ ...env, TIMELINE_SHARE: "0" }).tick(T);
+    expect(timelines()).toBe(0);
+  });
+
+  it("stops fetching timelines for champions with enough clears", async () => {
+    vi.stubGlobal("fetch", serve);
+    const n = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [100 + i, 300]));
+    const clears = { patch: "16.22", n }, builds = { patch: "16.22", n };
+    sqlite.prepare("INSERT INTO crawl_state (platform, data) VALUES ('na1', ?)").run(JSON.stringify({ clears, builds }));
+    const e = new CrawlEngine(env);
+    for (let i = 0; i < 5; i++) await e.tick(T + i * TICK);
+    expect(matches()).toBeGreaterThan(10);
+    expect(timelines()).toBe(0);
+  });
+
+  it("counts the match even when its timeline fails", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (url.endsWith("/timeline") ? (calls.push(url), new Response("", { status: 500 })) : serve(url)));
+    const e = new CrawlEngine(env);
+    let ingested = 0;
+    for (let i = 0; i < 4; i++) ingested += (await e.tick(T + i * TICK)).ingested;
+    expect(timelines()).toBeGreaterThan(0);
+    expect(ingested).toBe(matches());
+  });
+});
+
+describe("migration 0002", () => {
+  it("carries over Master+ stats and leaves the old tables alone", () => {
+    const db = new DatabaseSync(":memory:");
+    const sql = (f: string) => readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8");
+    db.exec(sql("0001_init.sql"));
+    db.exec(`INSERT INTO champ_stats VALUES ('16.22','GOLD',1,'TOP',5,2,'{}'), ('16.22','MASTER',1,'TOP',7,4,'{"ks":{"1":[7,4]}}'),
+        ('16.22','CHALLENGER',1,'TOP',2,1,'{}');
+      INSERT INTO patch_totals VALUES ('16.22','GOLD',9), ('16.22','MASTER',3), ('16.22','CHALLENGER',2);`);
+    db.exec(sql("0002_metrics.sql"));
+    const row = db.prepare("SELECT patch, champ, platform, data FROM champ_data").all() as any[];
+    expect(row).toHaveLength(1);
+    expect(JSON.parse(row[0].data)).toEqual({
+      "TOP|MASTER": { g: 7, w: 4, d: { ks: { 1: [7, 4] } } }, "TOP|CHALLENGER": { g: 2, w: 1, d: {} },
+    });
+    const s = db.prepare("SELECT matches, data FROM summaries").get() as any;
+    expect(s.matches).toBe(5);
+    expect(JSON.parse(s.data)).toEqual({
+      cells: { "1|TOP|MASTER": [7, 4], "1|TOP|CHALLENGER": [2, 1] },
+      totals: { MASTER: { matches: 3 }, CHALLENGER: { matches: 2 } },
+    });
+    expect(db.prepare("SELECT COUNT(*) n FROM champ_stats").get()).toEqual({ n: 3 });
   });
 });

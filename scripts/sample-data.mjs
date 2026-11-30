@@ -5,9 +5,8 @@
 import { writeFileSync } from "node:fs";
 
 const DD = "https://ddragon.leagueoflegends.com";
-const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
-const MATCHES_PER_TIER = { MASTER: 1500, GRANDMASTER: 700, CHALLENGER: 400 };
-const KEYSTONES = [8005, 8008, 8021, 8010, 8112, 9923, 8128, 8214, 8229, 8230, 8437, 8439, 8465, 8351, 8360, 8369];
+const PLATFORMS = ["kr", "euw1", "na1", "eun1", "br1", "vn2"];
+const MATCHES_PER_TIER = { MASTER: 500, GRANDMASTER: 700, CHALLENGER: 900 };
 const JUNGLERS = new Set([
   "LeeSin", "Graves", "Kayn", "Kindred", "Khazix", "Elise", "Evelynn", "Hecarim", "JarvanIV", "Nidalee", "Nocturne",
   "Rammus", "RekSai", "Sejuani", "Shaco", "Udyr", "Vi", "Viego", "Warwick", "XinZhao", "Zac", "Ivern", "Kayn", "Lillia",
@@ -24,9 +23,13 @@ const get = async (path) => {
 };
 
 const [version] = await get("/api/versions.json");
-const patch = version.split(".").slice(0, 2).join(".");
+const latest = version.split(".").slice(0, 2).join(".");
+const [major, minor] = latest.split(".").map(Number);
+const previous = minor > 1 ? `${major}.${minor - 1}` : `${major - 1}.24`;
 const champs = Object.values((await get(`/cdn/${version}/data/en_US/champion.json`)).data);
 const items = (await get(`/cdn/${version}/data/en_US/item.json`)).data;
+
+const trees = await get(`/cdn/${version}/data/en_US/runesReforged.json`);
 
 const completed = Object.entries(items)
   .filter(([, it]) => !it.into?.length && it.gold?.purchasable && it.gold.total >= 2200 && it.maps?.["11"] && !it.tags?.includes("Consumable"))
@@ -63,23 +66,26 @@ const byRole = {};
 for (const c of champs) {
   c.roles = rolesFor(c);
   c.items = itemPoolFor(c);
-  c.ks = [...KEYSTONES].sort(() => rand() - 0.5).slice(0, 3);
+  c.ks = trees[c.key % 5].slots[0].runes.map((x) => x.id).slice(0, 3);
   c.power = 0.47 + rand() * 0.07; // base win rate
   c.pop = rand() ** 2; // popularity
+  c.ban = rand() ** 4 * 0.4;
   for (const r of c.roles) (byRole[r] ??= []).push(c);
 }
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const lines = [
-  `DELETE FROM champ_stats WHERE patch = ${q(patch)};`,
-  `DELETE FROM patch_totals WHERE patch = ${q(patch)};`,
+  `DELETE FROM champ_data WHERE patch IN (${q(latest)}, ${q(previous)});`,
+  `DELETE FROM summaries WHERE patch IN (${q(latest)}, ${q(previous)});`,
   `DELETE FROM lookup_cache;`,
-  `INSERT INTO meta (key, value) VALUES ('latest_patch', ${q(patch)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+  `INSERT INTO meta (key, value) VALUES ('latest_patch', ${q(latest)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
 ];
 
-for (const tier of TIERS) {
-  const matches = MATCHES_PER_TIER[tier] ?? 4000;
-  lines.push(`INSERT INTO patch_totals (patch, tier, matches) VALUES (${q(patch)}, ${q(tier)}, ${matches});`);
+for (const patch of [latest, previous]) for (const platform of PLATFORMS) {
+ const champData = {}, summary = { cells: {}, totals: {} };
+ for (const [tier, matches] of Object.entries(MATCHES_PER_TIER)) {
+  const bans = Object.fromEntries(champs.map((c) => [c.key, Math.round(matches * c.ban * (0.9 + rand() * 0.2))]));
+  summary.totals[tier] = { matches, banMatches: matches, bans };
   for (const [role, list] of Object.entries(byRole)) {
     const weight = list.reduce((s, c) => s + c.pop + 0.02, 0);
     for (const c of list) {
@@ -103,12 +109,93 @@ for (const tier of TIERS) {
         const g = Math.round((games * (o.pop + 0.02)) / weight);
         if (g) vs[o.key] = [g, Math.min(g, Math.max(0, Math.round(g * (wr + (c.power - o.power) + (rand() - 0.5) * 0.08))))];
       }
-      lines.push(
-        `INSERT INTO champ_stats (patch, tier, champ, role, games, wins, detail) VALUES (${q(patch)}, ${q(tier)}, ${c.key}, ${q(role)}, ${games}, ${wins}, ${q(JSON.stringify({ ks, it, vs }))});`,
-      );
+      const split = (shares, rates) => Object.fromEntries(
+        Object.entries(shares).map(([k, s]) => [k, [Math.round(games * s), Math.round(games * s * wr * (rates?.[k] ?? 1))]]).filter(([, [g]]) => g));
+      const sp = split(role === "JUNGLE" ? { "4-11": 0.9, "6-11": 0.1 } : { "4-14": 0.6, "4-12": 0.3, "4-7": 0.1 });
+      const sub = split({ 8000: 0.2, 8100: 0.3, 8200: 0.2, 8300: 0.2, 8400: 0.1 });
+      const len = split({ 0: 0.25, 25: 0.3, 30: 0.27, 35: 0.18 }, { 0: 0.9 + c.power * 0.2, 35: 1.1 - c.power * 0.2 });
+      const side = split({ 100: 0.5, 200: 0.5 }, { 100: 1.02, 200: 0.98 });
+      const support = role === "UTILITY";
+      const mage = c.tags.includes("Mage");
+      const mins = 28 + rand() * 3;
+      const per = (x) => Math.round(games * x);
+      const dpm = (support ? 320 : 600) + rand() * 250;
+      const kills = support ? 2 + rand() * 2 : 5 + rand() * 4;
+      const m = {
+        m_games: games, secs: per(mins * 60), kills: per(kills), deaths: per(4.5 + rand() * 2), assists: per(support ? 12 + rand() * 4 : 5 + rand() * 4),
+        cs: per(mins * (support ? 1.2 : role === "JUNGLE" ? 5.8 : 6.5 + rand() * 1.2)), gold: per(mins * (support ? 290 : 390 + rand() * 50)),
+        dmg: per(mins * dpm), taken: per(mins * (600 + rand() * 500)), vision: per(mins * (support ? 2.2 : 0.7 + rand() * 0.3)),
+        team_kills: per(27 + rand() * 4), team_dmg: per(mins * 3200), first_blood: per(0.15 + rand() * 0.15),
+        opp_games: games, gold_diff: per((wr - 0.5) * 12000 + (rand() - 0.5) * 300),
+        phys: per(mins * dpm * (mage ? 0.1 : 0.8)), magic: per(mins * dpm * (mage ? 0.85 : 0.12)), true_dmg: per(mins * dpm * (mage ? 0.05 : 0.08)),
+        objectives: per(mins * (support ? 60 : 300 + rand() * 200)), buildings: per(mins * (support ? 20 : 120)),
+        mitigated: per(mins * (400 + rand() * 600)), ally_heal: per(mins * (support ? 150 + rand() * 200 : 5)), cc: per(mins * (0.3 + rand())),
+        games10: games, cs10: per(support ? 12 : role === "JUNGLE" ? 62 : 74), jg10: per(role === "JUNGLE" ? 56 + rand() * 12 : 0.5),
+        diff10_games: games, cs10_diff: per((rand() - 0.5) * 6),
+        own_jg: per(role === "JUNGLE" ? mins * 4.6 : 2), enemy_jg: per(role === "JUNGLE" ? 8 + rand() * 10 : 1), scuttles: per(role === "JUNGLE" ? 2 + rand() * 2 : 0.2),
+      };
+      // Builds, skill orders and runes: random walks weighted towards each champion's favourites.
+      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, mx = {}, lv = {};
+      const add = (rec, k, win) => { const p = (rec[k] ??= [0, 0]); p[0]++; if (win) p[1]++; };
+      const lean = (list) => list[Math.floor(rand() ** 2.2 * list.length)];
+      for (let i = 0; i < Math.min(150, Math.round(games * 0.4)); i++) {
+        const win = rand() < wr;
+        const prefix = [];
+        const len = 2 + Math.floor(rand() * 5);
+        const picks = [];
+        while (picks.length < len && picks.length < c.items.length) {
+          const id = picks.length === 1 && rand() < 0.6 && b ? b : lean(c.items);
+          if (!picks.includes(id)) picks.push(id);
+        }
+                add(st, role === "JUNGLE" ? "1101-2003" : rand() < 0.7 ? "1055-2003" : "1054-2003", win);
+        const order = lean(["QEW", "QWE", "EQW"]);
+        add(mx, order, win);
+        const levels = (order + order[0] + order[0] + "R" + order[0] + order[1] + order[0] + order[1] + "R" + order[1] + order[1] + order[2] + order[2] + "R" + order[2] + order[2]).slice(0, 11 + Math.floor(rand() * 8));
+        [...levels].forEach((x, l) => add(lv, `${l + 1}${x}`, win));
+        const [t1, t2] = [trees[c.key % 5], trees[(c.key % 5 + 2) % 5]];
+        const primary = t1.slots.map((x) => lean(x.runes).id);
+        // Each keystone leans towards its own items.
+        const shift = primary[0] % c.items.length;
+        for (const id of picks) {
+          prefix.push(c.items.includes(id) ? c.items[(c.items.indexOf(id) + shift) % c.items.length] : id);
+          add(path, `${primary[0]}|${prefix.join(">")}`, win);
+        }
+        const secondary = [t2.slots[1], t2.slots[3]].map((x) => lean(x.runes).id).sort((x, y) => x - y);
+        add(pg, `${primary.join("-")}|${secondary.join("-")}`, win);
+        for (const x of [...primary, ...secondary]) add(rn, x, win);
+        [lean([5008, 5005, 5007]), lean([5008, 5010, 5001]), lean([5011, 5013, 5001])].forEach((x, k) => add(sh, `${k}:${x}`, win));
+      }
+      const clr = {};
+      if (role === "JUNGLE") {
+        const base = 170 + Math.round(c.power * 100 - 47);
+        const measured = Math.min(120, Math.round(games * 0.2));
+        for (let i = 0; i < measured; i++) {
+          const start = rand() < 0.5 ? "red" : rand() < 0.95 ? "blue" : "other";
+          const sec = base + Math.floor((rand() + rand()) * 14) + (start === "blue" ? 2 : 0);
+          const k = `${sec}|${start}|${rand() < 0.5 ? 100 : 200}`;
+          const p = (clr[k] ??= [0, 0]);
+          p[0]++;
+          if (rand() < wr) p[1]++;
+          const t = ((summary.clears ??= {})[`${c.key}|${tier}`] ??= [0, 999, 0]);
+          t[0]++; t[1] = Math.min(t[1], sec); t[2] += sec;
+        }
+      }
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, mx, lv } };
+      summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15)];
     }
   }
+ }
+ const insert = (table, where, cols, text) => {
+   lines.push(`INSERT INTO ${table} (${cols.map((x) => x[0]).join(", ")}, data) VALUES (${cols.map((x) => x[1]).join(", ")}, '');`);
+   // SQL statements are limited to 100 KB, so long JSON goes in by appending pieces.
+   for (let i = 0; i < text.length; i += 50_000) lines.push(`UPDATE ${table} SET data = data || ${q(text.slice(i, i + 50_000))} WHERE ${where};`);
+ };
+ const at = `patch = ${q(patch)} AND platform = ${q(platform)}`;
+ for (const [key, data] of Object.entries(champData)) {
+   insert("champ_data", `${at} AND champ = ${key}`, [["patch", q(patch)], ["champ", key], ["platform", q(platform)]], JSON.stringify(data));
+ }
+ insert("summaries", at, [["patch", q(patch)], ["platform", q(platform)], ["matches", Object.values(MATCHES_PER_TIER).reduce((a, b) => a + b)]], JSON.stringify(summary));
 }
 
 writeFileSync("sample-data.sql", lines.join("\n") + "\n");
-console.log(`Wrote sample-data.sql: patch ${patch}, ${champs.length} champions, ${lines.length} statements`);
+console.log(`Wrote sample-data.sql: patches ${latest} and ${previous}, ${champs.length} champions, ${lines.length} statements`);

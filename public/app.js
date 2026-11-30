@@ -6,12 +6,11 @@ const ROLES = [
 ];
 const ROLE_NAME = Object.fromEntries(ROLES);
 const TIER_GROUPS = [
-  ["all", "All ranks"], ["iron", "Iron"], ["bronze", "Bronze"], ["silver", "Silver"], ["gold", "Gold"],
-  ["gold_plus", "Gold+"], ["platinum", "Platinum"], ["platinum_plus", "Platinum+"], ["emerald", "Emerald"],
-  ["emerald_plus", "Emerald+"], ["diamond", "Diamond"], ["diamond_plus", "Diamond+"], ["master_plus", "Master+"],
+  ["master_plus", "Master+"], ["grandmaster_plus", "Grandmaster+"], ["challenger", "Challenger"],
 ];
 const QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 400: "Normal Draft", 430: "Normal Blind", 490: "Quickplay", 450: "ARAM", 1700: "Arena", 1900: "URF" };
 
+const MAX_PATCHES = 6;
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $("#view");
 
@@ -22,16 +21,18 @@ const store = {
 };
 
 const state = {
-  tier: store.get("tier") || "emerald_plus",
-  patch: "",
+  tier: TIER_GROUPS.some(([k]) => k === store.get("tier")) ? store.get("tier") : "master_plus",
+  server: store.get("server") || "all",
+  patches: [], // none = latest
   platform: store.get("platform") || "",
   role: "ALL",
-  sort: { key: "wr", dir: -1 },
+  sort: { key: "score", dir: -1 },
   showRare: false,
+  layout: ["table", "tiers", "map"].includes(store.get("layout")) ? store.get("layout") : "table",
 };
 
 let dd; // Data Dragon lookups
-let status = { patches: [], platforms: {} };
+let status = { patches: [], platforms: {}, servers: [] };
 
 // ---------- helpers ----------
 
@@ -60,6 +61,80 @@ async function api(path) {
   return body;
 }
 
+// Averages from summed metrics. null when no game with metrics has been collected yet.
+const ratio = (a, b) => (b ? a / b : null);
+const kdaOf = (k, d, a) => (k + a) / Math.max(1, d);
+function derive(m) {
+  const g = m.m_games, min = m.secs / 60;
+  return {
+    kda: g ? kdaOf(m.kills, m.deaths, m.assists) : null,
+    k: ratio(m.kills, g), d: ratio(m.deaths, g), a: ratio(m.assists, g),
+    kp: ratio(m.kills + m.assists, m.team_kills),
+    csm: ratio(m.cs, min), gpm: ratio(m.gold, min), dpm: ratio(m.dmg, min), tpm: ratio(m.taken, min), vpm: ratio(m.vision, min),
+    share: ratio(m.dmg, m.team_dmg),
+    cs10: ratio(m.cs10, m.games10), jg10: ratio(m.jg10, m.games10), diff10: ratio(m.cs10_diff, m.diff10_games),
+    ownJg: ratio(m.own_jg, min), enemyJg: ratio(m.enemy_jg, g), scuttles: ratio(m.scuttles, g),
+    dpg: ratio(m.dmg, m.gold), dpgame: ratio(m.dmg, g), dpd: g ? m.dmg / Math.max(1, m.deaths) : null,
+    phys: ratio(m.phys, m.phys + m.magic + m.true_dmg), magic: ratio(m.magic, m.phys + m.magic + m.true_dmg), tru: ratio(m.true_dmg, m.phys + m.magic + m.true_dmg),
+    opm: ratio(m.objectives, min), bpm: ratio(m.buildings, min), mpm: ratio(m.mitigated, min), hpm: ratio(m.ally_heal, min), ccm: ratio(m.cc, min),
+    fb: ratio(m.first_blood, g), gd: ratio(m.gold_diff, m.opp_games), len: ratio(m.secs, g),
+  };
+}
+const fix = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "–");
+const int = (x) => (Number.isFinite(x) ? num(Math.round(x)) : "–");
+const perc = (x, d = 1) => (Number.isFinite(x) ? pct(x, d) : "–");
+const mmss = (s) => (Number.isFinite(s) ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "–");
+const signed = (x, d = 0) => (Number.isFinite(x) ? `<span class="${x >= 0 ? "win" : "loss"}">${x >= 0 ? "+" : "−"}${d ? fix(Math.abs(x), d) : int(Math.abs(x))}</span>` : "–");
+/** Seconds on the game clock, as the game shows them. */
+const clock = (s) => (Number.isFinite(s) ? mmss(Math.floor(s)) : "–");
+// Clears are saved as whole seconds rounded down, so an average is half a second low.
+const avgClear = (n, sum) => (n ? sum / n + 0.5 : null);
+
+/** Fastest, average and count from { "seconds|start|team": [games, wins] }, for the keys that match. */
+function clearStats(rec, match = () => true) {
+  const c = { n: 0, w: 0, sum: 0, fastest: null };
+  for (const [key, [g, w]] of Object.entries(rec || {})) {
+    const [sec, start, team] = key.split("|");
+    if (!match(start, team)) continue;
+    c.n += g; c.w += w; c.sum += g * sec;
+    if (c.fastest === null || +sec < c.fastest) c.fastest = +sec;
+  }
+  return { ...c, avg: avgClear(c.n, c.sum) };
+}
+
+const statTile = (k, v, sub = "", place = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ""}${place}</div>`;
+
+// ---------- marks ----------
+
+/** Bar growing out of 50%: blue above, red below. 10 points either way fills it. */
+function wrBar(wins, games) {
+  if (!games) return `<span class="dv"></span>`;
+  const d = wins / games - 0.5, w = Math.min(50, (Math.abs(d) / 0.1) * 50);
+  return `<span class="dv" data-tip="${pct(wins / games)} win rate, ±${(margin(wins, games) * 100).toFixed(1)}\n${num(wins)} wins in ${num(games)} games"><i class="${d >= 0 ? "up" : "dn"}" style="width:${w}%"></i></span>`;
+}
+const wrFull = (wins, games) => `<span class="wr"><span>${wrCell(wins, games)}</span>${wrBar(wins, games)}</span>`;
+const shareBar = (x, max, text) => `<span class="mb"><span>${text}</span><span><i style="width:${max ? Math.min(100, (x / max) * 100) : 0}%"></i></span></span>`;
+const splash = (id, cls = "art") => `<img class="${cls}" src="${DD}/cdn/img/champion/splash/${champ(id).id}_0.jpg" alt="" loading="lazy" onerror="this.remove()">`;
+const poster = (id) => `<img src="${DD}/cdn/img/champion/loading/${champ(id).id}_0.jpg" alt="" onerror="this.remove()">`;
+
+// ---------- grades ----------
+
+const MIN_PICK = 0.005; // rarer picks aren't graded
+const GRADES = [["S", 0.1], ["A", 0.3], ["B", 0.7], ["C", 0.9], ["D", 1]]; // share of the role at or above each grade
+const PULL = 100; // games at 50% mixed in, so a small sample can't top the list on luck
+
+/** Adds .grade to each row: its place in its role by win rate, with small samples pulled toward 50%. */
+function addGrades(rows, total) {
+  for (const r of rows) r.grade = r.score = null;
+  const score = (r) => (r.wins + PULL / 2) / (r.games + PULL);
+  for (const [role] of ROLES) {
+    const list = rows.filter((r) => r.role === role && r.games / total >= MIN_PICK).sort((a, b) => score(b) - score(a));
+    list.forEach((r, i) => { r.grade = GRADES.find(([, top]) => (i + 0.5) / list.length <= top)[0]; r.score = score(r); });
+  }
+  return rows;
+}
+const gradeBadge = (g, cls = "") => (g ? `<span class="grade ${g} ${cls}" title="Grade ${g}">${g}</span>` : `<span class="grade ${cls}" title="Too few games to grade">–</span>`);
+
 const champ = (id) => dd.champs[id] || { id: "Unknown", name: `#${id}`, tags: [] };
 const champImg = (id, cls = "") => `<img class="${cls}" src="${DD}/cdn/${dd.v}/img/champion/${champ(id).id}.png" alt="" loading="lazy" width="28" height="28">`;
 const itemImg = (id, cls = "icon") =>
@@ -85,19 +160,20 @@ async function loadDD() {
   try { v = (await (await fetch(`${DD}/api/versions.json`)).json())[0]; } catch {}
   try {
     const c = JSON.parse(store.get("dd") || "null");
-    if (c && (c.v === v || !v)) return c;
+    if (c && c.f === 2 && (c.v === v || !v)) return c;
   } catch {}
   const base = `${DD}/cdn/${v}/data/en_US`;
   const [c, i, r, s] = await Promise.all(
     ["champion", "item", "runesReforged", "summoner"].map((f) => fetch(`${base}/${f}.json`).then((x) => x.json())),
   );
-  const out = { v, champs: {}, items: {}, runes: {}, spells: {} };
+  const out = { f: 2, v, champs: {}, items: {}, runes: {}, spells: {} };
   for (const ch of Object.values(c.data)) out.champs[ch.key] = { id: ch.id, name: ch.name, tags: ch.tags };
   for (const [id, it] of Object.entries(i.data)) {
     const done = !it.into?.length && it.gold?.purchasable && it.maps?.["11"] !== false &&
       (it.gold.total >= 2000 || (it.tags?.includes("Boots") && it.gold.total >= 900));
     out.items[id] = { name: it.name, done: !!done };
   }
+  out.trees = r.map((tree) => ({ id: tree.id, slots: tree.slots.map((slot) => slot.runes.map((x) => x.id)) }));
   for (const tree of r) {
     out.runes[tree.id] = { name: tree.name, icon: tree.icon };
     for (const slot of tree.slots) for (const rune of slot.runes) out.runes[rune.id] = { name: rune.name, icon: rune.icon };
@@ -116,20 +192,28 @@ function findChampBySlug(slug) {
 // ---------- shared controls ----------
 
 function controls({ roles = true } = {}) {
-  const patches = status.patches.length ? status.patches : [];
   return `
     ${roles ? `<div class="tabs" id="roles">${ROLES.map(([k, l]) => `<button data-role="${k}" aria-pressed="${state.role === k}">${l}</button>`).join("")}</div>` : ""}
+    <select id="server" aria-label="Server for stats"><option value="all">All servers</option>${status.servers.map((p) => `<option value="${p}" ${p === state.server ? "selected" : ""}>${esc(status.platforms[p] || p)}</option>`).join("")}</select>
     <select id="tier" aria-label="Rank">${TIER_GROUPS.map(([k, l]) => `<option value="${k}" ${k === state.tier ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <select id="patch" aria-label="Patch">${
-      patches.length
-        ? patches.map((p, i) => `<option value="${p}" ${(state.patch || patches[0]) === p ? "selected" : ""}>Patch ${p}${i === 0 ? " (latest)" : ""}</option>`).join("")
-        : `<option value="">No data yet</option>`
-    }</select>`;
+    <details id="patch" class="multi"><summary>${patchLabel()}</summary><div>${status.patches.map((p, i) => `
+      <label><input type="checkbox" value="${p}" ${(state.patches.length ? state.patches.includes(p) : i === 0) ? "checked" : ""}> ${p}${i === 0 ? " (latest)" : ""}</label>`).join("")}
+    </div></details>`;
 }
 
 function bindControls(onChange) {
   $("#tier")?.addEventListener("change", (e) => { state.tier = e.target.value; store.set("tier", state.tier); onChange("tier"); });
-  $("#patch")?.addEventListener("change", (e) => { state.patch = e.target.value; onChange("patch"); });
+  $("#server")?.addEventListener("change", (e) => { state.server = e.target.value; store.set("server", state.server); onChange("server"); });
+  $("#patch")?.addEventListener("change", (e) => {
+    const boxes = [...$("#patch").querySelectorAll("input")];
+    const on = boxes.filter((b) => b.checked);
+    if (!on.length) { boxes[0].checked = true; on.push(boxes[0]); }
+    if (on.length > MAX_PATCHES) { e.target.checked = false; return; }
+    state.patches = on.length === 1 && on[0] === boxes[0] ? [] : on.map((b) => b.value);
+    store.set("patches", state.patches.join(","));
+    $("#patch summary").textContent = patchLabel();
+    onChange("patch");
+  });
   $("#roles")?.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-role]");
     if (!b) return;
@@ -139,63 +223,318 @@ function bindControls(onChange) {
   });
 }
 
+const patchParam = () => state.patches.join(",");
+const patchLabel = () => {
+  const p = state.patches.length ? state.patches : status.patches.slice(0, 1);
+  return !p.length ? "No data yet" : p.length === 1 ? `Patch ${p[0]}` : p.length <= 3 ? `Patches ${p.join(", ")}` : `${p.length} patches`;
+};
+
+const freshness = () => (status.crawler?.lastMatchAt ? ` Last match collected ${ago(status.crawler.lastMatchAt)}.` : "");
+
 // ---------- tier list ----------
 
 async function viewTierList() {
-  view.innerHTML = `<div class="bar"><h1>Champions</h1>${controls()}</div><div class="card" id="tl"><p class="empty">Loading…</p></div>`;
-  let data;
+  view.innerHTML = `<div id="picks"></div>
+    <div class="bar">${controls()}
+      <div class="tabs push" id="layout" aria-label="Layout">${[["table", "Table"], ["tiers", "Tiers"], ["map", "Map"]].map(([k, l]) => `<button data-layout="${k}" aria-pressed="${state.layout === k}">${l}</button>`).join("")}</div>
+    </div><div class="card" id="tl"><p class="empty">Loading…</p></div>`;
+  let data, all;
   const load = async () => {
     $("#tl").innerHTML = `<p class="empty">Loading…</p>`;
-    data = await api(`/api/champions?tier=${state.tier}&patch=${state.patch}`);
+    data = await api(`/api/champions?tier=${state.tier}&patch=${patchParam()}&server=${state.server}`);
+    const total = data.totalMatches || 1;
+    all = addGrades(data.champions.map((c) => ({
+      ...c, ...derive(c), wr: c.wins / c.games, pr: c.games / total, br: ratio(data.bans[c.champ] || 0, data.banMatches),
+      name: champ(c.champ).name,
+      cfast: c.role === "JUNGLE" ? data.clears[c.champ]?.[1] ?? null : null,
+      cavg: c.role === "JUNGLE" && data.clears[c.champ] ? avgClear(data.clears[c.champ][0], data.clears[c.champ][2]) : null,
+      cn: data.clears[c.champ]?.[0] ?? 0,
+    })), total);
+    drawPicks();
     draw();
+  };
+  const drawPicks = () => {
+    const best = ROLES.slice(1).map(([role, label]) => [label, all.filter((r) => r.role === role && r.grade).sort((a, b) => b.score - a.score)[0]]);
+    $("#picks").innerHTML = best.some(([, r]) => r) ? `<div class="picks">${best.filter(([, r]) => r).map(([label, r]) => `
+      <a class="poster" href="${champLink(r.champ, r.role)}">${poster(r.champ)}${gradeBadge(r.grade)}
+        <div class="cap"><small>Best ${label.toLowerCase()} pick</small><b>${esc(r.name)}</b>
+          <div class="nums"><span><strong>${pct(r.wr)}</strong> win</span><span><strong>${pct(r.pr)}</strong> pick</span></div></div></a>`).join("")}</div>` : "";
   };
   const draw = () => {
     const el = $("#tl");
     if (!data.champions.length) {
-      el.innerHTML = `<p class="empty">No games collected for this patch and rank yet.</p>`;
+      el.innerHTML = `<p class="empty">No games collected for this server, patch and rank yet.</p>`;
       return;
     }
-    const total = data.totalMatches || 1;
-    let rows = data.champions.map((c) => ({ ...c, wr: c.wins / c.games, pr: c.games / total, name: champ(c.champ).name }));
-    if (state.role !== "ALL") rows = rows.filter((r) => r.role === state.role);
-    const hidden = state.showRare ? 0 : rows.filter((r) => r.pr < 0.005).length;
-    if (!state.showRare) rows = rows.filter((r) => r.pr >= 0.005);
+    let rows = state.role === "ALL" ? [...all] : all.filter((r) => r.role === state.role);
+    const jungle = state.role === "JUNGLE";
+    if (!jungle && ["cfast", "cavg"].includes(state.sort.key)) state.sort = { key: "score", dir: -1 }; // column not shown
+    const rare = rows.filter((r) => r.pr < MIN_PICK).length;
+    if (!state.showRare || state.layout !== "table") rows = rows.filter((r) => r.pr >= MIN_PICK);
+    const body = { table: drawTable, tiers: drawTiers, map: drawMap }[state.layout](rows, jungle);
+    el.innerHTML = `${body}
+      <p class="muted note">
+        ${num(data.totalMatches)} matches · patch ${esc(data.patch)}.${freshness()}
+        Grades rank champions inside their role by win rate (top 10% S, next 20% A, middle 40% B, next 20% C, rest D); small samples count for less.
+        ${state.layout === "table" ? `± is the 95% margin of error. ${rare ? `<a href="#" id="rare" class="link">${state.showRare ? "Hide" : `Show ${rare}`} rare picks (under 0.5%)</a>` : ""}` : ""}
+      </p>`;
+  };
+  const drawTable = (rows, jungle) => {
     const { key, dir } = state.sort;
-    rows.sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir);
-
-    const th = (k, label, cls = "") =>
-      `<th data-sort="${k}" class="${cls} ${key === k ? "sorted" : ""}">${label}${key === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`;
-    el.innerHTML = `
-      <div class="scroll"><table>
-        <thead><tr><th class="rank">#</th>${th("name", "Champion", "l")}${th("role", "Role", "l")}${th("wr", "Win rate")}${th("pr", "Pick rate")}${th("games", "Games")}</tr></thead>
-        <tbody>${rows.map((r, i) => `
+    rows.sort((a, b) => {
+      if (a[key] === null || b[key] === null) return (a[key] === null) - (b[key] === null); // no data last
+      return (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir;
+    });
+    const maxPr = Math.max(...rows.map((r) => r.pr)), maxBr = Math.max(...rows.map((r) => r.br || 0));
+    const th = (k, label, cls = "", title = "") =>
+      `<th data-sort="${k}" title="${title}" class="${cls} ${key === k ? "sorted" : ""}">${label}${key === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`;
+    return `
+      <div class="scroll"><table class="main">
+        <thead><tr>${th("score", "Grade", "l")}${th("name", "Champion", "l stick")}${th("wr", "Win rate")}${th("pr", "Pick rate")}${th("br", "Ban rate", "", "Share of matches the champion is banned in, any role")}${jungle ? th("cfast", "Fastest clear", "", "Fastest clean first clear: level 4 with 24+ jungle CS, no fights before it") + th("cavg", "Avg clear", "", "Average clean first clear") : ""}${th("kda", "KDA", "", "(Kills + assists) / deaths")}${th("kp", "KP", "", "Kill participation")}${th("csm", "CS/m", "", "CS per minute")}${th("gpm", "Gold/m", "", "Gold per minute")}${th("dpm", "Dmg/m", "", "Damage to champions per minute")}${th("dpg", "Dmg/gold", "", "Damage to champions per gold earned")}${th("share", "Dmg %", "", "Share of team damage to champions")}${th("gd", "Gold diff", "", "Average end-of-game gold compared with lane opponent")}${th("vpm", "Vis/m", "", "Vision score per minute")}${th("games", "Games")}</tr></thead>
+        <tbody>${rows.map((r) => `
           <tr class="${r.games < 200 ? "low" : ""}">
-            <td class="rank">${i + 1}</td>
-            <td class="l"><a class="who" href="${champLink(r.champ, r.role)}">${champImg(r.champ)}${esc(r.name)}</a></td>
-            <td class="l muted">${ROLE_NAME[r.role] || r.role}</td>
-            <td>${wrCell(r.wins, r.games)}</td>
-            <td>${pct(r.pr)}</td>
+            <td class="l">${gradeBadge(r.grade)}</td>
+            <td class="l stick"><a class="who" href="${champLink(r.champ, r.role)}">${champImg(r.champ)}<span><b>${esc(r.name)}</b><small>${ROLE_NAME[r.role] || r.role}</small></span></a></td>
+            <td>${wrFull(r.wins, r.games)}</td>
+            <td>${shareBar(r.pr, maxPr, pct(r.pr))}</td>
+            <td>${shareBar(r.br, maxBr, perc(r.br))}</td>
+            ${jungle ? `<td title="${num(r.cn)} clears measured">${clock(r.cfast)}</td><td class="${r.cn < 30 ? "muted" : ""}" title="${num(r.cn)} clears measured">${clock(r.cavg)}</td>` : ""}
+            <td>${fix(r.kda, 2)}</td>
+            <td>${perc(r.kp, 0)}</td>
+            <td>${fix(r.csm)}</td>
+            <td>${int(r.gpm)}</td>
+            <td>${int(r.dpm)}</td>
+            <td>${fix(r.dpg, 2)}</td>
+            <td>${perc(r.share)}</td>
+            <td>${signed(r.gd)}</td>
+            <td>${fix(r.vpm, 2)}</td>
             <td class="muted">${num(r.games)}</td>
           </tr>`).join("")}
         </tbody>
-      </table></div>
-      <p class="muted" style="padding:8px 12px;margin:0;font-size:12px">
-        ${num(data.totalMatches)} matches · patch ${esc(data.patch)} · ± is the 95% margin of error.
-        ${hidden ? `<a href="#" id="rare" style="color:var(--accent)">Show ${hidden} rare picks (under 0.5%)</a>` : state.showRare ? `<a href="#" id="rare" style="color:var(--accent)">Hide rare picks</a>` : ""}
-      </p>`;
-    el.querySelector("thead").addEventListener("click", (e) => {
-      const k = e.target.closest("th[data-sort]")?.dataset.sort;
-      if (!k) return;
-      state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : k === "name" || k === "role" ? 1 : -1 };
-      draw();
-    });
-    $("#rare")?.addEventListener("click", (e) => { e.preventDefault(); state.showRare = !state.showRare; draw(); });
+      </table></div>`;
   };
-  bindControls((what) => (what === "role" ? draw() : load()));
+  const drawTiers = (rows) => GRADES.map(([g]) => {
+    const list = rows.filter((r) => r.grade === g).sort((a, b) => b.score - a.score);
+    return `<div class="tierrow"><div class="lab">${gradeBadge(g)}</div><div class="tiles">${list.map((r) => `
+      <a class="ctile" href="${champLink(r.champ, r.role)}" data-tip="${esc(r.name)}, ${ROLE_NAME[r.role]}\n${pct(r.wr)} win · ${pct(r.pr)} pick · ${num(r.games)} games">${champImg(r.champ)}<b>${esc(r.name)}</b>${state.role === "ALL" ? `<span class="muted">${ROLE_NAME[r.role]}</span>` : `<span class="muted">${pct(r.wr)}</span>`}</a>`).join("") || `<span class="muted">None</span>`}</div></div>`;
+  }).join("");
+  /** Win rate against pick rate, one portrait per champion. Pick rate is on a log scale: most champions are under 5%. */
+  const drawMap = (rows) => {
+    if (!rows.length) return `<p class="empty">No champions to plot.</p>`;
+    const narrow = innerWidth < 700;
+    const W = narrow ? chartWidth() : 1240, H = narrow ? 520 : 620, L = 52, R = 24, T = 20, B = 46, size = narrow ? 18 : 30;
+    const xs = rows.map((r) => r.pr), ys = rows.map((r) => r.wr);
+    const x0 = Math.log(Math.min(...xs) * 0.92), x1 = Math.log(Math.max(...xs) * 1.08);
+    const y0 = Math.floor(Math.min(0.49, ...ys) * 100 - 0.5) / 100, y1 = Math.ceil(Math.max(0.51, ...ys) * 100 + 0.5) / 100;
+    const X = (v) => L + ((Math.log(v) - x0) / (x1 - x0)) * (W - L - R), Y = (v) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
+    const step = y1 - y0 > 0.12 ? 0.04 : 0.02;
+    const yt = []; for (let n = Math.ceil((y0 - 0.5) / step); 0.5 + n * step <= y1 + 1e-9; n++) yt.push(0.5 + n * step);
+    const xt = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5].filter((v) => Math.log(v) >= x0 && Math.log(v) <= x1);
+    return `<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Win rate against pick rate for ${rows.length} champions">
+      ${yt.map((v) => `<line class="${Math.abs(v - 0.5) < 1e-9 ? "mid" : "ax"}" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${pct(v, 0)}</text>`).join("")}
+      ${xt.map((v) => `<text x="${X(v)}" y="${H - B + 20}" text-anchor="middle">${pct(v, v < 0.01 ? 1 : 0)}</text>`).join("")}
+      <text x="${L}" y="${T - 8}">Win rate</text><text x="${W - R}" y="${H - 6}" text-anchor="end">Pick rate →</text>
+      ${[...rows].sort((a, b) => a.pr - b.pr).map((r) => {
+        const x = X(r.pr) - size / 2, y = Y(r.wr) - size / 2;
+        return `<a href="${champLink(r.champ, r.role)}" class="dot" data-tip="${esc(r.name)}, ${ROLE_NAME[r.role]}${r.grade ? ` (${r.grade})` : ""}\n${pct(r.wr)} win · ${pct(r.pr)} pick\n${num(r.games)} games">
+          <rect x="${x - 2}" y="${y - 2}" width="${size + 4}" height="${size + 4}" rx="8" fill="var(--panel)"/>
+          <image href="${DD}/cdn/${dd.v}/img/champion/${champ(r.champ).id}.png" x="${x}" y="${y}" width="${size}" height="${size}" style="clip-path: inset(0 round 6px)"/></a>`;
+      }).join("")}</svg></div>`;
+  };
+  $("#tl").addEventListener("click", (e) => {
+    const k = e.target.closest("th[data-sort]")?.dataset.sort;
+    if (k) {
+      state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : ["name", "cfast", "cavg"].includes(k) ? 1 : -1 };
+      draw();
+    } else if (e.target.closest("#rare")) {
+      e.preventDefault();
+      state.showRare = !state.showRare;
+      draw();
+    }
+  });
+  $("#layout").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-layout]");
+    if (!b) return;
+    state.layout = b.dataset.layout;
+    store.set("layout", state.layout);
+    for (const x of $("#layout").children) x.setAttribute("aria-pressed", x === b);
+    if (all) draw();
+  });
+  bindControls((what) => (what === "role" ? all && draw() : load()));
   await load();
 }
 
+// ---------- builds ----------
+
+// Data Dragon doesn't list stat shards.
+const SHARDS = {
+  5001: "Scaling health", 5005: "Attack speed", 5007: "Ability haste", 5008: "Adaptive force", 5010: "Move speed",
+  5011: "Health", 5013: "Tenacity and slow resist",
+};
+const sumGames = (rec) => Object.values(rec || {}).reduce((n, [g]) => n + g, 0);
+const byGames = (rec) => Object.entries(rec || {}).map(([k, [g, w]]) => ({ k, g, w })).sort((a, b) => b.g - a.g);
+const wrText = (w, g) => `<span class="${g >= 20 ? (w / g >= 0.52 ? "win" : w / g <= 0.48 ? "loss" : "") : "muted"}">${pct(w / g, 0)}</span>`;
+
+/** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
+function itemTree(path, keystone) {
+  const WIDTH = [3, 2, 2, 1, 1, 1]; // branches shown after each step
+  const merged = {};
+  for (const [full, [g, w]] of Object.entries(path || {})) {
+    const [ks, key] = full.split("|");
+    if (keystone && Number(ks) !== keystone) continue;
+    const p = (merged[key] ??= [0, 0]);
+    p[0] += g; p[1] += w;
+  }
+  const kids = {};
+  for (const [key, [g, w]] of Object.entries(merged)) {
+    const cut = key.lastIndexOf(">");
+    (kids[cut < 0 ? "" : key.slice(0, cut)] ??= []).push({ key, id: key.slice(cut + 1), g, w });
+  }
+  for (const list of Object.values(kids)) list.sort((a, b) => b.g - a.g);
+  const total = (kids[""] || []).reduce((n, x) => n + x.g, 0);
+  if (!total) return `<p class="empty">No item orders recorded yet.</p>`;
+  const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
+    const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
+    return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
+      ${itemImg(x.id)}<span>${pct(x.g / parentGames, 0)}<br>${wrText(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+  };
+  return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
+    <p class="muted note">${num(total)} games with item order. Outlined items are the most common path.</p>`;
+}
+
+/** Which skill is taken at each level: the share of games per skill, most common one filled in. */
+function skillGrid(r) {
+  const n = sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1)));
+  if (!n) return `<p class="empty">No skill orders recorded yet.</p>`;
+  const at = (lvl, s) => r.lv[lvl + s]?.[0] || 0;
+  const levels = Array.from({ length: 18 }, (_, i) => i + 1);
+  const best = levels.map((l) => [..."QWER"].reduce((a, b) => (at(l, b) > at(l, a) ? b : a)));
+  const seen = levels.map((l) => [..."QWER"].reduce((t, x) => t + at(l, x), 0));
+  const orders = byGames(r.mx).slice(0, 4), mxTotal = sumGames(r.mx);
+  return `<div class="scroll"><table class="skills"><thead><tr><th class="l"></th>${levels.map((l) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${[..."QWER"].map((s) => `
+      <tr><td class="l"><span class="key" style="background:none">${s}</span></td>${levels.map((l, i) => `<td class="${seen[i] && best[i] === s ? "on" : ""}" data-tip="Level ${l}: ${s} in ${seen[i] ? pct(at(l, s) / seen[i], 0) : "–"} of games"><span>${seen[i] && best[i] === s ? pct(at(l, s) / seen[i], 0).replace("%", "") : ""}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="muted note">Percent of ${num(n)} games taking the most common skill at each level.</p>
+    ${orders.length ? `<div class="maxes">${orders.map((x) => `<div><span class="seq">${[...x.k].map((y) => `<span class="key">${y}</span>`).join("›")}</span>
+      <span class="track" data-tip="${num(x.g)} games"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span>${pct(x.g / mxTotal, 0)}</span><span>${wrText(x.w, x.g)}</span></div>`).join("")}</div>
+      <p class="muted note">Max order: share of games, then win rate (grey under 20 games).</p>` : ""}`;
+}
+
+/** Every rune in every tree the champion uses, with pick and win rates. */
+function runeStats(r) {
+  const rn = r.rn || {};
+  const shards = (slot) => byGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`))));
+  // Each game has exactly one shard in the first slot and at least one keystone, so either gives the number of games.
+  const games = Math.max(shards(0).reduce((n, x) => n + x.g, 0), ...Object.values(rn).map(([g]) => g), 0);
+  if (!games) return `<p class="empty">No runes recorded yet.</p>`;
+  const used = (t) => t.slots.flat().reduce((n, id) => n + (rn[id]?.[0] || 0), 0);
+  const trees = (dd.trees || []).filter(used).sort((a, b) => used(b) - used(a));
+  return `<div class="runegrid">${trees.map((t) => `<div class="runes"><h3>${runeImg(t.id, "icon sm")} ${esc(dd.runes[t.id]?.name || "")}</h3>
+      ${t.slots.map((slot, i) => { const top = Math.max(...slot.map((id) => rn[id]?.[0] || 0)); return `<div class="slot ${i === 0 ? "key-row" : ""}">${slot.map((id) => {
+        const [g, w] = rn[id] || [0, 0];
+        return `<div class="rune ${!g ? "unused" : g === top && g / games >= 0.1 ? "hot" : ""}" data-tip="${esc(dd.runes[id]?.name || id)}\n${num(g)} games">${runeImg(id)}<span>${pct(g / games, 0)}<br>${g ? wrText(w, g) : "–"}</span></div>`;
+      }).join("")}</div>`; }).join("")}</div>`).join("")}
+      <div class="runes"><h3>Stat shards</h3>${["Offense", "Flex", "Defense"].map((label, slot) => `<div class="shards"><span class="muted">${label}</span>${shards(slot).slice(0, 3).map((x) =>
+        `<span>${esc(SHARDS[x.k.slice(2)] || x.k.slice(2))} <b>${pct(x.g / games, 0)}</b> ${wrText(x.w, x.g)}</span>`).join("")}</div>`).join("")}</div>
+    </div>
+    <p class="muted note">Top number: share of ${num(games)} games. Bottom: win rate (grey under 20 games). Outlined: most picked in its row.</p>`;
+}
+
+const ROWS = 3; // keystones shown to begin with
+
+/** One row per chosen keystone: its runes on the left, the item order that follows on the right. */
+function buildRows(r, chosen) {
+  const all = byGames(r.ks).slice(0, 6);
+  const total = sumGames(r.ks);
+  const rows = all.filter((x) => chosen.has(Number(x.k)));
+  const strip = (ids) => ids.map((id) => `<span class="pick" title="${esc(dd.runes[id]?.name || id)}">${runeImg(id)}<small>${esc(dd.runes[id]?.name || id)}</small></span>`).join("");
+  const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
+  const head = (label, id, extra) => `<h4>${runeImg(id, "icon sm")} ${label}${id ? `: ${esc(dd.runes[id]?.name || id)}` : ""} <span class="muted">${extra}</span></h4>`;
+
+  return `<div class="kstabs">${all.map((x) => `
+      <button data-ks="${x.k}" aria-pressed="${chosen.has(Number(x.k))}" title="${num(x.g)} games">${runeImg(x.k)}<span>${esc(dd.runes[x.k]?.name || x.k)}<br><small>${pct(x.g / total, 0)} pick · ${wrText(x.w, x.g)} win</small></span></button>`).join("")}</div>
+    ${rows.map((x) => {
+      const keystone = Number(x.k);
+      const pages = byGames(Object.fromEntries(Object.entries(r.pg || {}).filter(([k]) => Number(k.split("-")[0]) === keystone)));
+      const pageGames = pages.reduce((n, p) => n + p.g, 0);
+      // Most common secondary tree with this keystone, then the most common page using it.
+      const bySub = {};
+      for (const p of pages) {
+        const sub = treeOf(Number(p.k.split("|")[1].split("-")[0]))?.id;
+        if (sub) { const b = (bySub[sub] ??= [0, 0]); b[0] += p.g; b[1] += p.w; }
+      }
+      const subs = byGames(bySub);
+      const best = pages.find((p) => String(treeOf(Number(p.k.split("|")[1].split("-")[0]))?.id) === subs[0]?.k);
+      const [primary, secondary] = best ? best.k.split("|").map((y) => y.split("-").map(Number)) : [[keystone], []];
+      return `<div class="buildrow"><div class="left">
+          ${head("Primary", treeOf(keystone)?.id, `${pct(x.g / total, 0)} pick · ${wrText(x.w, x.g)} win`)}
+          <div class="strip">${strip(primary)}</div>
+          ${best ? `${head("Secondary", Number(subs[0].k), `${pct(subs[0].g / pageGames, 0)} with it · ${wrText(subs[0].w, subs[0].g)} win`)}
+          <div class="strip">${strip(secondary)}</div>
+          ${subs.length > 1 ? `<p class="muted other">Other secondaries: ${subs.slice(1, 4).map((y) => `${esc(dd.runes[y.k]?.name || y.k)} ${pct(y.g / pageGames, 0)}`).join(", ")}</p>` : ""}` : `<p class="muted other">No full rune pages recorded yet.</p>`}
+        </div><div class="right-col">${itemTree(r.path, keystone)}</div></div>`;
+    }).join("") || `<p class="empty">Pick a keystone above to see its build.</p>`}
+    <p class="muted note">Runes: the most common page with that keystone. Items: every game with that keystone; the top number is how often an item follows the one before it, the bottom is win rate (grey under 20 games).</p>`;
+}
+
 // ---------- champion page ----------
+
+// Drawn at about the size shown, so chart text stays readable on a phone.
+const chartWidth = () => Math.max(260, Math.min(560, innerWidth - 66));
+
+/** Win rate by game length: dots with their 95% range, on one axis. */
+function lengthChart(rec) {
+  const LEN = [["0", "Under 25"], ["25", "25–30"], ["30", "30–35"], ["35", "Over 35"]];
+  const pts = LEN.map(([k, label]) => { const [g, w] = rec[k] || [0, 0]; return { label, g, w, wr: g ? w / g : null, m: margin(w, g) }; });
+  const has = pts.filter((p) => p.g);
+  if (!has.length) return `<p class="empty">Not enough games yet.</p>`;
+  const reach = Math.min(0.5, Math.max(0.04, ...has.map((p) => Math.abs(p.wr - 0.5) + p.m)) * 1.05);
+  const W = chartWidth(), H = 260, L = 48, R = 20, T = 26, B = 44;
+  const X = (i) => L + ((i + 0.5) / 4) * (W - L - R), Y = (v) => T + ((0.5 + reach - v) / (2 * reach)) * (H - T - B);
+  const step = reach > 0.25 ? 0.2 : reach > 0.12 ? 0.1 : reach > 0.06 ? 0.05 : 0.02;
+  const ticks = []; for (let n = -Math.floor(reach / step); n <= reach / step; n++) ticks.push(0.5 + n * step);
+  return `<div class="body"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Win rate by game length: ${has.map((p) => `${p.label} minutes ${pct(p.wr)}`).join(", ")}">
+    ${ticks.map((v) => `<line class="${Math.abs(v - 0.5) < 1e-9 ? "mid" : "ax"}" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${pct(v, 0)}</text>`).join("")}
+    <polyline fill="none" stroke="var(--even)" stroke-width="2" stroke-linejoin="round" points="${pts.map((p, i) => (p.g ? `${X(i)},${Y(p.wr)}` : "")).join(" ")}"/>
+    ${pts.map((p, i) => p.g ? `<g data-tip="${p.label} minutes\n${pct(p.wr)} win rate, ±${(p.m * 100).toFixed(1)}\n${num(p.g)} games">
+      <rect x="${X(i) - 36}" y="${T}" width="72" height="${H - T - B}" fill="transparent"/>
+      <line x1="${X(i)}" x2="${X(i)}" y1="${Y(p.wr + p.m)}" y2="${Y(p.wr - p.m)}" stroke="var(--even)" stroke-width="2"/>
+      <circle cx="${X(i)}" cy="${Y(p.wr)}" r="7" fill="var(--${p.wr >= 0.5 ? "win" : "loss"}-fill)" stroke="var(--panel)" stroke-width="2"/>
+      <text class="v" x="${X(i) + 11}" y="${Y(p.wr) - 8}">${pct(p.wr, W < 400 ? 0 : 1)}</text></g>` : "").join("")}
+    ${pts.map((p, i) => `<text x="${X(i)}" y="${H - 22}" text-anchor="middle">${p.label}</text><text x="${X(i)}" y="${H - 6}" text-anchor="middle">${num(p.g)} games</text>`).join("")}
+  </svg></div>`;
+}
+
+/** How long first clears take, in columns of 2 to 5 seconds. */
+function clearChart(clr, stats) {
+  const secs = Object.keys(clr || {}).map((k) => parseInt(k));
+  if (!secs.length) return "";
+  const size = Math.max(...secs) - Math.min(...secs) < 50 ? 2 : 5;
+  const bins = {};
+  for (const [key, [g]] of Object.entries(clr)) { const b = Math.floor(parseInt(key) / size) * size; bins[b] = (bins[b] || 0) + g; }
+  const keys = Object.keys(bins).map(Number);
+  const lo = Math.min(...keys), hi = Math.max(...keys) + size, n = (hi - lo) / size, max = Math.max(...Object.values(bins));
+  const W = chartWidth(), H = 240, L = 16, R = 16, T = 34, B = 28;
+  const X = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R), bw = Math.min(24, (W - L - R) / n - 2);
+  const h = (c) => (c / max) * (H - T - B);
+  return `<div class="body"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="First clears by time, fastest ${clock(stats.fastest)}, average ${clock(stats.avg)}">
+    <line class="ax" x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}"/>
+    ${keys.map((k) => { const x = X(k + size / 2) - bw / 2, y = H - B - h(bins[k]), r = Math.min(4, h(bins[k]), bw / 2);
+      return `<g data-tip="${clock(k)} to ${clock(k + size - 1)}\n${num(bins[k])} clears"><rect x="${X(k)}" y="${T}" width="${(W - L - R) / n}" height="${H - T - B}" fill="transparent"/>
+        <path fill="var(--win-fill)" d="M${x} ${H - B}V${y + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${H - B}z"/></g>`; }).join("")}
+    <line x1="${X(stats.avg)}" x2="${X(stats.avg)}" y1="${T - 6}" y2="${H - B}" stroke="var(--text)" stroke-width="2"/>
+    <text class="v" x="${X(stats.avg)}" y="${T - 14}" text-anchor="${stats.avg > (lo + hi) / 2 ? "end" : "start"}">Average ${clock(stats.avg)}</text>
+    ${[lo, ...Array.from({ length: 20 }, (_, i) => Math.ceil((lo + 1) / (size * 5)) * size * 5 + i * size * 5).filter((v) => v < hi && v - lo >= size * 3)].map((v) => `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${clock(v)}</text>`).join("")}
+  </svg></div>`;
+}
+
+/** Physical, magic and true damage as one bar. */
+function damageBar(d) {
+  const parts = [["Physical", d.phys, "phys"], ["Magic", d.magic, "magic"], ["True", d.tru, "true"]].filter(([, x]) => x > 0);
+  if (!parts.length) return `<p class="empty">No damage recorded yet.</p>`;
+  return `<div class="body"><div class="seg" role="img" aria-label="${parts.map(([l, x]) => `${l} ${pct(x, 0)}`).join(", ")}">${parts.map(([l, x, c]) =>
+    `<span style="flex:${x} 1 0;background:var(--${c});${x < 0.12 ? "padding:0" : ""}" data-tip="${l} damage: ${pct(x)}">${x >= 0.12 ? pct(x, 0) : ""}</span>`).join("")}</div>
+    <div class="legend">${parts.map(([l, x, c]) => `<span><i style="background:var(--${c})"></i>${l}${x < 0.12 ? ` ${pct(x, 0)}` : ""}</span>`).join("")}</div></div>`;
+}
 
 async function viewChampion(slug, params) {
   const id = findChampBySlug(slug);
@@ -203,76 +542,161 @@ async function viewChampion(slug, params) {
   const c = champ(id);
   document.title = `${c.name} · Rift Stats`;
   view.innerHTML = `
-    <div class="hero">${champImg(id)}<div><h1>${esc(c.name)}</h1><div class="sub" id="sub">Loading…</div></div></div>
+    <div class="splash">${splash(id)}<div class="in"><h1>${esc(c.name)}</h1><div class="sub" id="sub">Loading…</div><div class="headline" id="headline"></div></div></div>
     <div class="bar"><div class="tabs" id="croles"></div>${controls({ roles: false })}</div>
     <div id="cbody"></div>`;
 
-  let data;
+  let data, peers;
   let role = params.get("role");
+  let chosen = new Set(); // keystones with a build row
   const load = async () => {
     $("#cbody").innerHTML = `<p class="empty">Loading…</p>`;
-    data = await api(`/api/champion?id=${id}&tier=${state.tier}&patch=${state.patch}`);
+    const q = `tier=${state.tier}&patch=${patchParam()}&server=${state.server}`;
+    // The champion list only adds grades and comparisons, so the page works without it.
+    let list;
+    [data, list] = await Promise.all([api(`/api/champion?id=${id}&${q}`), api(`/api/champions?${q}`).catch(() => null)]);
+    peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x) })), list.totalMatches || 1) : [];
     draw();
   };
   const draw = () => {
     const roles = data.roles;
     if (!roles.length) {
       $("#sub").textContent = `Patch ${data.patch ?? "–"}`;
-      $("#croles").innerHTML = "";
-      $("#cbody").innerHTML = `<p class="empty">No games for ${esc(c.name)} at this rank and patch yet.</p>`;
+      $("#croles").innerHTML = $("#headline").innerHTML = "";
+      $("#cbody").innerHTML = `<p class="empty">No games for ${esc(c.name)} on this server, patch and rank yet.</p>`;
       return;
     }
     if (!roles.some((r) => r.role === role)) role = roles[0].role;
     const r = roles.find((x) => x.role === role);
     const all = roles.reduce((n, x) => n + x.games, 0);
+    const roleName = ROLE_NAME[role] || role;
     $("#croles").innerHTML = roles
       .map((x) => `<button data-r="${x.role}" aria-pressed="${x.role === role}">${ROLE_NAME[x.role] || x.role} <span class="muted">${pct(x.games / all, 0)}</span></button>`)
       .join("");
-    $("#sub").textContent = `${ROLE_NAME[role] || role} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]}`;
+    $("#sub").textContent = `${roleName} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]} · ${state.server === "all" ? "All servers" : status.platforms[state.server] || state.server}`;
 
     const total = data.totalMatches || 1;
+    const d = derive(r.m);
+    const graded = peers.filter((x) => x.role === role && x.grade);
+    const self = graded.find((x) => String(x.champ) === String(id));
+    const head = (v, label) => `<div class="h"><b>${v}</b><span>${label}</span></div>`;
+    $("#headline").innerHTML = `${gradeBadge(self?.grade, "big")}
+      ${head(`${pct(r.wins / r.games)}<span class="ci">±${(margin(r.wins, r.games) * 100).toFixed(1)}</span>`, "Win rate")}
+      ${head(pct(r.games / total), "Pick rate")}${head(perc(ratio(data.bans, data.banMatches)), "Ban rate")}${head(num(r.games), "Games")}`;
+
+    /** Where this champion's number falls among everyone graded in the role. */
+    const place = (key) => {
+      const vals = graded.map((x) => x[key]).filter(Number.isFinite);
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      if (!self || vals.length < 3 || hi === lo || !Number.isFinite(d[key])) return "";
+      const rank = vals.filter((x) => x > d[key]).length + 1;
+      return `<div class="pos" data-tip="Lowest ${roleName.toLowerCase()} pick to highest. ${c.name} is number ${rank} of ${vals.length}, from the highest."><div class="line"><i style="left:${Math.max(0, Math.min(1, (d[key] - lo) / (hi - lo))) * 100}%"></i></div>#${rank} of ${vals.length}</div>`;
+    };
+
     const minVs = Math.max(5, Math.round(r.games * 0.01));
-    const vs = Object.entries(r.vs)
-      .map(([cid, [g, w]]) => ({ cid, g, w, wr: w / g }))
-      .filter((x) => x.g >= minVs);
+    const vs = Object.entries(r.vs).map(([cid, [g, w]]) => ({ cid, g, w, wr: w / g })).filter((x) => x.g >= minVs);
     const best = [...vs].sort((a, b) => b.wr - a.wr).slice(0, 8);
     const worst = [...vs].sort((a, b) => a.wr - b.wr).slice(0, 8);
-    const ks = Object.entries(r.ks).map(([k, [g, w]]) => ({ k, g, w })).sort((a, b) => b.g - a.g).slice(0, 6);
-    const items = Object.entries(r.it)
-      .filter(([iid]) => dd.items[iid]?.done)
-      .map(([iid, [g, w]]) => ({ iid, g, w }))
-      .sort((a, b) => b.g - a.g)
-      .slice(0, 12);
+    chosen = new Set(byGames(r.ks).slice(0, ROWS).map((x) => Number(x.k)));
+    const items = byGames(r.it).filter((x) => dd.items[x.k]?.done).slice(0, 10);
+    const clears = [
+      ["All clears", clearStats(r.clr)],
+      ["Red buff start", clearStats(r.clr, (start) => start === "red")],
+      ["Blue buff start", clearStats(r.clr, (start) => start === "blue")],
+      ["Blue team", clearStats(r.clr, (_, team) => team === "100")],
+      ["Red team", clearStats(r.clr, (_, team) => team === "200")],
+    ];
+    const clearAll = clears[0][1];
 
-    const matchupTable = (list) => list.length
-      ? `<table><thead><tr><th class="l">Against</th><th>Win rate</th><th>Games</th></tr></thead><tbody>${list.map((x) => `
-          <tr><td class="l"><a class="who" href="${champLink(x.cid, role)}">${champImg(x.cid)}${esc(champ(x.cid).name)}</a></td>
-          <td>${wrCell(x.w, x.g)}</td><td class="muted">${num(x.g)}</td></tr>`).join("")}</tbody></table>`
+    // Splits were added later than win rates, so divide by the games that have them.
+    const pickRows = (list, games, cell, wide) => list.length
+      ? `<div class="hlist">${list.map((x) => `<div class="hrow irow ${wide ? "wide" : ""}" data-tip="${num(x.g)} games">${cell(x.k)}
+          <span class="track"><i style="width:${(x.g / games) * 100}%"></i></span><span class="val">${pct(x.g / games, 0)}</span><span class="val">${wrText(x.w, x.g)}</span></div>`).join("")}</div>`
       : `<p class="empty">Not enough games yet.</p>`;
+    const matchups = (list) => list.length
+      ? `<div class="hlist">${list.map((x) => `<a class="hrow" href="${champLink(x.cid, role)}">${champImg(x.cid)}<span class="n">${esc(champ(x.cid).name)}<small>${num(x.g)} games</small></span>${wrBar(x.w, x.g)}<span class="val">${pct(x.wr)}</span></a>`).join("")}</div>`
+      : `<p class="empty">Not enough games yet.</p>`;
+    const sides = [["100", "Blue side"], ["200", "Red side"]].map(([k, label]) => {
+      const [g, w] = r.side[k] || [0, 0];
+      return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
+    }).join("");
 
     $("#cbody").innerHTML = `
+      <h2 class="sec">Build</h2>
+      <div class="card gap"><h2>Runes</h2>${runeStats(r)}</div>
+      <div class="card gap"><h2>Builds by primary rune</h2><div id="build">${buildRows(r, chosen)}</div></div>
+      <div class="grid2">
+        <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
+        <div class="card"><h2>Items <span class="muted">in the final build, with win rate</span></h2>${pickRows(items, r.games, (k) => `${itemImg(k)}<span class="n">${esc(dd.items[k]?.name || k)}</span>`)}</div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Starting items <span class="muted">share of games, win rate</span></h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
+        <div class="card"><h2>Summoner spells <span class="muted">share of games, win rate</span></h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
+      </div>
+
+      <h2 class="sec">Matchups and win conditions</h2>
+      <div class="grid2">
+        <div class="card"><h2>Best lane matchups</h2>${matchups(best)}</div>
+        <div class="card"><h2>Worst lane matchups</h2>${matchups(worst)}</div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Win rate by game length <span class="muted">minutes</span></h2>${lengthChart(r.len)}</div>
+        <div class="stack"><div class="card"><h2>Win rate by side</h2><div class="hlist">${sides}</div></div>
+          <div class="card"><h2>Damage type</h2>${damageBar(d)}</div></div>
+      </div>
+
+      ${role === "JUNGLE" ? `<h2 class="sec">Jungle</h2>
       <div class="stats">
-        <div class="stat"><div class="k">Win rate</div><div class="v">${wrCell(r.wins, r.games)}</div></div>
-        <div class="stat"><div class="k">Pick rate</div><div class="v">${pct(r.games / total)}</div></div>
-        <div class="stat"><div class="k">Games</div><div class="v">${num(r.games)}</div></div>
+        ${statTile("Fastest first clear", clock(clearAll.fastest))}
+        ${statTile("Average first clear", clock(clearAll.avg), `${num(clearAll.n)} clears`)}
+        ${statTile("Jungle CS by 10 min", fix(d.jg10), Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "", place("jg10"))}
+        ${statTile("Own jungle CS per minute", fix(d.ownJg), "", place("ownJg"))}
+        ${statTile("Enemy jungle CS", fix(d.enemyJg), "per game", place("enemyJg"))}
+        ${statTile("Scuttles", fix(d.scuttles), "per game", place("scuttles"))}
       </div>
-      <div class="grid2">
-        <div class="card"><h2>Keystones</h2><table><thead><tr><th class="l">Rune</th><th>Pick</th><th>Win rate</th></tr></thead><tbody>
-          ${ks.map((x) => `<tr><td class="l"><span class="who">${runeImg(x.k)}${esc(dd.runes[x.k]?.name || x.k)}</span></td>
-            <td>${pct(x.g / r.games)}</td><td>${wrCell(x.w, x.g)}</td></tr>`).join("")}
-        </tbody></table></div>
-        <div class="card"><h2>Items <span class="muted" style="font-weight:400">(in final build)</span></h2><table><thead><tr><th class="l">Item</th><th>Built in</th><th>Win rate</th></tr></thead><tbody>
-          ${items.map((x) => `<tr><td class="l"><span class="who">${itemImg(x.iid)}${esc(dd.items[x.iid]?.name || x.iid)}</span></td>
-            <td>${pct(x.g / r.games)}</td><td>${wrCell(x.w, x.g)}</td></tr>`).join("")}
-        </tbody></table></div>
+      <div class="card gap"><h2>First clear times</h2>${clearAll.n ? `<div class="split">${clearChart(r.clr, clearAll)}<div class="scroll"><table>
+        <thead><tr><th class="l">Start</th><th>Fastest</th><th>Average</th><th>Clears</th><th>Win rate</th></tr></thead>
+        <tbody>${clears.map(([label, x]) => `<tr class="${x.n < 30 ? "low" : ""}"><td class="l">${label}</td><td>${clock(x.fastest)}</td><td>${clock(x.avg)}</td><td class="muted">${num(x.n)}</td><td>${x.n ? wrFull(x.w, x.n) : "–"}</td></tr>`).join("")}</tbody></table></div></div>`
+        : `<p class="empty">No clears measured yet.</p>`}
+      <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div>` : ""}
+
+      <h2 class="sec">Performance</h2>
+      ${self ? `<p class="lead">The line under each number runs from the lowest to the highest ${roleName.toLowerCase()} pick. The dot is ${esc(c.name)}.</p>` : ""}
+      <div class="stats">
+        ${statTile("KDA", fix(d.kda, 2), `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`, place("kda"))}
+        ${statTile("Kill participation", perc(d.kp), "", place("kp"))}
+        ${statTile("CS per minute", fix(d.csm), "", place("csm"))}
+        ${statTile("CS at 10 min", fix(d.cs10), `${signed(d.diff10, 1)} vs opponent`, place("cs10"))}
+        ${statTile("Gold per minute", int(d.gpm), "", place("gpm"))}
+        ${statTile("Gold vs lane opponent", signed(d.gd), "end of game", place("gd"))}
+        ${statTile("Damage taken per minute", int(d.tpm), "", place("tpm"))}
+        ${statTile("Vision per minute", fix(d.vpm, 2), "", place("vpm"))}
+        ${statTile("First blood", perc(d.fb), "kill or assist", place("fb"))}
+        ${statTile("Average game", mmss(d.len), "", place("len"))}
       </div>
-      <div class="grid2">
-        <div class="card"><h2>Best lane matchups</h2>${matchupTable(best)}</div>
-        <div class="card"><h2>Worst lane matchups</h2>${matchupTable(worst)}</div>
+
+      <h2 class="sec">Damage</h2>
+      <div class="stats">
+        ${statTile("Damage per minute", int(d.dpm), `${perc(d.share)} of team`, place("dpm"))}
+        ${statTile("Damage per game", int(d.dpgame), "", place("dpgame"))}
+        ${statTile("Damage per gold", fix(d.dpg, 2), "", place("dpg"))}
+        ${statTile("Damage per death", int(d.dpd), "", place("dpd"))}
+        ${statTile("Objective damage per minute", int(d.opm), `${int(d.bpm)} to buildings`, place("opm"))}
+        ${statTile("Mitigated per minute", int(d.mpm), "", place("mpm"))}
+        ${statTile("Ally heal + shield per minute", int(d.hpm), "", place("hpm"))}
+        ${statTile("Crowd control", `${fix(d.ccm)}s`, "per minute", place("ccm"))}
       </div>
-      <p class="muted" style="font-size:12px">Matchups need at least ${minVs} games. ± is the 95% margin of error.</p>`;
+      <p class="muted" style="font-size:12px">Matchups need at least ${minVs} games. ± is the 95% margin of error.${freshness()}</p>`;
   };
 
+  $("#cbody").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ks]");
+    const r = b && data.roles.find((x) => x.role === role);
+    if (!r) return;
+    const ks = Number(b.dataset.ks);
+    if (!chosen.delete(ks)) chosen.add(ks);
+    $("#build").innerHTML = buildRows(r, chosen);
+  });
   $("#croles").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-r]");
     if (!b) return;
@@ -288,7 +712,7 @@ async function viewChampion(slug, params) {
 
 async function viewPlayer(platform, name, tag) {
   document.title = `${name}#${tag} · Rift Stats`;
-  view.innerHTML = `<div class="hero"><div><h1>${esc(name)}<span class="muted">#${esc(tag)}</span></h1><div class="sub">${esc(status.platforms[platform] || platform)}</div></div></div><p class="empty">Loading…</p>`;
+  view.innerHTML = `<div class="splash"><div class="in"><h1>${esc(name)}<span class="muted">#${esc(tag)}</span></h1><div class="sub">${esc(status.platforms[platform] || platform)}</div></div></div><p class="empty">Loading…</p>`;
   let p;
   try {
     p = await api(`/api/player?platform=${encodeURIComponent(platform)}&name=${encodeURIComponent(name)}&tag=${encodeURIComponent(tag)}`);
@@ -301,22 +725,50 @@ async function viewPlayer(platform, name, tag) {
   const solo = p.ranks.find((r) => r.queue === "RANKED_SOLO_5x5");
   const games = p.matches.map((m) => ({ m, me: me(m) }));
   const w = games.filter((g) => g.me.win).length;
-  const kda = games.reduce((a, g) => [a[0] + g.me.k, a[1] + g.me.d, a[2] + g.me.a], [0, 0, 0]);
+  // Remakes have almost no stats and would drag the averages down.
+  const real = games.filter((g) => g.m.duration >= 300);
+  const s = playerTotals(real);
+  const pool = new Map();
+  for (const g of real) pool.set(g.me.champ, [...(pool.get(g.me.champ) || []), g]);
+  const champRows = [...pool].map(([id, gs]) => ({ id, n: gs.length, w: gs.filter((g) => g.me.win).length, s: playerTotals(gs) }))
+    .sort((a, b) => b.n - a.n || b.w - a.w);
+  const roles = [...real.reduce((m, g) => (g.me.role ? m.set(g.me.role, (m.get(g.me.role) || 0) + 1) : m), new Map())].sort((a, b) => b[1] - a[1]);
+  let streak = 0;
+  while (streak < real.length && real[streak].me.win === real[0].me.win) streak++;
 
   const rankCard = (r, label) => r
-    ? `<div class="stat"><div class="k">${label}</div><div class="v">${esc(r.tier[0] + r.tier.slice(1).toLowerCase())} ${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier) ? "" : esc(r.rank)} <span class="muted" style="font-size:14px">${r.lp} LP</span></div>
-       <div class="muted">${r.wins}W ${r.losses}L · ${pct(r.wins / (r.wins + r.losses), 0)}</div></div>`
-    : `<div class="stat"><div class="k">${label}</div><div class="v muted">Unranked</div></div>`;
+    ? statTile(label, `${esc(r.tier[0] + r.tier.slice(1).toLowerCase())} ${["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier) ? "" : esc(r.rank)}`,
+        `${num(r.lp)} LP · ${r.wins}W ${r.losses}L · ${pct(r.wins / (r.wins + r.losses), 0)}`, `<div class="pos">${wrBar(r.wins, r.wins + r.losses)}</div>`)
+    : statTile(label, `<span class="muted">Unranked</span>`);
+  const maxPlayed = Math.max(1, ...champRows.map((x) => x.n));
 
   view.innerHTML = `
-    <div class="hero"><div><h1>${esc(p.account.name)}<span class="muted">#${esc(p.account.tag)}</span></h1>
-      <div class="sub">${esc(status.platforms[platform] || platform)}${p.sample ? " · sample data" : ""}</div></div></div>
+    <div class="splash">${champRows.length ? splash(champRows[0].id) : ""}<div class="in">
+      <h1>${esc(p.account.name)}<span class="muted">#${esc(p.account.tag)}</span></h1>
+      <div class="sub">${esc(status.platforms[platform] || platform)}${solo ? ` · ${esc(solo.tier[0] + solo.tier.slice(1).toLowerCase())} ${num(solo.lp)} LP` : ""}${p.sample ? " · sample data" : ""}</div>
+      ${games.length ? `<div class="headline"><div class="h"><b>${w}W ${games.length - w}L</b><span>Last ${games.length} games${streak > 1 ? `, ${streak}-game ${real[0].me.win ? "win" : "loss"} streak` : ""}</span>
+        <div class="form" role="img" aria-label="Newest first: ${games.map((g) => (g.me.win ? "win" : "loss")).join(", ")}">${games.map((g) => `<i class="${g.me.win ? "w" : "l"}" data-tip="${esc(champ(g.me.champ).name)}\n${g.me.k}/${g.me.d}/${g.me.a} · ${ago(g.m.start)}">${g.me.win ? "W" : "L"}</i>`).join("")}</div></div></div>` : ""}
+    </div></div>
+    <h2 class="sec">Overview</h2>
     <div class="stats">
       ${rankCard(solo, "Ranked Solo")}
       ${rankCard(p.ranks.find((r) => r.queue === "RANKED_FLEX_SR"), "Ranked Flex")}
-      <div class="stat"><div class="k">Last ${games.length} games</div><div class="v">${w}W ${games.length - w}L</div>
-        <div class="muted">${games.length ? ((kda[0] + kda[2]) / Math.max(1, kda[1])).toFixed(2) : "–"} KDA</div></div>
+      ${real.length ? `
+      ${statTile("KDA", fix(s.kda, 2), `${fix(s.k)} / ${fix(s.d)} / ${fix(s.a)}`)}
+      ${statTile("Kill participation", perc(s.kp, 0))}
+      ${statTile("CS per minute", fix(s.csm))}
+      ${statTile("Gold per minute", int(s.gpm))}
+      ${statTile("Damage per minute", int(s.dpm), `${perc(s.share, 0)} of team`)}
+      ${statTile("Vision per minute", fix(s.vpm, 2))}
+      ${statTile("Gold vs lane opponent", signed(s.gd), "end of game")}
+      ${roles.length ? statTile("Main role", esc(ROLE_NAME[roles[0][0]] || roles[0][0]), `${roles[0][1]} of ${real.length} games`) : ""}` : ""}
     </div>
+    ${champRows.length ? `<h2 class="sec">Champions</h2><div class="card gap"><div class="scroll"><table>
+      <thead><tr><th class="l">Champion</th><th>Games</th><th>Record</th><th>KDA</th><th>KP</th><th>CS/m</th><th>Dmg/m</th><th>Gold diff</th></tr></thead>
+      <tbody>${champRows.map((x) => `<tr><td class="l"><a class="who" href="${champLink(x.id)}">${champImg(x.id)}<b>${esc(champ(x.id).name)}</b></a></td>
+        <td>${shareBar(x.n, maxPlayed, x.n)}</td><td>${x.w}W ${x.n - x.w}L</td><td>${fix(x.s.kda, 2)}</td><td>${perc(x.s.kp, 0)}</td>
+        <td>${fix(x.s.csm)}</td><td>${int(x.s.dpm)}</td><td>${signed(x.s.gd)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <h2 class="sec">Matches</h2>
     <div class="card" id="matches">${games.length ? games.map(({ m, me }, i) => matchRow(m, me, i)).join("") : `<p class="empty">No recent matches.</p>`}</div>`;
 
   $("#matches").addEventListener("click", (e) => {
@@ -329,32 +781,53 @@ async function viewPlayer(platform, name, tag) {
   });
 }
 
+/** Same averages as the champion pages, from compact matches. */
+function playerTotals(games) {
+  const m = {
+    m_games: games.length, secs: 0, kills: 0, deaths: 0, assists: 0, cs: 0, gold: 0, dmg: 0, taken: 0, vision: 0,
+    team_kills: 0, team_dmg: 0, first_blood: 0, opp_games: 0, gold_diff: 0,
+  };
+  for (const { m: match, me } of games) {
+    const team = match.parts.filter((x) => x.team === me.team);
+    const opp = me.role && match.parts.find((x) => x.team !== me.team && x.role === me.role);
+    m.secs += match.duration;
+    m.kills += me.k; m.deaths += me.d; m.assists += me.a;
+    m.cs += me.cs; m.gold += me.gold; m.dmg += me.dmg; m.vision += me.vision;
+    m.team_kills += team.reduce((n, x) => n + x.k, 0);
+    m.team_dmg += team.reduce((n, x) => n + x.dmg, 0);
+    if (opp) { m.opp_games++; m.gold_diff += me.gold - opp.gold; }
+  }
+  return derive(m);
+}
+
 function matchRow(m, me, i) {
   const mins = m.duration / 60;
+  const one = playerTotals([{ m, me }]);
   return `
     <div class="match ${me.win ? "w" : "l"}" data-i="${i}">
-      <div class="bar-c"></div>
-      <div class="meta"><b class="${me.win ? "win" : "loss"}">${me.win ? "Victory" : "Defeat"}</b>${esc(QUEUES[m.queue] || "Other")}<br>${Math.floor(mins)}m ${Math.round(m.duration % 60)}s · ${ago(m.start)}</div>
+      ${splash(me.champ, "ghost")}
+      <div class="meta"><b class="${me.win ? "win" : "loss"}">${me.win ? "Victory" : "Defeat"}</b>${esc(QUEUES[m.queue] || "Other")}<br> ${Math.floor(mins)}m ${Math.round(m.duration % 60)}s · ${ago(m.start)}</div>
       <a href="${champLink(me.champ, me.role)}">${champImg(me.champ, "champ")}</a>
       <div class="line">
-        <span><span class="kda">${me.k} / <span class="loss">${me.d}</span> / ${me.a}</span>
-          <span class="muted">· ${((me.k + me.a) / Math.max(1, me.d)).toFixed(2)} KDA</span></span>
-        <span class="muted">${me.cs} CS (${(me.cs / Math.max(1, mins)).toFixed(1)}/m) · ${num(me.dmg)} dmg · ${me.vision} vision</span>
+        <span><span class="kda">${me.k} / ${me.d} / ${me.a}</span>
+          <span class="muted">${((me.k + me.a) / Math.max(1, me.d)).toFixed(2)} KDA</span></span>
+        <span class="muted">${me.cs} CS (${(me.cs / Math.max(1, mins)).toFixed(1)}/m) · ${num(me.dmg)} dmg (${int(one.dpm)}/m, ${perc(one.share, 0)}) · ${perc(one.kp, 0)} KP · ${me.vision} vision</span>
         <span class="items">${me.items.map((x) => itemImg(x)).join("")}</span>
       </div>
-      <div class="right" style="display:flex;gap:4px">${runeImg(me.keystone)}${spellImg(me.spells[0])}${spellImg(me.spells[1])}</div>
+      <div class="right">${runeImg(me.keystone)}${spellImg(me.spells[0])}${spellImg(me.spells[1])}</div>
     </div>`;
 }
 
 function matchDetails(m, puuid) {
+  const top = Math.max(...m.parts.map((x) => x.dmg));
   const team = (id) => {
     const ps = m.parts.filter((x) => x.team === id);
     const won = ps[0]?.win;
-    return `<div class="team ${won ? "w" : "l"}"><table><tbody>${ps.map((x) => `
+    return `<div class="team"><h3 class="${won ? "win" : "loss"}">${id === 100 ? "Blue" : "Red"} side, ${won ? "victory" : "defeat"}</h3><table><tbody>${ps.map((x) => `
       <tr class="${x.puuid === puuid ? "me" : ""}">
         <td class="l"><span class="who">${champImg(x.champ, "icon sm")}
           ${x.name ? `<a href="#/player/${encodeURIComponent(currentPlatform())}/${encodeURIComponent(x.name)}/${encodeURIComponent(x.tag)}">${esc(x.name)}</a>` : esc(champ(x.champ).name)}</span></td>
-        <td>${x.k}/${x.d}/${x.a}</td><td class="muted">${x.cs} cs</td><td class="muted">${num(x.dmg)}</td>
+        <td>${x.k}/${x.d}/${x.a}</td><td title="Damage to champions, ${int(ratio(x.dmg, m.duration / 60))} per minute">${shareBar(x.dmg, top, num(x.dmg))}</td><td class="muted">${x.cs} cs</td><td class="muted">${num(x.gold)} g</td><td class="muted">${x.vision} vis</td>
       </tr>`).join("")}</tbody></table></div>`;
   };
   return `<div class="details">${team(100)}${team(200)}</div>`;
@@ -427,12 +900,41 @@ sug.addEventListener("mousedown", (e) => {
   const li = e.target.closest("li[data-i]");
   if (li) { e.preventDefault(); choose(Number(li.dataset.i)); }
 });
+document.addEventListener("click", (e) => {
+  const open = $("details.multi[open]");
+  if (open && !open.contains(e.target)) open.open = false;
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) {
     e.preventDefault();
     q.focus();
   }
 });
+
+// ---------- tooltip ----------
+
+const tip = document.createElement("div");
+tip.id = "tip";
+tip.hidden = true;
+document.body.append(tip);
+function showTip(el, x, y) {
+  tip.textContent = el.dataset.tip;
+  tip.hidden = false;
+  const { width, height } = tip.getBoundingClientRect();
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, x - width / 2))}px`;
+  tip.style.top = `${y - height - 14 < 8 ? y + 20 : y - height - 14}px`;
+}
+document.addEventListener("pointermove", (e) => {
+  const el = e.target.closest?.("[data-tip]");
+  if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true;
+});
+document.addEventListener("focusin", (e) => {
+  const el = e.target.closest?.("[data-tip]");
+  if (!el || !el.matches(":focus-visible")) { tip.hidden = true; return; }
+  const b = el.getBoundingClientRect();
+  showTip(el, b.left + b.width / 2, b.top);
+});
+document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 
 // ---------- routing ----------
 
@@ -441,6 +943,7 @@ async function route() {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   document.title = "Rift Stats";
   window.scrollTo(0, 0);
+  tip.hidden = true;
   try {
     if (!parts.length) return await viewTierList();
     if (parts[0] === "champion" && parts[1]) return await viewChampion(parts[1], new URLSearchParams(query));
@@ -454,7 +957,9 @@ async function route() {
 async function start() {
   const [d, s] = await Promise.all([loadDD(), api("/api/status").catch(() => status)]);
   dd = d;
-  status = s;
+  status = { ...status, ...s };
+  state.patches = (store.get("patches") || "").split(",").filter((p) => status.patches.includes(p));
+  if (!status.servers.includes(state.server)) state.server = "all";
 
   const plat = $("#platform");
   plat.innerHTML = Object.entries(status.platforms || {})
@@ -464,6 +969,10 @@ async function start() {
   const banner = $("#banner");
   if (status.sampleMode) {
     banner.textContent = "Sample mode: no Riot API key is set, so player lookups show made-up data and the crawler is off.";
+    banner.hidden = false;
+  } else if (status.crawler?.state === "key_rejected") {
+    const last = status.crawler.lastMatchAt;
+    banner.textContent = `New games aren't being collected right now: Riot rejected the API key.${last ? ` Last match collected ${ago(last)}.` : ""}`;
     banner.hidden = false;
   } else if (!status.matches) {
     banner.textContent = "The crawler is warming up. Champion stats appear as matches come in.";

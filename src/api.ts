@@ -1,15 +1,23 @@
 import type { Env } from "./env";
-import { cached, getMeta } from "./db";
-import { PLATFORMS, RateLimitedError, RiotApiError, RiotClient, platformHost, regionHost } from "./riot";
-import { type CompactMatch, type MatchDto, compactMatch, emptyTotals, mergeTotals, parseDetail, tiersFor } from "./stats";
+import { crawlPlatforms } from "./crawler";
+import { cached, cachedText, getMeta } from "./db";
+import { PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost } from "./riot";
+import {
+  type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals,
+  mergeTotals, metricsFrom, parseSummary, tiersFor, topEntries, totalsOf,
+} from "./stats";
 import { sampleProfile } from "./sample";
 
 const STATS_TTL = 10 * 60; // champion stats change slowly
 const PLAYER_TTL = 3 * 60;
 const MATCH_TTL = 7 * 24 * 60 * 60; // finished matches never change
 
-function json(data: unknown, status = 200, maxAge = 0): Response {
-  return new Response(JSON.stringify(data), {
+const MAX_PATCHES = 6;
+
+const json = (data: unknown, status = 200, maxAge = 0) => text(JSON.stringify(data), status, maxAge);
+
+function text(body: string, status = 200, maxAge = 0): Response {
+  return new Response(body, {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
@@ -37,6 +45,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
       if (e.status === 401 || e.status === 403) return fail(502, "Riot API key is missing, expired or invalid");
       return fail(502, `Riot API error (${e.status})`);
     }
+    if (e instanceof RiotNetworkError) return fail(502, "Couldn't reach Riot, try again shortly");
     console.error(e);
     return fail(500, "Something went wrong");
   }
@@ -44,22 +53,31 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
 
 async function status(env: Env) {
   const db = env.DB;
-  const [latest, counts, patches] = await Promise.all([
+  const [latest, rejectedKey, state, totals] = await Promise.all([
     getMeta(db, "latest_patch"),
-    db.prepare(
-      `SELECT (SELECT COUNT(*) FROM players) AS players,
-              (SELECT COUNT(*) FROM pending_matches) AS pending,
-              (SELECT COALESCE(SUM(matches), 0) FROM patch_totals) AS matches`,
-    ).first<{ players: number; pending: number; matches: number }>(),
-    db.prepare("SELECT DISTINCT patch FROM patch_totals").all<{ patch: string }>(),
+    getMeta(db, "rejected_key"),
+    db.prepare("SELECT SUM(players) AS players, SUM(queued) AS pending, MAX(last_match_at) AS lastMatchAt FROM crawl_state")
+      .first<{ players: number | null; pending: number | null; lastMatchAt: number | null }>(),
+    db.prepare("SELECT patch, platform, matches FROM summaries").all<{ patch: string; platform: string; matches: number }>(),
   ]);
+  const patches = sortPatches([...new Set(totals.results.map((r) => r.patch))]);
+  const byServer: Record<string, number> = {};
+  for (const r of totals.results) byServer[r.platform] = (byServer[r.platform] ?? 0) + r.matches;
   return json({
     sampleMode: !env.RIOT_API_KEY,
     platform: env.PLATFORM,
     platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, v]) => [k, v.label])),
-    latestPatch: latest ?? newestPatch(patches.results.map((r) => r.patch)),
-    patches: sortPatches(patches.results.map((r) => r.patch)),
-    ...counts,
+    servers: crawlPlatforms(env),
+    latestPatch: latest ?? patches[0] ?? null,
+    patches,
+    players: state?.players ?? 0,
+    pending: state?.pending ?? 0,
+    matches: totals.results.reduce((n, r) => n + r.matches, 0),
+    matchesByServer: byServer,
+    crawler: {
+      state: !env.RIOT_API_KEY ? "off" : rejectedKey ? "key_rejected" : "running",
+      lastMatchAt: state?.lastMatchAt ?? null,
+    },
   });
 }
 
@@ -72,93 +90,133 @@ function sortPatches(p: string[]) {
 }
 const newestPatch = (p: string[]) => sortPatches(p)[0] ?? null;
 
-/** Shared query params: ?patch=15.22&tier=emerald_plus */
-async function scope(env: Env, url: URL) {
-  const tierParam = url.searchParams.get("tier") ?? "emerald_plus";
-  const tiers = tiersFor(tierParam);
-  if (!tiers) return { error: "Unknown tier" } as const;
-  let patch = url.searchParams.get("patch");
-  if (!patch || !/^\d+\.\d+$/.test(patch)) {
-    patch = await getMeta(env.DB, "latest_patch");
-    if (!patch) {
-      const r = await env.DB.prepare("SELECT DISTINCT patch FROM patch_totals").all<{ patch: string }>();
-      patch = newestPatch(r.results.map((x) => x.patch));
+/** What to compute. Plain data, so it can be sent to the Durable Object. */
+export interface StatsQuery { champ?: number; patches: string[]; tiers: string[]; tier: string; server: string }
+
+/** Shared query params: ?patch=15.22,15.21&tier=master_plus&server=kr. No patch means the latest. */
+async function scope(env: Env, url: URL): Promise<{ error: string } | { q: StatsQuery }> {
+  const tier = (url.searchParams.get("tier") ?? "master_plus").toLowerCase();
+  const tiers = tiersFor(tier);
+  if (!tiers) return { error: "Unknown tier" };
+  const server = (url.searchParams.get("server") || "all").toLowerCase();
+  if (server !== "all" && !PLATFORMS[server]) return { error: "Unknown server" };
+  const asked = (url.searchParams.get("patch") ?? "").split(",").map((p) => p.trim()).filter((p) => /^\d+\.\d+$/.test(p));
+  let patches = sortPatches([...new Set(asked)]).slice(0, MAX_PATCHES);
+  if (!patches.length) {
+    let latest = await getMeta(env.DB, "latest_patch");
+    if (!latest) {
+      const r = await env.DB.prepare("SELECT DISTINCT patch FROM summaries").all<{ patch: string }>();
+      latest = newestPatch(r.results.map((x) => x.patch));
     }
+    patches = latest ? [latest] : [];
   }
-  return { patch, tiers, tierParam: tierParam.toLowerCase() } as const;
+  return { q: { patches, tiers, tier, server } };
 }
 
-async function totalMatches(db: D1Database, patch: string, tiers: string[]) {
-  const r = await db
-    .prepare(`SELECT COALESCE(SUM(matches), 0) AS n FROM patch_totals WHERE patch = ? AND tier IN (${tiers.map(() => "?").join(",")})`)
-    .bind(patch, ...tiers)
-    .first<{ n: number }>();
-  return r?.n ?? 0;
+/** Adding up many servers and patches can take longer than a free-plan request may, so a Durable Object does it. */
+async function stats(env: Env, key: string, q: StatsQuery): Promise<Response> {
+  const scopeKey = `${q.patches.join(",")}:${q.tier}:${q.server}`;
+  const body = await cachedText(env.DB, `${key}:${scopeKey}`, STATS_TTL, () =>
+    env.CRAWLER?.get ? env.CRAWLER.get(env.CRAWLER.idFromName("reader")).compute(q) : computeStats(env, q),
+  );
+  return text(body, 200, 300);
 }
 
-/** Tier list: every champion+role with games and wins. */
+/** Tier list: every champion+role with games, wins and metrics. */
 async function champions(env: Env, url: URL) {
   const s = await scope(env, url);
-  if ("error" in s) return fail(400, s.error!);
-  const { patch, tiers, tierParam } = s;
-  if (!patch) return json({ patch: null, tier: tierParam, totalMatches: 0, champions: [] });
-
-  const data = await cached(env.DB, `champs:${patch}:${tierParam}`, STATS_TTL, async () => {
-    const rows = await env.DB
-      .prepare(`SELECT champ, role, games, wins FROM champ_stats WHERE patch = ? AND tier IN (${tiers.map(() => "?").join(",")})`)
-      .bind(patch, ...tiers)
-      .all<{ champ: number; role: string; games: number; wins: number }>();
-    const merged = new Map<string, { champ: number; role: string; games: number; wins: number }>();
-    for (const r of rows.results) {
-      const k = `${r.champ}:${r.role}`;
-      const m = merged.get(k) ?? { champ: r.champ, role: r.role, games: 0, wins: 0 };
-      m.games += r.games;
-      m.wins += r.wins;
-      merged.set(k, m);
-    }
-    return {
-      patch,
-      tier: tierParam,
-      totalMatches: await totalMatches(env.DB, patch, tiers),
-      champions: [...merged.values()],
-    };
-  });
-  return json(data, 200, 300);
+  if ("error" in s) return fail(400, s.error);
+  return stats(env, "champs5", s.q);
 }
 
-/** One champion: every role it's played in, with keystones, items and lane matchups. */
+/** One champion: every role it's played in, with metrics, runes, builds, splits and lane matchups. */
 async function champion(env: Env, url: URL) {
   const id = Number(url.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return fail(400, "Missing champion id");
   const s = await scope(env, url);
-  if ("error" in s) return fail(400, s.error!);
-  const { patch, tiers, tierParam } = s;
-  if (!patch) return json({ patch: null, tier: tierParam, totalMatches: 0, roles: [] });
+  if ("error" in s) return fail(400, s.error);
+  return stats(env, `champ5:${id}`, { ...s.q, champ: id });
+}
 
-  const data = await cached(env.DB, `champ:${id}:${patch}:${tierParam}`, STATS_TTL, async () => {
-    const rows = await env.DB
-      .prepare(
-        `SELECT role, games, wins, detail FROM champ_stats
-         WHERE patch = ? AND champ = ? AND tier IN (${tiers.map(() => "?").join(",")})`,
-      )
-      .bind(patch, id, ...tiers)
-      .all<{ role: string; games: number; wins: number; detail: string }>();
-    const byRole = new Map<string, ReturnType<typeof emptyTotals>>();
-    for (const r of rows.results) {
-      const t = byRole.get(r.role) ?? emptyTotals();
-      mergeTotals(t, { games: r.games, wins: r.wins, detail: parseDetail(r.detail) });
-      byRole.set(r.role, t);
+export async function computeStats(env: Env, q: StatsQuery): Promise<string> {
+  return JSON.stringify(q.champ ? await championData(env.DB, q, q.champ) : await championsData(env.DB, q));
+}
+
+/** SQL condition and parameters for the chosen patches and server. */
+function where(q: StatsQuery) {
+  const one = q.server !== "all";
+  return {
+    sql: `patch IN (${q.patches.map(() => "?").join(",") || "NULL"})${one ? " AND platform = ?" : ""}`,
+    params: one ? [...q.patches, q.server] : q.patches,
+  };
+}
+
+/** Summaries added up over patches, servers and tiers. banMatches can be lower than matches: bans weren't recorded at first. */
+async function loadSummaries(db: D1Database, q: StatsQuery) {
+  const w = where(q);
+  const rows = await db.prepare(`SELECT data FROM summaries WHERE ${w.sql}`).bind(...w.params).all<{ data: string }>();
+  const cells = new Map<string, number[]>(); // by "champ|ROLE"
+  const clears: Record<string, Clears> = {}; // by champ
+  let totals: TierTotals = { matches: 0, banMatches: 0, bans: {} };
+  for (const row of rows.results) {
+    const s = parseSummary(row.data);
+    for (const [key, v] of Object.entries(s.cells)) {
+      const cut = key.lastIndexOf("|");
+      if (!q.tiers.includes(key.slice(cut + 1))) continue;
+      const k = key.slice(0, cut);
+      cells.set(k, addArrays(cells.get(k) ?? [], v));
     }
-    return {
-      patch,
-      tier: tierParam,
-      totalMatches: await totalMatches(env.DB, patch, tiers),
-      roles: [...byRole.entries()]
-        .map(([role, t]) => ({ role, games: t.games, wins: t.wins, ...t.detail }))
-        .sort((a, b) => b.games - a.games),
-    };
-  });
-  return json(data, 200, 300);
+    for (const [key, c] of Object.entries(s.clears ?? {})) {
+      const [champ, tier] = key.split("|");
+      if (q.tiers.includes(tier)) clears[champ] = addClears(clears[champ], c);
+    }
+    for (const t of q.tiers) if (s.totals[t]) totals = addTierTotals(totals, s.totals[t]);
+  }
+  return { cells, totals, clears };
+}
+
+async function championsData(db: D1Database, q: StatsQuery) {
+  const { cells, totals, clears } = await loadSummaries(db, q);
+  return {
+    patch: q.patches.join(", ") || null,
+    tier: q.tier,
+    totalMatches: totals.matches,
+    banMatches: totals.banMatches,
+    bans: totals.bans,
+    clears,
+    champions: [...cells].map(([key, [games, wins, ...m]]) => {
+      const [champ, role] = key.split("|");
+      return { champ: Number(champ), role, games, wins, ...metricsFrom(m) };
+    }),
+  };
+}
+
+async function championData(db: D1Database, q: StatsQuery, id: number) {
+  const w = where(q);
+  const [rows, { totals }] = await Promise.all([
+    db.prepare(`SELECT data FROM champ_data WHERE champ = ? AND ${w.sql}`).bind(id, ...w.params).all<{ data: string }>(),
+    loadSummaries(db, q),
+  ]);
+  const byRole = new Map<string, ReturnType<typeof emptyTotals>>();
+  for (const r of rows.results) {
+    for (const [key, cell] of Object.entries(JSON.parse(r.data) as ChampData)) {
+      const [role, tier] = key.split("|");
+      if (q.tiers.includes(tier)) byRole.set(role, mergeTotals(byRole.get(role) ?? emptyTotals(), totalsOf(cell)));
+    }
+  }
+  return {
+    patch: q.patches.join(", ") || null,
+    tier: q.tier,
+    totalMatches: totals.matches,
+    banMatches: totals.banMatches,
+    bans: totals.bans[id] ?? 0,
+    roles: [...byRole.entries()]
+      .map(([role, t]) => ({
+        role, games: t.games, wins: t.wins, m: t.m, ...t.detail,
+        path: topEntries(t.detail.path, 1000), pg: topEntries(t.detail.pg, 60), st: topEntries(t.detail.st, 10),
+      }))
+      .sort((a, b) => b.games - a.games),
+  };
 }
 
 interface AccountDto { puuid: string; gameName: string; tagLine: string }
@@ -176,7 +234,7 @@ async function player(env: Env, url: URL) {
   if (!env.RIOT_API_KEY) return json(sampleProfile(name, tag, platform));
 
   const key = `player:${platform}:${name.toLowerCase()}#${tag.toLowerCase()}`;
-  const riot = new RiotClient(env.RIOT_API_KEY, 20);
+  const riot = new RiotClient(env.RIOT_API_KEY);
   let notFound = false;
 
   const data = await cached(env.DB, key, PLAYER_TTL, async () => {

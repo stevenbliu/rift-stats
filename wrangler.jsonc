@@ -17,16 +17,26 @@
     }
   ],
 
-  // The crawler: runs once a minute.
+  // The crawler: one Durable Object that fetches continuously and saves in batches.
+  "durable_objects": { "bindings": [{ "name": "CRAWLER", "class_name": "Crawler" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Crawler"] }],
+
+  // Once a minute: make sure the crawler is running, and hourly housekeeping.
   "triggers": { "crons": ["* * * * *"] },
 
   "vars": {
-    // Which server to crawl (na1, euw1, eun1, kr, br1, la1, la2, jp1, oc1, tr1, ru, me1, sg2, tw2, vn2).
+    // Default server for player lookups.
     "PLATFORM": "na1",
-    // Matches ingested per cron run. 3/min keeps D1 writes inside the free tier (~100k rows/day).
-    "MATCHES_PER_RUN": "3",
-    // Hard cap on Riot API calls per run, leaving room in a dev key's limit for player lookups.
-    "MAX_RIOT_CALLS_PER_RUN": "10"
+    // Servers to crawl. Servers in one Riot region share its rate limit:
+    // americas (na1, br1, la1, la2), europe (euw1, eun1, tr1, ru, me1), asia (kr, jp1), sea (oc1, sg2, tw2, vn2).
+    "CRAWL_PLATFORMS": "kr,euw1,na1,eun1,br1,vn2",
+    // Riot calls per region every 2 minutes. Dev and personal keys allow 100; the rest is left for player lookups.
+    "RIOT_CALLS_PER_2MIN": "80",
+    // Share of calls that may go to match timelines, for item and skill order and jungle clears. "0" turns them off.
+    "TIMELINE_SHARE": "0.35",
+    // How often each server's totals are saved. Each save is up to ~170 D1 row writes (one per champion),
+    // so 6 servers every 30 minutes is at most ~50k a day of the free 100k.
+    "FLUSH_MINUTES": "30"
   },
 
   "observability": { "enabled": true }

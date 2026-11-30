@@ -28,35 +28,42 @@ export class RateLimitedError extends Error {
   }
 }
 
-/** Thrown when this run has used its share of calls. Not an error, just "stop for now". */
-export class BudgetExhausted extends Error {
-  constructor() {
-    super("Per-run Riot API call budget used");
-  }
-}
-
 export class RiotApiError extends Error {
   constructor(public status: number) {
     super(`Riot API returned ${status}`);
   }
 }
 
-export class RiotClient {
-  calls = 0;
+/** The request itself failed: DNS, timeout, connection reset, truncated body. */
+export class RiotNetworkError extends Error {}
 
-  constructor(private key: string, private maxCalls = Infinity) {}
+const TIMEOUT_MS = 10_000;
+
+export class RiotClient {
+  /** True once Riot has answered without rejecting the key. */
+  accepted = false;
+
+  constructor(private key: string) {}
 
   /** GET a Riot endpoint. Returns null on 404. */
   async get<T>(url: string): Promise<T | null> {
-    if (this.calls >= this.maxCalls) throw new BudgetExhausted();
-    this.calls++;
-    const res = await fetch(url, { headers: { "X-Riot-Token": this.key } });
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { "X-Riot-Token": this.key }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (e) {
+      throw new RiotNetworkError(`Couldn't reach Riot: ${(e as Error).message}`);
+    }
+    if (res.ok || res.status === 404 || res.status === 429) this.accepted = true;
     if (res.status === 404) return null;
     if (res.status === 429) {
       const retry = Number(res.headers.get("Retry-After") ?? "10");
       throw new RateLimitedError(Number.isFinite(retry) && retry > 0 ? retry : 10);
     }
     if (!res.ok) throw new RiotApiError(res.status);
-    return (await res.json()) as T;
+    try {
+      return (await res.json()) as T;
+    } catch (e) {
+      throw new RiotNetworkError(`Incomplete response from Riot: ${(e as Error).message}`);
+    }
   }
 }

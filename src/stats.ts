@@ -1,6 +1,9 @@
 // Pure functions: turn Riot match JSON into stat rows and merge them into running totals.
 // No I/O here, so it is easy to test.
 
+import type { Build } from "./build";
+import type { Clear } from "./clear";
+
 export const TIERS = [
   "IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER",
 ] as const;
@@ -44,9 +47,31 @@ export interface Row {
   keystone: number | null;
   items: number[];
   opp: number | null; // lane opponent's champion
+  sub: number | null; // secondary rune tree
+  runes?: { primary: number[]; secondary: number[]; shards: number[] };
+  spells: [number, number]; // sorted, so Flash+Ignite and Ignite+Flash are one pair
+  side: number; // 100 blue, 200 red
+  m: Metrics;
 }
 
-export type Extracted = { patch: string; rows: Row[] } | { skip: string };
+/** Summed per-game numbers, in the order they are saved. Only ever add to the end. */
+export const METRICS = [
+  "m_games", "secs", "kills", "deaths", "assists", "cs", "gold", "dmg", "taken", "vision",
+  "team_kills", "team_dmg", "first_blood", "opp_games", "gold_diff",
+  // Champion pages only:
+  "phys", "magic", "true_dmg", "objectives", "buildings", "mitigated", "ally_heal", "cc",
+  // Early game and jungle. Riot doesn't publish clear times; jungle CS before 10 minutes is the closest thing.
+  "games10", "cs10", "jg10", "diff10_games", "cs10_diff", "own_jg", "enemy_jg", "scuttles",
+] as const;
+/** How many of METRICS the champion list needs. The rest stay out of summaries to keep them small to read. */
+const SUMMARY_METRICS = 15;
+export type Metrics = Record<(typeof METRICS)[number], number>;
+export const emptyMetrics = () => Object.fromEntries(METRICS.map((k) => [k, 0])) as Metrics;
+
+/** Game length bucket, keyed by its starting minute: 0 (under 25), 25, 30, 35+. */
+export const lengthBucket = (secs: number) => (secs < 1500 ? 0 : secs < 1800 ? 25 : secs < 2100 ? 30 : 35);
+
+export type Extracted = { patch: string; rows: Row[]; bans: number[] } | { skip: string };
 
 // Minimal shape of the match-v5 fields we read.
 export interface MatchDto {
@@ -58,6 +83,7 @@ export interface MatchDto {
     gameCreation?: number;
     gameStartTimestamp?: number;
     participants: ParticipantDto[];
+    teams?: { teamId: number; bans?: { championId: number }[] }[];
   };
 }
 
@@ -77,12 +103,30 @@ export interface ParticipantDto {
   neutralMinionsKilled: number;
   goldEarned: number;
   totalDamageDealtToChampions: number;
+  totalDamageTaken?: number;
+  physicalDamageDealtToChampions?: number;
+  magicDamageDealtToChampions?: number;
+  trueDamageDealtToChampions?: number;
+  damageDealtToObjectives?: number; // includes buildings
+  damageDealtToBuildings?: number;
+  damageSelfMitigated?: number;
+  totalHealsOnTeammates?: number;
+  totalDamageShieldedOnTeammates?: number;
+  timeCCingOthers?: number; // seconds
+  totalAllyJungleMinionsKilled?: number;
+  totalEnemyJungleMinionsKilled?: number;
+  challenges?: { laneMinionsFirst10Minutes?: number; jungleCsBefore10Minutes?: number; scuttleCrabKills?: number };
+  firstBloodKill?: boolean;
+  firstBloodAssist?: boolean;
   visionScore: number;
   champLevel: number;
   summoner1Id: number;
   summoner2Id: number;
   item0: number; item1: number; item2: number; item3: number; item4: number; item5: number; item6: number;
-  perks?: { styles?: { style: number; selections?: { perk: number }[] }[] };
+  perks?: {
+    styles?: { style: number; selections?: { perk: number }[] }[];
+    statPerks?: { offense: number; flex: number; defense: number };
+  };
 }
 
 export function itemsOf(p: ParticipantDto): number[] {
@@ -92,6 +136,24 @@ export function itemsOf(p: ParticipantDto): number[] {
 
 export function keystoneOf(p: ParticipantDto): number | null {
   return p.perks?.styles?.[0]?.selections?.[0]?.perk ?? null;
+}
+
+function runesOf(p: ParticipantDto) {
+  const perks = (i: number) => (p.perks?.styles?.[i]?.selections ?? []).map((s) => s.perk);
+  const s = p.perks?.statPerks;
+  return { primary: perks(0), secondary: perks(1).sort((a, b) => a - b), shards: s ? [s.offense, s.flex, s.defense] : [] };
+}
+
+/** Lane plus jungle CS in the first 10 minutes, or null when Riot left it out. Riot sends these as decimals. */
+function cs10(p: ParticipantDto): number | null {
+  const c = p.challenges;
+  if (c?.laneMinionsFirst10Minutes === undefined && c?.jungleCsBefore10Minutes === undefined) return null;
+  return Math.round((c.laneMinionsFirst10Minutes ?? 0) + (c.jungleCsBefore10Minutes ?? 0));
+}
+
+function diff10(p: ParticipantDto, opp: ParticipantDto | undefined) {
+  const a = cs10(p), b = opp ? cs10(opp) : null;
+  return a === null || b === null ? { diff10_games: 0, cs10_diff: 0 } : { diff10_games: 1, cs10_diff: a - b };
 }
 
 /** Pull one stats row per participant out of a ranked solo match, or say why it's skipped. */
@@ -104,6 +166,9 @@ export function extractMatch(m: MatchDto): Extracted {
   const patch = patchOf(info.gameVersion);
   if (!patch) return { skip: "version" };
 
+  const teamSum = (team: number, f: (p: ParticipantDto) => number) =>
+    info.participants.reduce((n, p) => (p.teamId === team ? n + f(p) : n), 0);
+
   const rows: Row[] = [];
   for (const p of info.participants) {
     if (!(ROLES as readonly string[]).includes(p.teamPosition)) continue;
@@ -115,35 +180,77 @@ export function extractMatch(m: MatchDto): Extracted {
       keystone: keystoneOf(p),
       items: itemsOf(p),
       opp: opp?.championId ?? null,
+      sub: p.perks?.styles?.[1]?.style ?? null,
+      runes: runesOf(p),
+      spells: [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b) as [number, number],
+      side: p.teamId,
+      m: {
+        m_games: 1,
+        secs: info.gameDuration,
+        kills: p.kills,
+        deaths: p.deaths,
+        assists: p.assists,
+        cs: p.totalMinionsKilled + p.neutralMinionsKilled,
+        gold: p.goldEarned,
+        dmg: p.totalDamageDealtToChampions,
+        taken: p.totalDamageTaken ?? 0,
+        vision: p.visionScore,
+        team_kills: teamSum(p.teamId, (x) => x.kills),
+        team_dmg: teamSum(p.teamId, (x) => x.totalDamageDealtToChampions),
+        first_blood: p.firstBloodKill || p.firstBloodAssist ? 1 : 0,
+        opp_games: opp ? 1 : 0,
+        gold_diff: opp ? p.goldEarned - opp.goldEarned : 0,
+        phys: p.physicalDamageDealtToChampions ?? 0,
+        magic: p.magicDamageDealtToChampions ?? 0,
+        true_dmg: p.trueDamageDealtToChampions ?? 0,
+        objectives: p.damageDealtToObjectives ?? 0,
+        buildings: p.damageDealtToBuildings ?? 0,
+        mitigated: p.damageSelfMitigated ?? 0,
+        ally_heal: (p.totalHealsOnTeammates ?? 0) + (p.totalDamageShieldedOnTeammates ?? 0),
+        cc: p.timeCCingOthers ?? 0,
+        games10: cs10(p) === null ? 0 : 1,
+        cs10: cs10(p) ?? 0,
+        jg10: Math.round(p.challenges?.jungleCsBefore10Minutes ?? 0),
+        ...diff10(p, opp),
+        own_jg: p.totalAllyJungleMinionsKilled ?? 0,
+        enemy_jg: p.totalEnemyJungleMinionsKilled ?? 0,
+        scuttles: p.challenges?.scuttleCrabKills ?? 0,
+      },
     });
   }
-  return { patch, rows };
+  // Both teams can ban the same champion; it still counts once per match. -1 means no ban.
+  const bans = [...new Set((info.teams ?? []).flatMap((t) => (t.bans ?? []).map((b) => b.championId)))].filter((c) => c > 0);
+  return { patch, rows, bans };
 }
 
 export type Pair = [games: number, wins: number];
-export interface Detail {
-  ks: Record<string, Pair>;
-  it: Record<string, Pair>;
-  vs: Record<string, Pair>;
-}
+
+/** Cell.d: games and wins split by keystone, item, lane opponent, summoner spells ("4-14"),
+ *  secondary rune tree, game length bucket and side. clr is first clears by "seconds|starting buff|team", see clear.ts.
+ *  Runes: pg whole pages ("primary runes|secondary runes"), rn single runes, sh stat shards ("slot:shard").
+ *  From timelines, see build.ts: st starting items, path item order prefixes per keystone ("ks|a", "ks|a>b", ... up to six),
+ *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
+export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr",
+  "pg", "rn", "sh", "st", "path", "mx", "lv"] as const;
+export type Detail = Record<(typeof DETAIL_KEYS)[number], Record<string, Pair>>;
 export interface Totals {
   games: number;
   wins: number;
+  m: Metrics;
   detail: Detail;
 }
 
-export const emptyTotals = (): Totals => ({ games: 0, wins: 0, detail: { ks: {}, it: {}, vs: {} } });
+export const emptyTotals = (): Totals => ({ games: 0, wins: 0, m: emptyMetrics(), detail: parseDetail(null) });
 
 export function parseDetail(json: string | null | undefined): Detail {
+  let d: Partial<Detail> = {};
   try {
-    const d = JSON.parse(json || "{}");
-    return { ks: d.ks ?? {}, it: d.it ?? {}, vs: d.vs ?? {} };
-  } catch {
-    return { ks: {}, it: {}, vs: {} };
-  }
+    d = JSON.parse(json || "{}");
+  } catch {}
+  return Object.fromEntries(DETAIL_KEYS.map((k) => [k, d[k] ?? {}])) as Detail;
 }
 
-function bump(rec: Record<string, Pair>, key: number, win: boolean) {
+function bump(rec: Record<string, Pair>, key: number | string, win: boolean) {
   const k = String(key);
   const cur = rec[k] ?? [0, 0];
   rec[k] = [cur[0] + 1, cur[1] + (win ? 1 : 0)];
@@ -156,6 +263,17 @@ export function applyRow(t: Totals, row: Row): Totals {
   if (row.keystone) bump(t.detail.ks, row.keystone, row.win);
   for (const item of row.items) bump(t.detail.it, item, row.win);
   if (row.opp) bump(t.detail.vs, row.opp, row.win);
+  if (row.sub) bump(t.detail.sub, row.sub, row.win);
+  bump(t.detail.sp, row.spells.join("-"), row.win);
+  if (row.runes) {
+    const { primary, secondary, shards } = row.runes;
+    if (primary.length === 4 && secondary.length === 2) bump(t.detail.pg, `${primary.join("-")}|${secondary.join("-")}`, row.win);
+    for (const r of [...primary, ...secondary]) bump(t.detail.rn, r, row.win);
+    shards.forEach((id, slot) => bump(t.detail.sh, `${slot}:${id}`, row.win));
+  }
+  bump(t.detail.len, lengthBucket(row.m.secs), row.win);
+  bump(t.detail.side, row.side, row.win);
+  for (const k of METRICS) t.m[k] += row.m[k];
   return t;
 }
 
@@ -170,10 +288,94 @@ function mergeRec(into: Record<string, Pair>, from: Record<string, Pair>) {
 export function mergeTotals(into: Totals, from: Totals): Totals {
   into.games += from.games;
   into.wins += from.wins;
-  mergeRec(into.detail.ks, from.detail.ks);
-  mergeRec(into.detail.it, from.detail.it);
-  mergeRec(into.detail.vs, from.detail.vs);
+  for (const k of METRICS) into.m[k] += from.m[k];
+  for (const k of DETAIL_KEYS) mergeRec(into.detail[k], from.detail[k]);
   return into;
+}
+
+// ---------- saved form (see migrations/0002_metrics.sql) ----------
+
+/** One champion + role + tier. m is METRICS in order; missing for games collected before metrics existed. */
+export interface Cell { g: number; w: number; m?: number[]; d: Partial<Detail> }
+export type ChampData = Record<string, Cell>; // by "ROLE|TIER"
+
+export const toCell = (t: Totals): Cell => ({ g: t.games, w: t.wins, m: METRICS.map((k) => t.m[k]), d: t.detail });
+export const metricsFrom = (a: number[] | undefined) =>
+  Object.fromEntries(METRICS.map((k, i) => [k, a?.[i] ?? 0])) as Metrics;
+export const totalsOf = (c: Cell): Totals => ({
+  games: c.g, wins: c.w, m: metricsFrom(c.m),
+  detail: Object.fromEntries(DETAIL_KEYS.map((k) => [k, c.d[k] ?? {}])) as Detail,
+});
+
+/** One line of a summary: [games, wins, first SUMMARY_METRICS of METRICS...]. Older ones stop after wins. */
+export const cellOf = (t: Totals): number[] => [t.games, t.wins, ...METRICS.slice(0, SUMMARY_METRICS).map((k) => t.m[k])];
+
+export interface TierTotals { matches: number; banMatches: number; bans: Record<string, number> }
+export interface Summary {
+  cells: Record<string, number[]>; // by "champ|ROLE|TIER"
+  totals: Record<string, TierTotals>; // by tier
+  clears?: Record<string, Clears>; // by "champ|TIER"
+}
+/** First jungle clears in whole seconds. */
+export type Clears = [n: number, fastest: number, sum: number];
+
+export function addClears(a: Clears | undefined, b: Clears): Clears {
+  return a ? [a[0] + b[0], Math.min(a[1], b[1]), a[2] + b[2]] : b;
+}
+
+/** Add one game's build and skill order to a saved cell. */
+export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boolean) {
+  const d = cell.d;
+  if (b.start.length) bump((d.st ??= {}), b.start.join("-"), win);
+  for (let i = 1; i <= b.path.length; i++) bump((d.path ??= {}), `${keystone ?? 0}|${b.path.slice(0, i).join(">")}`, win);
+  if (b.max) bump((d.mx ??= {}), b.max, win);
+  [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
+}
+
+/** Most entries a saved cell keeps for splits that would otherwise grow with every game. */
+const KEEP: Partial<Record<(typeof DETAIL_KEYS)[number], number>> = { path: 400, pg: 40, st: 20 };
+
+/** Drop the rarest entries. A path is never more common than its beginning, so ties go to the shorter one. */
+export function trimCell(cell: Cell) {
+  for (const [k, max] of Object.entries(KEEP) as ["path" | "pg" | "st", number][]) {
+    const rec = cell.d[k];
+    if (rec && Object.keys(rec).length > max) cell.d[k] = topEntries(rec, max);
+  }
+  return cell;
+}
+
+export function topEntries(rec: Record<string, Pair>, max: number): Record<string, Pair> {
+  const depth = (key: string) => key.split(">").length;
+  return Object.fromEntries(Object.entries(rec).sort((a, b) => b[1][0] - a[1][0] || depth(a[0]) - depth(b[0])).slice(0, max));
+}
+
+/** Count one clear for a champion in both saved forms. */
+export function addClear(cell: Cell, summary: Summary, champ: number, tier: string, team: number, win: boolean, c: Clear) {
+  bump((cell.d.clr ??= {}), `${c.sec}|${c.start}|${team}`, win);
+  const key = `${champ}|${tier}`;
+  (summary.clears ??= {})[key] = addClears(summary.clears[key], [1, c.sec, c.sec]);
+}
+
+export function parseSummary(json: string | null | undefined): Summary {
+  const s = JSON.parse(json || "{}") as Partial<Summary>;
+  return { cells: s.cells ?? {}, totals: s.totals ?? {}, clears: s.clears ?? {} };
+}
+
+export function addToSummary(into: Summary, from: Summary): Summary {
+  for (const [k, v] of Object.entries(from.cells)) into.cells[k] = addArrays(into.cells[k] ?? [], v);
+  for (const [k, c] of Object.entries(from.clears ?? {})) (into.clears ??= {})[k] = addClears(into.clears[k], c);
+  for (const [tier, t] of Object.entries(from.totals)) into.totals[tier] = addTierTotals(into.totals[tier], t);
+  return into;
+}
+
+export function addArrays(a: number[], b: number[]): number[] {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (a[i] ?? 0) + (b[i] ?? 0));
+}
+
+export function addTierTotals(a: Partial<TierTotals> | undefined, b: Partial<TierTotals>): TierTotals {
+  const bans = { ...a?.bans };
+  for (const [c, n] of Object.entries(b.bans ?? {})) bans[c] = (bans[c] ?? 0) + n;
+  return { matches: (a?.matches ?? 0) + (b.matches ?? 0), banMatches: (a?.banMatches ?? 0) + (b.banMatches ?? 0), bans };
 }
 
 /** Compact per-match summary for the player page (all 10 players, a few KB). */

@@ -4,6 +4,13 @@ export interface Env {
   /** Secret. Absent = sample mode (fake player data, crawler off). */
   RIOT_API_KEY?: string;
   PLATFORM: string;
-  MATCHES_PER_RUN: string;
-  MAX_RIOT_CALLS_PER_RUN: string;
+  /** Servers to crawl, comma separated. Defaults to PLATFORM. */
+  CRAWL_PLATFORMS?: string;
+  /** Riot calls the crawler may make per region every 2 minutes. */
+  RIOT_CALLS_PER_2MIN?: string;
+  /** Share of calls (0 to 1) that may go to match timelines for builds, skill order and jungle clears. 0 turns them off. */
+  TIMELINE_SHARE?: string;
+  /** How often each server's totals are saved. */
+  FLUSH_MINUTES?: string;
+  CRAWLER: DurableObjectNamespace<import("./index").Crawler>;
 }
