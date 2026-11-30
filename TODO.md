@@ -3,7 +3,14 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
-- [ ] **Keep unsaved matches through a deploy.** A deploy restarts the crawler and loses up to 30 minutes of collected data. Checkpoint what's unsaved (totals, queue, seen ids) to the Durable Object's own storage about once a minute and load it on start, staying inside the free limits (100k DO row writes a day, 2 MB per value, so split or compress). A checkpoint must never be counted twice: tie it to the server's last D1 save and drop it if that save is newer. Test a restart before, during and after a save. (Branch: `todo/checkpoint`)
+- [ ] **Store each champion once per patch, keeping both filters.** (Branch: `todo/storage`)
+  - Layout: one row per (patch, champion), gzip-compressed JSON. Per role: each detail key (item, rune, matchup, clear, path...) stored once with a flat list of `[cell, games, wins]`, where a cell is a server and rank. Item paths are a tree, so shared starts are stored once. Basic numbers and metrics stay per cell.
+  - **Rank and server filters must keep working for everything, including builds.** API responses must not change; compare them against the old layout over the sample data for every filter combination.
+  - Measured on the sample patch (173 champions, 6 servers, 1,038 rows): 11.8 MB now, about 1.4 MB this way, 173 row writes per full save.
+  - Saves: all servers together in one transaction, with their progress, so a restart still never double-counts. Measure CPU and memory for a full save (read, decompress, merge, compress) and write them down, then propose how often to save (target about 5 minutes; free plan, 100k row writes a day). Don't change `FLUSH_MINUTES` without those numbers. Also check the size of binding compressed values in D1.
+  - Rare-path limits (`KEEP`) are per server and rank today. Choose shared limits that don't drop small servers' paths, and explain the choice.
+  - Migration: a new table, filled from `champ_data`, testable on a local copy. It must work while the old crawler may still save, and go live with the code. Leave `champ_data` in place. **Do not touch the live database; going live is done together with Steven.**
+  - Done when: tests cover conversion, merging, filters and a restart around a save; the sample site looks the same; README's storage and free-tier sections are updated. If it doesn't fit in one run, commit and record what's left.
 - [ ] **Page tests.** Render home (table and map), a champion page (jungle and non-jungle, with data, with no data, and with old data that lacks runes, paths and clears) and a player page in the test run, and fail on any error. Also run a syntax check of `public/app.js` in `npm run check`. (Branch: `todo/page-tests`)
 - [ ] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
 - [ ] **Show sample sizes in builds.** Show game counts on item tree branches, rune rows and skill orders, and mark results from fewer than about 20 games as early data instead of showing bold 100% win rates. (Branch: `todo/build-samples`)
@@ -17,5 +24,5 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).
 - Compare a few first-clear times with replays: blue-buff starts measure about 9 seconds faster than red, which may be a measuring error.
-- Database storage: choose the approach (compress rows; merge servers for older patches).
+- Go live with the storage change (`todo/storage`) once it is built: review the CPU numbers, run the migration, deploy.
 - Decide whether to delete the unused tables (champ_stats, patch_totals, players, pending_matches, matches).
