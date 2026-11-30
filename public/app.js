@@ -28,7 +28,7 @@ const state = {
   role: "ALL",
   sort: { key: "score", dir: -1 },
   showRare: false,
-  layout: ["table", "tiers", "map"].includes(store.get("layout")) ? store.get("layout") : "table",
+  layout: store.get("layout") === "map" ? "map" : "table",
 };
 
 let dd; // Data Dragon lookups
@@ -236,7 +236,7 @@ const freshness = () => (status.crawler?.lastMatchAt ? ` Last match collected ${
 async function viewTierList() {
   view.innerHTML = `<div id="picks"></div>
     <div class="bar">${controls()}
-      <div class="tabs push" id="layout" aria-label="Layout">${[["table", "Table"], ["tiers", "Tiers"], ["map", "Map"]].map(([k, l]) => `<button data-layout="${k}" aria-pressed="${state.layout === k}">${l}</button>`).join("")}</div>
+      <div class="tabs push" id="layout" aria-label="Layout">${[["table", "Table"], ["map", "Map"]].map(([k, l]) => `<button data-layout="${k}" aria-pressed="${state.layout === k}">${l}</button>`).join("")}</div>
     </div><div class="card" id="tl"><p class="empty">Loading…</p></div>`;
   let data, all;
   const load = async () => {
@@ -271,7 +271,7 @@ async function viewTierList() {
     if (!jungle && ["cfast", "cavg"].includes(state.sort.key)) state.sort = { key: "score", dir: -1 }; // column not shown
     const rare = rows.filter((r) => r.pr < MIN_PICK).length;
     if (!state.showRare || state.layout !== "table") rows = rows.filter((r) => r.pr >= MIN_PICK);
-    const body = { table: drawTable, tiers: drawTiers, map: drawMap }[state.layout](rows, jungle);
+    const body = { table: drawTable, map: drawMap }[state.layout](rows, jungle);
     el.innerHTML = `${body}
       <p class="muted note">
         ${num(data.totalMatches)} matches · patch ${esc(data.patch)}.${freshness()}
@@ -313,11 +313,6 @@ async function viewTierList() {
         </tbody>
       </table></div>`;
   };
-  const drawTiers = (rows) => GRADES.map(([g]) => {
-    const list = rows.filter((r) => r.grade === g).sort((a, b) => b.score - a.score);
-    return `<div class="tierrow"><div class="lab">${gradeBadge(g)}</div><div class="tiles">${list.map((r) => `
-      <a class="ctile" href="${champLink(r.champ, r.role)}" data-tip="${esc(r.name)}, ${ROLE_NAME[r.role]}\n${pct(r.wr)} win · ${pct(r.pr)} pick · ${num(r.games)} games">${champImg(r.champ)}<b>${esc(r.name)}</b>${state.role === "ALL" ? `<span class="muted">${ROLE_NAME[r.role]}</span>` : `<span class="muted">${pct(r.wr)}</span>`}</a>`).join("") || `<span class="muted">None</span>`}</div></div>`;
-  }).join("");
   /** Win rate against pick rate, one portrait per champion. Pick rate is on a log scale: most champions are under 5%. */
   const drawMap = (rows) => {
     if (!rows.length) return `<p class="empty">No champions to plot.</p>`;

@@ -153,17 +153,6 @@ footer { max-width: 1320px; margin: 0 auto; padding: 24px 24px 48px; color: var(
 .poster .cap .nums span { white-space: nowrap; }
 .poster .cap .nums strong { color: #fff; font-weight: 600; }
 
-/* tier board */
-.tierrow { display: grid; grid-template-columns: 76px 1fr; border-top: 1px solid var(--line); }
-.tierrow:first-child { border-top: 0; }
-.tierrow .lab { display: grid; place-items: center; border-right: 1px solid var(--line); }
-.tierrow .lab .grade { width: 44px; height: 44px; font-size: 26px; border-radius: 10px; }
-.tierrow .tiles { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
-.ctile { width: 74px; text-align: center; font-size: 12px; line-height: 1.3; border-radius: 10px; padding: 5px 3px; }
-.ctile:hover { background: var(--panel-2); color: var(--text); }
-.ctile img { width: 52px; height: 52px; border-radius: 10px; margin: 0 auto 5px; }
-.ctile b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* ---------- cards and tables ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card > h2 { margin: 0; padding: 14px 16px 4px; font: 600 18px/1.2 var(--display); }
@@ -399,10 +388,6 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
   .stat .v { font-size: 24px; }
   .bar .push { margin-left: 0; }
   .multi > div { right: auto; left: 0; }
-  .tierrow { grid-template-columns: 56px 1fr; }
-  .tierrow .lab .grade { width: 36px; height: 36px; font-size: 22px; }
-  .ctile { width: 62px; }
-  .ctile img { width: 46px; height: 46px; }
   .hrow { gap: 9px; padding: 6px 12px; }
   .irow { grid-template-columns: 32px minmax(80px, 1fr) 50px 44px 44px; }
   .match { grid-template-columns: 48px 1fr; gap: 8px 12px; }
