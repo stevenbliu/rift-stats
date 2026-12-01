@@ -304,7 +304,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   function abilityCard(x) {
     const base = { level: S.l, me: x.me, target: x.target, melee: x.me.melee, stacks: S.stacks, epics: x.me.epics };
     const reduce = (type, v) => {
-      if (type === "heal" || type === "shield") return v * (1 + x.me.healPower.total);
+      if (type === "heal" || type === "shield") return v * (1 + x.me.healPower.total) * (1 + (type === "heal" ? x.me.healsReceived : x.me.shieldsReceived).total);
       const r = type === "true" ? 0 : type === "physical" ? effectiveResist(x.target.armor.total, { cut: x.reduce.armor, flatCut: x.reduce.armorFlat, pen: x.me.armorPen.total, flatPen: x.me.lethality.total }) : effectiveResist(x.target.mr.total, { cut: x.reduce.mr, flatCut: x.reduce.mrFlat, pen: x.me.magicPenPct.total, flatPen: x.me.magicPen.total });
       return v * mitigation(r) * (1 + x.dealt);
     };

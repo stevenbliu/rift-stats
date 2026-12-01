@@ -300,6 +300,28 @@ describe("effects", () => {
   const part = { type: "magic", terms: [{ e: 200, scale: 1, of: null }], on: "cast", times: 1, dot: 0 };
   const labels = (r: any) => new Set(r.hits.map((h: any) => h.label));
 
+  it("applies on-hit effects twice with Guinsoo's every third attack while fully stacked", () => {
+    const hits = (n: number, o: object = {}) => one(3124, Array(n).fill("A"), o).hits.filter((h: any) => h.label === items[3124].name).length;
+    expect(items[3124].vals.MaxStacks).toBe(4);
+    expect([4, 6, 7, 10].map((n) => hits(n))).toEqual([4, 6, 8, 12]); // full after the 4th, so the 7th and 10th
+    expect(one(3124, ["A", "A", "A"], { build: { opt: { "i3124.n": 4 } } }).hits.filter((h: any) => h.label === items[3124].name).length).toBe(4);
+  });
+  it("applies them again after Dusk and Dawn's attack, but not what one attack does once", () => {
+    const parts = { Q: [part], W: [{ ...part, on: "attack", times: 1 }], E: [{ ...part, on: "attack", times: 1, after: 1 }] };
+    const r = one(2510, ["E", "Q", "A", "A"], { parts, build: { opt: {} } });
+    expect(["W", "E"].map((s) => r.hits.filter((h: any) => h.slot === s && h.kind === "onhit").length)).toEqual([3, 1]);
+  });
+  it("Zeke's storm follows the ultimate and Spirit Visage strengthens heals", () => {
+    const storm = (actions: string[], o: any = {}) => one(3050, actions, { parts: {}, ranks: { R: 1 }, ...o }).hits.filter((h: any) => h.label === items[3050].name).reduce((n: number, h: any) => n + h.raw, 0);
+    const champ = { target: { kind: "champion" } }, full = items[3050].vals.DamagePerSecond * items[3050].vals.Duration;
+    expect(storm(["R"], champ)).toBeCloseTo(full, 6);
+    expect(storm(["R", "A", "R"], champ)).toBeCloseTo(full, 6); // 45 seconds between two
+    expect(storm(["A"], champ)).toBe(0);
+    expect(storm(["R"], { target: { kind: "camp" } })).toBe(0);
+    expect(storm(["R"], { ...champ, build: { opt: { "i3050.sec": 2 } } })).toBeCloseTo(items[3050].vals.DamagePerSecond * 2, 6);
+    const heals = (opt: object) => one(3065, ["Q"], { parts: { Q: [{ ...part, type: "heal" }, { ...part, type: "shield" }] }, build: { opt } });
+    expect([heals({}).heals[0].amount, heals({}).shields[0].amount, heals({ "i3065.self": 0 }).heals[0].amount]).toEqual([250, 250, 200]);
+  });
   it("Spellblade empowers one attack after an ability", () => {
     const r = one(3078, ["Q", "A", "A"], { parts: { Q: [part] } });
     expect(r.hits.filter((h: any) => h.label === items[3078].name).length).toBe(1);

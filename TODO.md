@@ -22,7 +22,7 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), first versio
 - [ ] **Stat changes from abilities** (attack speed, AD, armor, shreds such as Jinx's passive or Nasus E) still have to be typed in there. Working them out per champion needs labels.
 - [ ] **Allies' and targets' effects.** A target's items count for stats only; no runes on the target, buffs from an ally (Lulu, Nami, Ardent on someone else), dragons and Baron have to be typed into "Extra buffs and debuffs".
 - [ ] **Level 18+.** Formulas past level 18 aren't known, so levels stop there.
-- [ ] **Missing effects.** Guinsoo's third hit, Bastion-type repeated on-hits, Endless Hunger's haste, Stormrazor-type storms and the others the page lists under "What's not included".
+- [x] **Missing effects.** Guinsoo's third hit and Dusk and Dawn's second one, Zeke's storm, Spirit Visage. Left, all marked on the page: Fiendhunter Bolts on attacks that would crit, Endless Hunger's haste (size not in the files), Shield Bash's share of a shield, Deathfire Touch's stronger burn. Not checked in the game.
 - [x] **Compare two builds** side by side, and damage over time until the target dies (attacks and the combo's abilities on cooldown, up to 60 s; abilities with charges need their seconds typed in). Not checked visually.
 - [x] Karma's and Kha'Zix's Q, W and E had no numbers and counted as nothing. The generator now stops when an ability's text has none, and the page says when an ability adds nothing.
 - [x] **Abilities held or channelled in a fight** take their time in "until it dies": 13 champions, listed in `HELD` in `public/labels.js`, lengths from the ability texts. Not checked in the game or visually.

@@ -319,7 +319,7 @@ export function computeStats(build, data) {
   set("crit", Math.min(1, flat.crit ?? 0), 0);
   set("critDamage", base.critDamage + (flat.critDamage ?? 0), base.critDamage);
   set("haste", flat.haste ?? 0, 0);
-  for (const k of ["basicHaste", "ultHaste", "lethality", "magicPen", "lifesteal", "omnivamp", "healPower", "tenacity", "range", "shieldPower"]) set(k, (base[k] ?? 0) + (flat[k] ?? 0), base[k] ?? 0);
+  for (const k of ["basicHaste", "ultHaste", "lethality", "magicPen", "lifesteal", "omnivamp", "healPower", "tenacity", "range", "shieldPower", "healsReceived", "shieldsReceived"]) set(k, (base[k] ?? 0) + (flat[k] ?? 0), base[k] ?? 0);
   out.hpRegen = { total: base.hpRegen * (1 + (flat.hpRegenPct ?? 0)) + (flat.hpRegen ?? 0), base: base.hpRegen };
   out.manaRegen = { total: base.manaRegen * (1 + (flat.manaRegenPct ?? 0)), base: base.manaRegen };
   // Percent penetration from different sources multiplies.
@@ -428,8 +428,8 @@ export function simulate(s) {
       for (const f of effects) f.rule.damaged?.(sim, hit, f);
       return hit.dealt;
     },
-    heal(amount, label) { if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) }); },
-    shield(amount, label) { if (amount > 0) sim.shields.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) }); },
+    heal(amount, label) { if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) * (1 + sim.me.healsReceived.total) }); },
+    shield(amount, label) { if (amount > 0) sim.shields.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) * (1 + sim.me.shieldsReceived.total) }); },
   };
   const effects = effectsOf(build, data);
   for (const f of effects) for (const c of f.rule.controls ?? []) {
@@ -480,9 +480,11 @@ export function simulate(s) {
       if (p.after && !p.once && (slot === from || slot === "P")) { const key = partKey(slot, p); charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after * (p.casts?.[from] ?? 1))); }
     }
   };
-  const onHits = (share = 1) => {
+  /** On-hit effects. repeat: an attack's second time, without what one attack does only once. */
+  const onHits = (share = 1, repeat = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
+      if (repeat && (p.once || p.after)) continue;
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       const c = now(slot, p);
@@ -525,6 +527,7 @@ export function simulate(s) {
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
     onHits();
+    for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += 1 / sim.me.as.total;
@@ -614,7 +617,7 @@ export function simulate(s) {
   const byType = { physical: 0, magic: 0, true: 0 };
   for (const h of sim.hits) byType[h.type] += h.dealt;
   const dealt = byType.physical + byType.magic + byType.true;
-  const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0);
+  const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0) * (1 + sim.me.healsReceived.total);
   return {
     total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields,
     left: sim.target.currentHp, time: Math.max(0, sim.t), died: sim.died, me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },

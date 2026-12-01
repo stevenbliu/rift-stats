@@ -3,7 +3,7 @@
 // rule was written for, so a patch that changes the wording shows up.
 //
 // A rule: { controls, stats(b, f), convert(b, f), amp(sim, hit, f), onHit, beforeAttack, afterAttack, onCast, abilityHit,
-// damaged, end, tick, unmodeled }. tick is for fights on a clock (simulate's fight), where end isn't called. Controls with auto build up during a combo unless set by hand.
+// damaged, again, end, tick, unmodeled }. again: whether an attack applies on-hit effects once more. tick is for fights on a clock (simulate's fight), where end isn't called. Controls with auto build up during a combo unless set by hand.
 // f: { id, name, vals, calc, n(name) } where n evaluates one of the item's formulas.
 
 import { evaluate } from "./engine.js";
@@ -64,6 +64,19 @@ const aura = {
     sim.deal("magic", f.n("DPS", sim) * (sim.t - from), f.name, "dot", { burn: 1 });
   },
 };
+/** Zeke's storm after the ultimate. In a combo, for the seconds set; in a fight, for as long as it lasts. */
+const storm = {
+  controls: [stacks("sec", "Seconds near the enemy after the ultimate", 5, { default: 5 })],
+  onCast(sim, f, slot) { if (slot[0] === "R" && champOnly(sim) && sim.ready(f.id, f.vals.Cooldown)) sim.state[f.id] = { from: sim.t, to: sim.t + Math.min(f.vals.Duration, sim.opt[`${f.id}.sec`] ?? 5) }; },
+  tick(sim, f, to = sim.t) {
+    const s = sim.state[f.id], until = Math.min(to, s?.to ?? 0);
+    if (!s || until <= s.from) return;
+    const seconds = until - s.from;
+    s.from = until;
+    sim.deal("magic", f.vals.DamagePerSecond * seconds, f.name, "dot", { burn: 1 });
+  },
+  end(sim, f) { storm.tick(sim, f, Infinity); },
+};
 /** The same at the end of a combo as during a fight, once it's due. */
 const due = (key, run) => ({ end: run, tick(sim, f) { if (sim.state[key]) { run(sim, f); sim.state[key] = 0; } } });
 const lifeline = (key) => ({ controls: [yes("low", "Lifeline shield triggers", false)], end(sim, f) { if (on(sim, f, "low", 0)) sim.shield(f.n(key, sim), f.name); } });
@@ -108,7 +121,7 @@ export const ITEM_RULES = {
   3504: { controls: [yes("on", "Just healed or shielded an ally", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) b.add("as", f.vals.AttackSpeedMin); }, onHit(sim, f, share) { if (on(sim, f, "on", 0)) sim.deal("magic", f.vals.OnHitMin * share, f.name, "onhit"); } },
   6616: { controls: [yes("on", "Just healed or shielded an ally", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) { b.add("ap", f.vals.APMod); b.add("haste", f.vals.AHMod); } } },
   2524: { controls: [yes("on", "Fanfare", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) b.add("as", f.vals.MeleeAuraAttackSpeed * (b.melee ? 1 : f.vals.RangedAttackSpeedMultiplier)); } },
-  3050: { stats(b, f) { b.add("ultHaste", f.vals.UltimateHaste); }, unmodeled: "the storm's damage isn't included" },
+  3050: merge({ stats(b, f) { b.add("ultHaste", f.vals.UltimateHaste); } }, storm),
   3168: { controls: [stacks("n", "Takedowns", 10)], stats(b, f) { b.add("omnivamp", f.vals.OmnivampOnTakedown * b.opt(`${f.id}.n`, 0)); }, amp(sim, hit, f) { return sim.me.currentHp >= sim.me.hp.total / 2 ? 1 + f.vals.DamageMod : 1; } },
   2422: { stats() {} },
   8010: { controls: [stacks("n", "Vile Decay", 4, { auto: true })], damaged(sim, hit, f) { if (hit.type === "magic" && isAbility(hit) && champOnly(sim)) { sim.stack(`${f.id}.n`, f.vals.MaxStacks); sim.cut.mr[f.id] = sim.opt[`${f.id}.n`] * f.vals.ShredPerStack; } } },
@@ -123,7 +136,7 @@ export const ITEM_RULES = {
   1043: onHit("physical", (sim, f) => f.n("OnHitDamage", sim)),
   3091: onHit("magic", (sim, f) => f.n("OnHitDamage", sim)),
   3115: onHit("magic", (sim, f) => f.n("TotalOnHitDamage", sim)),
-  3124: { controls: [stacks("n", "Seething Strike", 4, { auto: true })], stats(b, f) { b.add("as", b.opt(`${f.id}.n`, 0) * f.vals.AttackSpeedPerStack); }, onHit(sim, f, share) { sim.deal("magic", f.vals.OnHitDamage * share, f.name, "onhit"); }, afterAttack(sim, f) { sim.stack(`${f.id}.n`, f.vals.MaxStacks); }, unmodeled: "applying on-hit effects twice on every third attack isn't included" },
+  3124: { controls: [stacks("n", "Seething Strike", 4, { auto: true })], stats(b, f) { b.add("as", b.opt(`${f.id}.n`, 0) * f.vals.AttackSpeedPerStack); }, onHit(sim, f, share) { sim.deal("magic", f.vals.OnHitDamage * share, f.name, "onhit"); }, again(sim, f) { return (sim.opt[`${f.id}.n`] ?? 0) >= f.vals.MaxStacks && sim.count(`${f.id}.full`) % 3 === 0; }, afterAttack(sim, f) { sim.stack(`${f.id}.n`, f.vals.MaxStacks); } },
   3153: onHit("physical", (sim, f) => { const v = sim.target.currentHp * (sim.me.melee ? f.vals.MeleeValue : f.vals.RangedValue); return monster(sim) ? Math.min(f.vals.MonsterDamageCap, v) : v; }),
   3302: { controls: [stacks("dark", "Dark stacks", 3, { auto: true }), stacks("light", "Light stacks", 3, { auto: true })],
     stats(b, f) { const n = b.opt(`${f.id}.dark`, 0); b.add("armorPen", n * f.vals.PenPerHit); b.add("magicPenPct", n * f.vals.PenPerHit); const l = b.opt(`${f.id}.light`, 0); const r = f.b("ARMRPerHitScaling", b); b.add("armor", l * r); b.add("mr", l * r); },
@@ -144,7 +157,7 @@ export const ITEM_RULES = {
 
   // ---- spellblade ----
   3057: spellblade("physical"), 3078: spellblade("physical"), 3508: spellblade("physical"), 6662: spellblade("physical"), 3100: spellblade("magic"),
-  2510: spellblade("magic", { then(sim, f) { sim.heal(f.n("SpellbladeHealing", sim), f.name); }, rule: { unmodeled: "applying on-hit effects a second time isn't included" } }),
+  2510: spellblade("magic", { then(sim, f) { sim.heal(f.n("SpellbladeHealing", sim), f.name); sim.state[`${f.id}.twice`] = true; }, rule: { again(sim, f) { const yes = !!sim.state[`${f.id}.twice`]; sim.state[`${f.id}.twice`] = false; return yes; } } }),
   3877: spellblade("physical", { then(sim) { if (champOnly(sim)) sim.state.bloodsong = 1; }, rule: { amp(sim, hit, f) { return sim.state.bloodsong ? 1 + (sim.me.melee ? f.vals.MeleeDamageAmp : f.vals.RangedDamageAmp) : 1; } } }),
 
   // ---- abilities ----
@@ -177,7 +190,7 @@ export const ITEM_RULES = {
   6673: lifeline("ShieldAmount"),
   2504: { controls: [yes("up", "Magic shield is up", false)], end(sim, f) { if (on(sim, f, "up", 0)) sim.shield(f.n("ShieldCalc", sim), f.name); } },
   3190: { controls: [yes("use", "Used", false)], end(sim, f) { if (on(sim, f, "use", 0)) sim.shield(lerp(f.vals.ShieldMinTOOLTIP, f.vals.ShieldMaxTOOLTIP, sim.me.level), f.name); } },
-  3065: { unmodeled: "its stronger heals and shields received aren't included" },
+  3065: { controls: [yes("self", "Heals and shields are on you")], stats(b, f) { if (b.opt(`${f.id}.self`, 1)) { b.add("healsReceived", f.vals.HealingIncrease); b.add("shieldsReceived", f.vals.ShieldIncrease); } } },
 };
 const share = (v) => (v > 1 ? v / 100 : v);
 
