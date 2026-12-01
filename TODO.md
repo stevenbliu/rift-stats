@@ -3,7 +3,7 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
-- [ ] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
+- [x] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
 - [ ] **Show sample sizes in builds.** Win rates from under 20 games are already outlined and grey; also show game counts without hovering on item tree branches, tree pairs and skill orders. (Branch: `todo/build-samples`)
 - [ ] **Full matchup list.** Every opponent in the role with win rate and games, searchable and sortable, next to the best and worst eight. Builds by opponent come later. (Branch: `todo/matchups`)
 - [ ] **Warn when collection stalls for any reason.** Show the site banner when the crawler hasn't saved a match for 2 hours, whatever the cause (today it only covers a rejected key). Saves happen every 30 minutes per server, so shorter gaps are normal. Include a test. (Branch: `todo/stall-warning`)
@@ -26,6 +26,10 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), waiting for 
 - [x] Player filter: 10, 25 or 50 games on the champion, and 55%+ wins, graded before each game. Records start empty: 10+ fills within days, 50+ takes weeks.
 - [x] Stricter first clears: no shopping, fights, lane experience or jumps in level on the way, and a lone fastest time is ignored. Clears saved before this were only checked for kills and CS.
 - [ ] After a day live: compare how many clears per match pass the new checks with before. If it drops a lot, the experience limit or the camp positions are too strict; they couldn't be tested on real timelines.
+
+### Waiting for a deploy (branch `todo/spare-calls`)
+- [x] Timelines by need, and for every match when a region has nothing else to fetch; 3,000 Masters per server instead of 1,000 (all six servers were idle most of the day). Does the same as `todo/timeline-priority` but remembers 1,000 matches per server and keeps them across saves: when merging, keep this version of `src/crawler.ts`.
+- [ ] After a day live: check that a save still takes little CPU, that each `crawl_state` row stays well under 2 MB (estimate: 0.7 MB), and that player lookups still get through while the crawler uses its full 80 calls.
 
 ## Needs Steven
 - For the daily game data update: repository Settings → Actions → General → allow GitHub Actions to create pull requests. It starts once the workflow is on `main`.

@@ -203,6 +203,15 @@ describe("crawler", () => {
     expect(visited().slice(6)).toEqual(["c1", "c2", "g1"]);
   });
 
+  it("follows the top 3,000 Masters", async () => {
+    const entries = Array.from({ length: 3500 }, (_, i) => ({ puuid: `m${i}`, leaguePoints: i }));
+    vi.stubGlobal("fetch", async (url: string) => (url.includes("/masterleagues/") ? new Response(JSON.stringify({ entries })) : idle(url)));
+    await new CrawlEngine(env).tick(T);
+    const masters = state().ladder.filter((p: any) => p[1] === 0);
+    expect(masters).toHaveLength(3000);
+    expect(masters[0][2]).toBe(3499);
+  });
+
   it("only asks for games since the last visit", async () => {
     vi.stubGlobal("fetch", async (url: string) => idle(url));
     const e = new CrawlEngine(env);
@@ -491,6 +500,75 @@ describe("clear times", () => {
     expect(r.st).toEqual({ 1055: [g, g] });
     expect(r.mx).toEqual({ QWE: [g, g] });
     expect(r.lv["6R"]).toEqual([g, g]);
+  });
+
+  /** One player with the given matches, then nothing new. */
+  const once = (ids: string[], champs: (id: string) => number = () => 0) => async (url: string) => {
+    if (url.includes("/ids")) return new Response(JSON.stringify(ids));
+    const m = url.match(/\/matches\/(NA1_\d+)$/);
+    if (m) return calls.push(url), new Response(JSON.stringify(match(m[1], { champOffset: champs(m[1]) })));
+    return serve(url);
+  };
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `NA1_5${100 + i}`);
+
+  it("fetches every timeline once there's nothing else to do, also of matches already saved", async () => {
+    vi.stubGlobal("fetch", once(ids(40)));
+    const e = new CrawlEngine(env);
+    for (let i = 0; i < 3; i++) await e.tick(T + i * TICK);
+    expect(timelines()).toBeLessThan(matches()); // busy: only their share
+    for (let i = 0; i < 40; i++) await e.tick(T + i * 2 * MIN);
+    expect([matches(), timelines()]).toEqual([40, 40]);
+    const jungle = (await saved(101, "na1", "CHALLENGER")).JUNGLE!;
+    expect(jungle.g).toBe(40); // timelines add no games
+    expect(jungle.d.clr).toEqual({ "172|red|100": [40, 40] });
+    expect(summary().totals.CHALLENGER.matches).toBe(40);
+    expect(summary().clears["101|CHALLENGER"]).toEqual([40, 172, 172 * 40, 172, 172]);
+    expect(summary().cells["101|JUNGLE|CHALLENGER"][0]).toBe(40);
+  });
+
+  it("starts with the champions that have the least recorded", async () => {
+    vi.stubGlobal("fetch", once(ids(12), (id) => (id === "NA1_5109" ? 50 : 0))); // one match with rare champions
+    const n = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [100 + i, 200]));
+    sqlite.prepare("INSERT INTO crawl_state (platform, data) VALUES ('na1', ?)").run(JSON.stringify({ clears: { patch: "16.22", n }, builds: { patch: "16.22", n } }));
+    const e = new CrawlEngine(env);
+    for (let i = 0; i < 6; i++) await e.tick(T + i * 2 * MIN);
+    const order = calls.filter((c) => c.endsWith("/timeline")).map((c) => c.match(/NA1_\d+/)![0]);
+    expect(order).toHaveLength(12);
+    expect(order.indexOf("NA1_5109")).toBeLessThan(8);
+  });
+
+  it("keeps a timeline for later when Riot's limit is reached", async () => {
+    let limited = true;
+    const riot = once(ids(6));
+    vi.stubGlobal("fetch", async (url: string) => (limited && url.endsWith("/timeline") ? new Response("", { status: 429, headers: { "Retry-After": "1" } }) : riot(url)));
+    const e = new CrawlEngine(env);
+    for (let i = 0; i < 4; i++) await e.tick(T + i * 2 * MIN);
+    limited = false;
+    for (let i = 4; i < 8; i++) await e.tick(T + i * 2 * MIN);
+    expect([matches(), timelines()]).toEqual([6, 6]);
+  });
+
+  it("drops waiting timelines from before a new patch", async () => {
+    let patch = "16.22", list = ids(12);
+    const riot = once([]);
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/ids")) return new Response(JSON.stringify(list));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      if (!m) return riot(url);
+      const x = match(m[1]);
+      x.info.gameVersion = `${patch}.1.1`;
+      return calls.push(url), new Response(JSON.stringify(x));
+    });
+    const e = new CrawlEngine({ ...env, RIOT_CALLS_PER_2MIN: "22" });
+    await e.tick(T);
+    await e.tick(T + TICK);
+    patch = "16.23"; list = ["NA1_7001"];
+    const before = timelines();
+    for (let i = 0; i < 4; i++) await e.tick(T + 5 * HOUR + i * 2 * MIN);
+    const later = calls.filter((c) => c.endsWith("/timeline")).slice(before).map((c) => c.match(/NA1_\d+/)![0]);
+    expect(later).toEqual(["NA1_7001"]);
+    const cell = (await saved(101, "na1", "CHALLENGER", "16.23")).JUNGLE;
+    expect(Object.values(cell?.d.clr ?? {}).reduce((a, [g]) => a + g, 0)).toBe(cell?.g);
   });
 
   it("can be turned off", async () => {

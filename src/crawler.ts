@@ -35,9 +35,10 @@ const FLUSH_RETRY_MS = 5 * 60_000;
 const MAX_MATCH_ATTEMPTS = 5; // give up on a match Riot keeps failing to return
 const MATCH_RETRY_MS = 5 * 60_000; // times the number of tries so far
 const MAX_FAILURES_PER_TICK = 3; // per region; more than this and Riot is probably having trouble
-const MAX_MASTERS = 1000; // per server, highest LP first
+const MAX_MASTERS = 3000; // per server, highest LP first
 const CLEARS_PER_CHAMP = 300; // per server and patch; champions with enough don't need more timelines
 const BUILDS_PER_CHAMP = 300; // and as many again from experienced players
+const MAX_WAITING = 1000; // matches per server remembered for their timeline, about 2 KB each
 const ITEMS_RETRY_MS = 10 * 60_000;
 const DDRAGON = "https://ddragon.leagueoflegends.com";
 const READ_CHAMPS = 60; // champions read at once when saving
@@ -48,6 +49,13 @@ const DAY = 86_400_000;
 /** One ladder player; an array to keep the saved JSON small. */
 type Ranked = [puuid: string, tierRank: number, lp: number, lastCrawled: number];
 interface Queued { id: string; rank: number; prio: number; tries: number; after?: number }
+
+/** A counted match whose timeline hasn't been fetched. Kept in memory only: a restart just loses the chance. */
+interface Waiting {
+  id: string;
+  patch: string;
+  parts: { puuid: string; champ: number; team: number; role: string; win: boolean; keystone: number | null; tier: string; experienced: boolean }[];
+}
 
 interface PerChamp { patch: string; n: Record<string, number> }
 
@@ -67,6 +75,7 @@ interface Server extends Saved {
   region: string;
   seenSet: Set<string>;
   records: Records;
+  waiting: Waiting[];
   savedAt: number;
   lastMatchAt: number | null;
   dirty: boolean;
@@ -196,7 +205,7 @@ export class CrawlEngine {
       seenSet: new Set(Object.values(saved.seen).flat()),
       records: records ? await unzip<Records>(records.data) : {},
       savedAt: row?.saved_at ?? 0, lastMatchAt: row?.last_match_at ?? null,
-      dirty: false, retryAt: 0, buffer: new Map(),
+      waiting: [], dirty: false, retryAt: 0, buffer: new Map(),
     };
   }
 
@@ -319,9 +328,16 @@ export class CrawlEngine {
 
     let idle = 0; // servers in a row with nothing to do
     let failures = 0;
-    while (room() && idle < servers.length && failures < MAX_FAILURES_PER_TICK) {
-      const s = servers[region.turn++ % servers.length];
+    while (room() && failures < MAX_FAILURES_PER_TICK) {
       try {
+        // New matches first: timelines get their share, and whatever is left once every server here has run out.
+        if (idle >= servers.length) {
+          const t = [...servers].sort((a, b) => b.waiting.length - a.waiting.length)[0];
+          if (!t.waiting.length) return;
+          if ((await this.fetchTimeline(get, t, now, result)) === "failed") failures++;
+          continue;
+        }
+        const s = servers[region.turn++ % servers.length];
         const next = nextMatch(s, now);
         const outcome = next ? await this.fetchMatch(get, s, next, now, result, room) : await this.visitPlayer(get, s, now, result);
         idle = outcome === "idle" ? idle + 1 : 0;
@@ -372,8 +388,7 @@ export class CrawlEngine {
     const { patch, rows, bans } = extracted;
     this.latestPatch = patch;
     const tier = APEX[item.rank];
-    let buf = s.buffer.get(patch);
-    if (!buf) s.buffer.set(patch, (buf = { champs: new Map(), summary: { cells: {}, totals: {} } }));
+    const buf = bufferOf(s, patch);
     // Everyone is graded on their record before this game, so the record is only updated afterwards.
     const ladder = new Set(s.ladder.map((p) => p[0]));
     const groups = new Map(rows.map((r) => [r.puuid, groupOf(s.records, r.puuid, r.champ)]));
@@ -392,61 +407,86 @@ export class CrawlEngine {
     });
     s.lastMatchAt = now;
     result.ingested++;
-    await this.fetchTimeline(get, s, match!, patch, tier, groups, buf, now, result, room);
+    this.wantTimeline(s, match!, patch, tier, groups);
+    const region = this.regions.get(s.region)!;
+    if (region.timelineCredit >= 1 && room()) {
+      region.timelineCredit--;
+      await this.fetchTimeline(get, s, now, result);
+    }
     return "worked";
   }
 
-  /** Record builds, skill orders and jungle clears, if there's budget for a timeline and a champion needs more. */
-  private async fetchTimeline(
-    get: Getter, s: Server, match: MatchDto, patch: string, tier: string, groups: Map<string, number>,
-    buf: { champs: Map<number, ChampData>; summary: Summary }, now: number, result: TickResult, room: () => boolean,
-  ) {
-    const share = Math.min(0.9, Math.max(0, Number(this.env.TIMELINE_SHARE ?? 0.35) || 0));
+  private timelineShare() {
+    return Math.min(0.9, Math.max(0, Number(this.env.TIMELINE_SHARE ?? 0.35) || 0));
+  }
+
+  /** Remember a counted match, so its timeline can be fetched now or when there are calls to spare. */
+  private wantTimeline(s: Server, match: MatchDto, patch: string, tier: string, groups: Map<string, number>) {
+    const share = this.timelineShare();
     if (!share) return;
     const region = this.regions.get(s.region)!;
     region.timelineCredit = Math.min(5, region.timelineCredit + share / (1 - share));
     if (s.clears.patch !== patch) s.clears = { patch, n: {} };
     if (s.builds.patch !== patch) s.builds = { patch, n: {} };
-    const parts = match.info.participants;
-    const junglers = parts.filter((p) => p.teamPosition === "JUNGLE");
-    const experienced = (puuid: string) => (groups.get(puuid) ?? 0) > 0;
-    const keyOf = (p: { puuid: string }) => tierKey(tier, groups.get(p.puuid) ?? 0);
-    const wanted =
-      junglers.some((p) => (s.clears.n[p.championId] ?? 0) < CLEARS_PER_CHAMP) ||
-      parts.some((p) => (s.builds.n[p.championId] ?? 0) < BUILDS_PER_CHAMP ||
-        (experienced(p.puuid) && (s.builds.n[`x${p.championId}`] ?? 0) < BUILDS_PER_CHAMP));
-    if (!wanted || region.timelineCredit < 1 || !room()) return;
+    const waiting: Waiting = {
+      id: match.metadata.matchId, patch,
+      parts: match.info.participants.map((p) => ({
+        puuid: p.puuid, champ: p.championId, team: p.teamId, role: p.teamPosition, win: p.win, keystone: keystoneOf(p),
+        tier: tierKey(tier, groups.get(p.puuid) ?? 0), experienced: (groups.get(p.puuid) ?? 0) > 0,
+      })),
+    };
+    if (!need(s, waiting)) return;
+    s.waiting.push(waiting);
+    if (s.waiting.length > MAX_WAITING) s.waiting.shift();
+  }
 
-    region.timelineCredit--;
+  /** Fetch the timeline whose champions have the least recorded, for builds, skill orders and jungle clears. */
+  private async fetchTimeline(get: Getter, s: Server, now: number, result: TickResult): Promise<Outcome> {
+    let item: Waiting | undefined, most = 0;
+    s.waiting = s.waiting.filter((w) => {
+      const n = w.patch === s.builds.patch ? need(s, w) : 0;
+      if (n > 0 && n >= most) { item = w; most = n; } // newest of equals
+      return n > 0; // the others have enough meanwhile, or are from before a new patch
+    });
+    if (!item) return "idle";
+    s.waiting.splice(s.waiting.indexOf(item), 1);
+
     let timeline: TimelineDto | null;
     try {
-      timeline = await get<TimelineDto>(
-        `${regionHost(s.region)}/lol/match/v5/matches/${encodeURIComponent(match.metadata.matchId)}/timeline`,
-      );
+      timeline = await get<TimelineDto>(`${regionHost(s.region)}/lol/match/v5/matches/${encodeURIComponent(item.id)}/timeline`);
     } catch (e) {
-      // The match itself is already counted; a missing timeline only costs a clear time.
-      if (e instanceof RiotApiError && e.status !== 401 && e.status !== 403) return;
+      // The match itself is already counted; a missing timeline only costs its builds and clears.
+      if (e instanceof RiotApiError && e.status !== 401 && e.status !== 403) return "failed";
+      s.waiting.push(item);
       throw e;
     }
-    if (!timeline) return;
+    if (!timeline) return "worked";
+    const { patch, parts } = item;
     const items = await this.itemsFor(patch, now);
+    // The match may have been saved already: then this makes cells without games, which add to the saved ones.
+    const buf = bufferOf(s, patch);
+    const cellFor = (p: Waiting["parts"][number]) => {
+      const champ = getOrAdd(buf.champs, p.champ, (): ChampData => ({}));
+      return (champ[`${p.role}|${p.tier}`] ??= toCell(emptyTotals()));
+    };
+    s.dirty = true;
     for (const p of items ? parts : []) {
-      const cell = buf.champs.get(p.championId)?.[`${p.teamPosition}|${keyOf(p)}`];
       const id = timeline.info.participants?.find((x) => x.puuid === p.puuid)?.participantId;
-      if (!cell || !id) continue;
-      addBuild(cell, buildOf(timeline, id, items!), keystoneOf(p), p.win);
-      for (const k of [p.championId, ...(experienced(p.puuid) ? [`x${p.championId}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
+      if (!id) continue;
+      addBuild(cellFor(p), buildOf(timeline, id, items!), p.keystone, p.win);
+      for (const k of [p.champ, ...(p.experienced ? [`x${p.champ}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }
-    for (const p of junglers) {
-      const cell = buf.champs.get(p.championId)![`JUNGLE|${keyOf(p)}`];
-      const path = firstPath(timeline, p.puuid, p.teamId);
-      if (path) addPath(cell, path, p.win);
-      const clear = firstClear(timeline, p.puuid, p.teamId);
+    for (const p of parts) {
+      if (p.role !== "JUNGLE") continue;
+      const path = firstPath(timeline, p.puuid, p.team);
+      if (path) addPath(cellFor(p), path, p.win);
+      const clear = firstClear(timeline, p.puuid, p.team);
       if (!clear) continue;
-      addClear(cell, buf.summary, p.championId, keyOf(p), p.teamId, p.win, clear);
-      s.clears.n[p.championId] = (s.clears.n[p.championId] ?? 0) + 1;
+      addClear(cellFor(p), buf.summary, p.champ, p.tier, p.team, p.win, clear);
+      s.clears.n[p.champ] = (s.clears.n[p.champ] ?? 0) + 1;
       result.clears++;
     }
+    return "worked";
   }
 
   /** Which items are finished ones, from Data Dragon. null if it can't be reached; builds are skipped until it can. */
@@ -531,6 +571,23 @@ export class CrawlEngine {
 }
 
 type Getter = <T>(url: string) => Promise<T | null>;
+
+function getOrAdd<K, V>(map: Map<K, V>, key: K, make: () => V): V {
+  let v = map.get(key);
+  if (v === undefined) map.set(key, (v = make()));
+  return v;
+}
+
+const bufferOf = (s: Server, patch: string) =>
+  getOrAdd(s.buffer, patch, () => ({ champs: new Map<number, ChampData>(), summary: { cells: {}, totals: {} } as Summary }));
+
+/** How much a match's timeline would add: more for champions with little recorded, 0 when all have enough. */
+function need(s: Server, w: Waiting): number {
+  const worth = (have: number | undefined, enough: number) => ((have ?? 0) < enough ? 1 / (1 + (have ?? 0)) : 0);
+  return w.parts.reduce((n, p) => n + worth(s.builds.n[p.champ], BUILDS_PER_CHAMP) +
+    (p.role === "JUNGLE" ? worth(s.clears.n[p.champ], CLEARS_PER_CHAMP) : 0) +
+    (p.experienced ? worth(s.builds.n[`x${p.champ}`], BUILDS_PER_CHAMP) : 0), 0);
+}
 
 /** The highest-priority queued match that isn't waiting for a retry. */
 function nextMatch(s: Server, now: number): Queued | undefined {
