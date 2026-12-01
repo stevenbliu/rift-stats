@@ -138,6 +138,61 @@ describe("a fight", () => {
   });
 });
 
+describe("a fight on a clock", () => {
+  const clock = (o: any = {}) => E.simulate({ build: build(o.build), data: o.data ?? made, target: { ...E.plainTarget({ hp: 1000, armor: 0, mr: 0, ...o.target }), kind: "champion" }, actions: [], fight: { seconds: 60, attack: true, casts: [], ...o.fight }, ranks: { Q: 1 }, crits: "average", parts: o.parts ?? {}, onHit: {}, stacks: {} });
+  const Q = { Q: [{ type: "magic", on: "cast", times: 1, terms: [{ e: 100, scale: 1, of: null }] }] };
+  it("attacks at attack speed until the target is dead", () => {
+    const r = clock(); // 60 AD, 0.6 attacks a second: the 17th attack kills
+    expect(r.hits.length).toBe(17);
+    expect(r.died).toBeCloseTo(16 / 0.6, 6);
+    expect(clock({ target: { hp: 60 } }).died).toBe(0);
+  });
+  it("stops when the time is up", () => {
+    const r = clock({ target: { hp: 1e6 } });
+    expect(r.died).toBe(undefined);
+    expect(r.hits.length).toBe(36); // at 0, 1.67, ... 58.3 s
+  });
+  it("casts whenever the cooldown allows, shortened by haste, or as set by hand", () => {
+    const casts = (c: object, b: object = {}) => clock({ build: b, target: { hp: 1e6 }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 10, ...c }] } }).hits.map((h: any) => h.t);
+    expect(casts({})).toEqual([0, 10, 20, 30, 40, 50].map((t) => expect.closeTo(t, 6)));
+    expect(casts({}, { items: [5] }).slice(0, 3)).toEqual([0, 8, 16].map((t) => expect.closeTo(t, 6)));
+    expect(casts({ cd: 30, fixed: true }, { items: [5] })).toEqual([0, 30].map((t) => expect.closeTo(t, 6)));
+  });
+  it("casts between attacks without losing any", () => {
+    const r = clock({ target: { hp: 1e6 }, parts: Q, fight: { casts: [{ key: "Q", cd: 10 }] } });
+    expect(r.hits.filter((h: any) => h.kind === "attack").length).toBeGreaterThanOrEqual(35);
+    expect(r.hits.filter((h: any) => h.kind === "ability").length).toBe(6);
+  });
+  it("does nothing without attacks or abilities", () => expect(clock({ fight: { attack: false } }).total).toBe(0));
+  const real = (items: number[], o: any = {}) => clock({ data, build: { items }, target: { hp: 1e6, ...o.target }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 20 }], seconds: 20, ...o.fight } });
+  const sum = (r: any, name: string) => r.hits.filter((h: any) => h.label === name).reduce((n: number, h: any) => n + h.raw, 0);
+  it("burns for as long as the burn lasts, once per second of it", () => {
+    const { name, vals } = items[6653];
+    expect(sum(real([6653]), name)).toBeCloseTo(vals.BurnPercentHealthDamage * 1e6 * vals.BurnDuration, 3);
+  });
+  it("immolates all the time, whatever is set for combos", () => {
+    const { name } = items[3068];
+    const at = (seconds: number) => sum(real([3068], { fight: { casts: [], seconds } }), name);
+    expect(at(10)).toBeGreaterThan(0);
+    expect(at(20)).toBeCloseTo(at(10) * 2, 6);
+  });
+  it("executes", () => {
+    const r = real([6676], { target: { hp: 10000 }, fight: { casts: [], attack: true, seconds: 300 } });
+    expect(r.hits[r.hits.length - 1].label).toContain("execute");
+    expect(r.died).toBeDefined();
+  });
+});
+
+describe("a combo's burn", () => {
+  it("doesn't burn through a wait after it ran out", () => {
+    const { name, vals } = items[6653];
+    const Q = { Q: [{ type: "magic", on: "cast", times: 1, terms: [{ e: 100, scale: 1, of: null }] }] };
+    const r = fight(["Q", "wait20", "Q"], { data, build: { items: [6653] }, parts: Q });
+    const raw = r.hits.filter((h: any) => h.label === name).reduce((n: number, h: any) => n + h.raw, 0);
+    expect(raw).toBeCloseTo(vals.BurnPercentHealthDamage * 10000 * vals.BurnDuration * 2, 3);
+  });
+});
+
 describe("formulas", () => {
   const x = { rank: 2, level: 9, me: { ap: { total: 200, base: 0, bonus: 200 }, ad: { total: 150, base: 100, bonus: 50 }, haste: { total: 25 }, mana: { total: 1000, base: 400, bonus: 600 } }, target: { hp: { total: 2000 } }, melee: true, stacks: { souls: 30 }, buffs: {}, epics: 3 };
   for (const [name, e, value, txt] of [
@@ -275,6 +330,10 @@ describe("the game data", () => {
       }
     }
   });
+  it("has numbers for every ability that mentions damage it deals", () => {
+    // Texts without any number come from Data Dragon, when the game's own text couldn't be read.
+    expect(champs.flatMap((c: any) => c.abilities.filter((a: any) => a.slot !== "P" && !Object.keys(a.nums).length && /damage|shield|heal/i.test(a.text)).map((a: any) => `${c.id} ${a.slot}`))).toEqual([]);
+  });
   it("plays well-known attacks and combos as labelled", () => {
     const play = (id: string, actions: string[], o: any = {}) => {
       const c = champs.find((y) => y.id === id), abilities = keyed(c);
@@ -289,6 +348,10 @@ describe("the game data", () => {
     expect(play("Talon", ["A", "A"]).hits.length).toBe(3);
     expect(play("Lux", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.slot === "P").length).toBe(1);
     expect(play("Sylas", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.kind === "attack").map((h: any) => h.type)).toEqual(["physical", "magic", "physical"]);
+    expect(play("Khazix", ["W"]).hits.length).toBe(1); // the evolved form isn't a second hit
+    expect(play("Khazix", ["E"]).hits.length).toBe(1);
+    expect(play("Karma", ["Q"]).total).toBeGreaterThan(0);
+    expect(play("Karma", ["W"]).hits.length).toBe(2);
     expect(play("Ezreal", ["R"]).total).toBeCloseTo(350, 6);
     expect(play("Warwick", ["R"]).byType.magic).toBeCloseTo(175, 0);
   });
