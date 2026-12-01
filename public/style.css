@@ -501,6 +501,14 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .src b, .src > div > small { text-align: right; }
 .sbar { display: flex; gap: 2px; height: 10px; }
 .sbar i { border-radius: 0 4px 4px 0; min-width: 2px; }
+.vs button:not(.link) { height: 32px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font-weight: 600; cursor: pointer; }
+.vs button[aria-pressed="true"] { border-color: var(--accent); }
+.vs .link { margin-left: auto; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmp th, .cmp td { padding: 5px 0 5px 12px; text-align: right; font-weight: 400; vertical-align: top; border-top: 1px solid var(--line); }
+.cmp thead :is(th, td) { border-top: 0; font-weight: 700; }
+.cmp :is(th, td):first-child { padding-left: 0; text-align: left; white-space: normal; color: var(--muted); }
+.mini2 { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
 .plain { margin: 0; padding-left: 18px; } .plain.pad2 { padding: 4px 16px 4px 34px; }
 .alist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 4px 12px; padding: 4px 4px 12px; }
 .abil { min-width: 0; } .abil.off { opacity: 0.55; }

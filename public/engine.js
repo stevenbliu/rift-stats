@@ -364,8 +364,10 @@ export function plainTarget(t, hpPct = 100) {
  *   build, data, target (from computeStats or plainTarget, with kind: "champion" | "dummy" | "camp" | "dragon" | "epic" | "minion"),
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
- *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes }
- * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, left, time, notes }
+ *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
+ *   fight: { seconds, attack, casts: [{ key, cd, fixed }] } instead of actions: attack and cast whatever is ready until the
+ *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. }
+ * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, left, time, died, notes }
  */
 export function simulate(s) {
   const { build, data } = s;
@@ -413,6 +415,7 @@ export function simulate(s) {
       sim.hits.push(hit);
       sim.target.currentHp = Math.max(0, sim.target.currentHp - hit.dealt);
       sim.target.missingHp = sim.target.hp.total - sim.target.currentHp;
+      if (sim.target.currentHp <= 0) sim.died ??= sim.t;
       for (const f of effects) f.rule.damaged?.(sim, hit, f);
       return hit.dealt;
     },
@@ -512,14 +515,35 @@ export function simulate(s) {
     if (!first && s.onHit?.[slot]) onHits();
     sim.t += 0.25;
   };
-  for (const a of s.actions) {
+  /** Attack and cast on a clock. Attacks wait for attack speed, but only the first fifth of that time is spent standing still. */
+  const onClock = ({ seconds, attack: attacks, casts }) => {
+    const last = {};
+    let next = 0;
+    const at = (c) => (last[c.key] === undefined ? 0 : last[c.key] + (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, c.key))));
+    for (let n = 0; n < 5000 && sim.t < seconds - 1e-9 && sim.died === undefined; n++) {
+      sim.action = "";
+      for (const f of effects) f.rule.tick?.(sim, f);
+      if (sim.died !== undefined) break;
+      const t = sim.t, ready = casts.find((c) => at(c) <= t + 1e-9);
+      if (ready) { sim.action = ready.key; last[ready.key] = t; cast(ready.key); }
+      else if (attacks && next <= t + 1e-9) {
+        sim.action = "A";
+        attack();
+        next = sim.t;
+        sim.t = t + (next - t) / 5;
+      } else sim.t = Math.min(t + 0.25, seconds, ...casts.map(at), ...(attacks ? [next] : []));
+    }
+    if (sim.died === undefined) for (const f of effects) f.rule.tick?.(sim, f);
+  };
+  if (s.fight) onClock(s.fight);
+  else for (const a of s.actions) {
     sim.action = a;
     if (a === "A") attack();
     else if (a.startsWith("wait")) sim.t += Number(a.slice(4)) || 1;
     else cast(a);
   }
   sim.action = "";
-  for (const f of effects) f.rule.end?.(sim, f);
+  if (!s.fight) for (const f of effects) f.rule.end?.(sim, f);
 
   const byType = { physical: 0, magic: 0, true: 0 };
   for (const h of sim.hits) byType[h.type] += h.dealt;
@@ -527,7 +551,7 @@ export function simulate(s) {
   const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0);
   return {
     total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields,
-    left: sim.target.currentHp, time: Math.max(0, sim.t), me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },
+    left: sim.target.currentHp, time: Math.max(0, sim.t), died: sim.died, me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },
     notes: effects.flatMap((f) => (f.rule.unmodeled ? [`${f.name}: ${f.rule.unmodeled}`] : [])),
   };
 }

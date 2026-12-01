@@ -634,6 +634,48 @@ describe("calculator", () => {
     ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Jinx", x: { ad: "zz", nope: 5, hp: 1e12 }, d: [1] }))}`));
   });
 
+  it("compares two builds, and keeps both in the address", async () => {
+    const page = await open(HASH);
+    expect($(page, "#c-cmp").hidden).toBe(true);
+    $(page, '[data-build="new"]').click(); ok(page);
+    expect($(page, "#c-cmp").hidden).toBe(false);
+    const cells = (name: string) => { const r = page.querySelectorAll(".cmp tbody tr").find((x: any) => x.querySelector("th").textContent === name)!; return r.querySelectorAll("td").map((td: any) => td.textContent); };
+    expect(cells("Combo damage")[2]).toBe("same");
+    const before = total(page);
+    $(page, '[data-slot="m3"]').click(); $(page, '[data-take="3036"]').click(); ok(page); // build B gets another item
+    expect(total(page)).toBeGreaterThan(before);
+    expect(cells("Combo damage").slice(0, 2)).toEqual([String(before), String(total(page))]);
+    expect(cells("Combo damage")[2]).toBe(`+${total(page) - before}`);
+    expect(Number(cells("Seconds to kill")[1])).toBeLessThan(Number(cells("Seconds to kill")[0]));
+    const b = total(page);
+    $(page, '[data-build="0"]').click(); ok(page);
+    expect(total(page)).toBe(before);
+    expect(cells("Combo damage").slice(0, 2)).toEqual([String(before), String(b)]);
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(text(again)).toBe(text(page));
+    $(page, '[data-build="1"]').click();
+    $(page, '[data-build="drop"]').click(); ok(page);
+    expect(total(page)).toBe(b);
+    expect($(page, "#c-cmp").hidden).toBe(true);
+    for (const v of [5, "x", [], {}, { i: 3, k: "a", opt: null, x: 4 }]) ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Jinx", v, w: 7, f: 3 }))}`));
+  });
+
+  it("says when the target dies, and lets ability use be set by hand", async () => {
+    const page = await open(HASH);
+    const line = () => text(page).match(/Dead after ([0-9.]+) s|Not dead after 60 s/)![0];
+    expect(line()).toMatch(/Dead after/);
+    const auto = line();
+    set(page, '[data-fight="W"]', 1); ok(page);
+    expect(Number(line().split(" ")[2])).toBeLessThan(Number(auto.split(" ")[2]));
+    expect(text(await open(page.location.hash))).toContain(line());
+    set(page, '[data-fight="W"]', ""); ok(page);
+    expect(line()).toBe(auto);
+    set(page, '[data-target="k"]', "ally"); await page.settle(); ok(page);
+    expect(text(page)).not.toMatch(/Dead after/);
+    $(page, '[data-build="new"]').click(); ok(page);
+  });
+
   it("lets go of the page when leaving", async () => {
     const page = await open(HASH);
     await page.go("#/champion/Ahri");
