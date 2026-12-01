@@ -10,6 +10,16 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Check the player page and phone layout in light mode.** Only home and a champion page were checked in light mode, on desktop. Fix what looks wrong. (Branch: `todo/light-mode`)
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
+### Damage calculator (branch `todo/calculator`; being built in order)
+- [ ] **Game data.** `scripts/game-data.mjs` writes `public/data/` from CommunityDragon's game files and Data Dragon: champion stats, every ability's text and formulas, items, runes, monsters. Never a partial write: it stops when coverage drops.
+- [ ] **Abilities on the champion page.** Text and formulas for passive, Q, W, E, R in the banner.
+- [ ] **Engine.** Stats from level, items, runes and shards; formulas; armor, magic resist and penetration in the right order; crits, ability haste, healing and shielding. Pure functions with known-answer tests.
+- [ ] **Effects.** Items, keystones and runes: on-hits, Spellblade, Shojin-type boosts, shreds, burns, executes, shields. Each has a control where it depends on the situation, and says so when it isn't modeled.
+- [ ] **Ability labels.** Hits, on-hit, area, damage over time per ability. Start with what tooltips say, then correct by hand, most-played champions first.
+- [ ] **Page.** Builder, targets (champion, dummy, ally, minion, camps, dragons, Baron), combos with a breakdown by source, shareable link, "Open in calculator" from a champion's most common build.
+- [ ] **Daily update.** GitHub Action: rebuild when the game version changes, list changed numbers and the rules they touch, open a pull request.
+- [ ] **Check against the game.** Practice-tool numbers for a set of champions, items and monsters; monster values first (Baron's armor looks like a placeholder).
+
 ## Needs Steven
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).
