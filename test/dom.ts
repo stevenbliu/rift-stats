@@ -101,7 +101,7 @@ export class El {
   /** Send an event up through the parents, like a browser. Errors in listeners come out here. */
   fire(type: string, props: object = {}) {
     const e = { target: this, preventDefault() {}, ...props };
-    for (let el: El | null = this; el; el = el.parent) for (const f of el.listeners[type] ?? []) f(e);
+    for (let el: El | null = this; el; el = el.parent) for (const f of [...(el.listeners[type] ?? []), ...[(el as any)[`on${type}`]].filter(Boolean)]) f(e);
     for (const f of this.doc.listeners[type] ?? []) f(e);
   }
   click() { this.fire("click"); }
@@ -195,8 +195,18 @@ export class Page {
       localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) },
       innerWidth: this.innerWidth,
       fetch: this.fetch,
+      // The pages that load on demand are real modules, so they see the browser through the global object.
+      load: async (path: string) => {
+        this.pending++;
+        try {
+          for (const [k, value] of Object.entries({ document: this, location, history: globals.history, fetch: this.fetch })) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+          return await import(/* @vite-ignore */ new URL(`../public${path}`, import.meta.url).href);
+        } finally {
+          setTimeout(() => this.pending--, 0);
+        }
+      },
     };
-    new Function(...Object.keys(globals), `"use strict";\n${code}`)(...Object.values(globals));
+    new Function(...Object.keys(globals), `"use strict";\n${code.replaceAll("await import(", "await load(")}`)(...Object.values(globals));
     await this.settle();
   }
   async go(hash: string) {

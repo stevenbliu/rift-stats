@@ -664,6 +664,47 @@ function damageBar(d) {
     <div class="legend">${parts.map(([l, x, c]) => `<span><i style="background:var(--${c})"></i>${l}${x < 0.12 ? ` ${pct(x, 0)}` : ""}</span>`).join("")}</div></div>`;
 }
 
+/** A link to the calculator with a champion's most common build, once it's known. */
+let calcBuild = "";
+const calcHref = (c) => `#/calculator?c=${c.id}${calcBuild}`;
+function rememberBuild(c, r, x) {
+  const items = mainPath(r.path, x?.keystone ?? 0).map((s) => s.id);
+  const shards = [0, 1, 2].map((slot) => byGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`))))[0]?.k.split(":")[1]);
+  const order = byGames(r.mx)[0]?.k;
+  calcBuild = `&l=13${items.length ? `&i=${items.join(",")}` : ""}${x ? `&k=${x.page.flat().join(",")}` : ""}${shards.every(Boolean) ? `&s=${shards.join(",")}` : ""}${order ? `&o=${order}` : ""}`;
+  $("#opencalc")?.setAttribute("href", calcHref(c));
+}
+
+/** The abilities under the banner: five icons and the chosen one's text with its formulas. */
+async function showAbilities(c) {
+  let m, data;
+  try {
+    m = await import("/abilities.js");
+    data = await m.gameData(`champions/${c.id}`);
+  } catch {
+    return; // a champion newer than the game data; the page works without
+  }
+  const el = $("#abilities");
+  if (!el || document.title !== `${c.name} · Rift Stats`) return; // moved on meanwhile
+  const list = m.keyed(data);
+  let key = store.get("ability") ?? "Q";
+  const draw = () => {
+    const a = list.find((x) => x.key === key);
+    el.innerHTML = `<div class="abar">${list.map((x) => `<button data-ability="${x.key}" aria-pressed="${x.key === key}" aria-label="${esc(`${x.key} ${x.name}`)}" title="${esc(x.name)}">${m.abilityIcon(data, x, dd.v)}<b>${x.key}</b></button>`).join("")}
+        <a class="link" id="opencalc" href="${calcHref(c)}">Open in calculator</a></div>
+      ${a ? `<div class="card acard"><h2>${esc(a.name)} <span class="muted">${m.abilityFacts(a)}</span></h2>${m.abilityText(a, null, { melee: data.stats.range < 300 })}</div>` : ""}`;
+  };
+  el.onclick = (e) => {
+    const b = e.target.closest("button[data-ability]");
+    if (!b) return;
+    key = key === b.dataset.ability ? "" : b.dataset.ability; // again to hide it
+    store.set("ability", key);
+    draw();
+    $(`button[data-ability="${b.dataset.ability}"]`, el)?.focus();
+  };
+  draw();
+}
+
 async function viewChampion(slug, params) {
   const id = findChampBySlug(slug);
   if (!id) return notFound(`No champion called “${esc(slug)}”.`);
@@ -671,9 +712,12 @@ async function viewChampion(slug, params) {
   document.title = `${c.name} · Rift Stats`;
   view.innerHTML = `
     <div class="splash slim">${splash(id)}<div class="in"><div><h1>${esc(c.name)}</h1><div class="sub" id="sub">Loading…</div></div><div class="headline" id="headline"></div></div></div>
+    <div id="abilities"></div>
     <div class="bar"><div class="tabs" id="sections" aria-label="Section"></div><div class="tabs push" id="croles" aria-label="Role"></div>${controls({ roles: false })}</div>
     <div id="cbody"></div>`;
 
+  calcBuild = "";
+  showAbilities(c);
   let data, peers;
   let role = params.get("role");
   let tab = params.get("tab") || "build";
@@ -695,6 +739,7 @@ async function viewChampion(slug, params) {
   /** The cards that follow the chosen row. */
   const details = (r) => {
     const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
+    rememberBuild(c, r, x);
     return {
       runes: x ? runeDetail(r, x) : "",
       items: `<h2>Item order ${x ? withKeystone(x.keystone) : ""}</h2>${itemTree(r.path, x?.keystone ?? 0)}`,
@@ -1104,7 +1149,11 @@ document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 
 // ---------- routing ----------
 
+let leave = null; // what the page before this one needs undone
+
 async function route() {
+  leave?.();
+  leave = null;
   const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   document.title = "Rift Stats";
@@ -1113,6 +1162,11 @@ async function route() {
   try {
     if (!parts.length) return await viewTierList();
     if (parts[0] === "champion" && parts[1]) return await viewChampion(parts[1], new URLSearchParams(query));
+    if (parts[0] === "calculator") {
+      const m = await import("/calculator.js");
+      leave = await m.viewCalculator({ view, params: new URLSearchParams(query), dd, esc, version: dd.v });
+      return;
+    }
     if (parts[0] === "player" && parts.length >= 4) return await viewPlayer(parts[1], parts[2], parts[3]);
     notFound();
   } catch (e) {

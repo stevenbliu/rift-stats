@@ -1,0 +1,244 @@
+// The calculator's math: known answers on made-up champions, then every real champion, item and rune for missing numbers.
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+// @ts-ignore plain JavaScript
+import * as E from "../public/engine.js";
+// @ts-ignore plain JavaScript
+import * as F from "../public/effects.js";
+// @ts-ignore plain JavaScript
+import { LABELS } from "../public/labels.js";
+// @ts-ignore plain JavaScript
+import { abilityText, keyed } from "../public/abilities.js";
+// @ts-ignore plain JavaScript
+import { ranksAt } from "../public/calculator.js";
+
+const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}.json`, "utf8"));
+const items = read("items"), runeFile = read("runes"), monsters = read("monsters");
+const runes = Object.fromEntries(runeFile.trees.flatMap((t: any) => t.slots.flat()).map((r: any) => [r.id, r]));
+const data: any = { items, runes, shards: runeFile.shards };
+
+const CHAMP = {
+  id: "Test", name: "Test", res: "Mana", adaptive: "ad", abilities: [],
+  stats: { hp: 600, hpL: 100, mana: 300, manaL: 40, armor: 30, armorL: 4, mr: 30, mrL: 1, ad: 60, adL: 3, as: 0.6, asRatio: 0.6, asL: 2, ms: 330, range: 550, hpRegen: 3, hpRegenL: 0.5, manaRegen: 7, manaRegenL: 0.7, critDamage: 2 },
+};
+const made: any = {
+  items: {
+    1: { name: "Sword", gold: 1000, stats: { ad: 40 }, text: "", vals: {} }, 2: { name: "Cloak", gold: 1000, stats: { crit: 0.5 }, text: "", vals: {} },
+    3: { name: "Pen", gold: 1, stats: { armorPen: 0.3, lethality: 10 }, text: "", vals: {} }, 4: { name: "Pen", gold: 1, stats: { armorPen: 0.2 }, text: "", vals: {} }, 5: { name: "Speed", gold: 1, stats: { as: 0.5, haste: 25 }, text: "", vals: {} },
+  }, runes: {}, shards: {},
+};
+const build = (o: object = {}) => ({ champ: CHAMP, level: 1, items: [], runes: [], shards: [], opt: {}, ...o });
+const stats = (o: object = {}) => E.computeStats(build(o), made);
+const fight = (actions: string[], o: any = {}) => E.simulate({ build: build(o.build), data: o.data ?? made, target: E.plainTarget({ hp: 10000, armor: 100, mr: 50, ...o.target }), actions, ranks: { Q: 1 }, crits: o.crits ?? "average", parts: o.parts ?? {}, onHit: o.onHit ?? {}, stacks: {} });
+
+describe("stats", () => {
+  it("grow unevenly, reaching the full amount at 18", () => {
+    expect(E.grow(600, 100, 1)).toBe(600);
+    expect(E.grow(600, 100, 2)).toBeCloseTo(672, 6);
+    expect(E.grow(600, 100, 18)).toBeCloseTo(2300, 6);
+    expect(stats({ level: 18 }).armor.total).toBeCloseTo(98, 6);
+  });
+  it("attack speed adds to the base through the ratio", () => {
+    expect(stats().as.total).toBe(0.6);
+    expect(stats({ items: [5] }).as.total).toBeCloseTo(0.9, 6);
+    expect(stats({ level: 18, items: [5] }).as.total).toBeCloseTo(0.6 + 0.6 * (0.5 + 0.34), 6);
+  });
+  it("percent penetration multiplies, haste shortens", () => {
+    expect(stats({ items: [3, 4] }).armorPen.total).toBeCloseTo(0.44, 6);
+    expect(E.cooldown(10, stats({ items: [5] }).haste.total)).toBe(8);
+  });
+  it("splits base and bonus", () => expect(stats({ items: [1] }).ad).toEqual({ total: 100, base: 60, bonus: 40 }));
+});
+
+describe("resistances", () => {
+  it("apply in the game's order", () => {
+    expect(E.effectiveResist(100)).toBe(100);
+    expect(E.effectiveResist(100, { flatCut: 20, cut: 0.25, pen: 0.5, flatPen: 10 })).toBe(20); // 80 → 60 → 30 → 20
+    expect(E.effectiveResist(15, { flatPen: 30 })).toBe(0); // penetration doesn't go below zero
+    expect(E.effectiveResist(10, { flatCut: 30, pen: 0.5, flatPen: 5 })).toBe(-20); // reduction does
+  });
+  it("reduce damage", () => {
+    expect(E.mitigation(100)).toBe(0.5);
+    expect(E.mitigation(0)).toBe(1);
+    expect(E.mitigation(-100)).toBe(1.5);
+  });
+});
+
+describe("a fight", () => {
+  it("attacks", () => {
+    expect(fight(["A"]).total).toBeCloseTo(30, 6); // 60 AD into 100 armor
+    expect(fight(["A", "A"], { build: { items: [1] } }).total).toBeCloseTo(100, 6);
+  });
+  it("crits on average, never or always", () => {
+    const b = { items: [2] };
+    expect(fight(["A"], { build: b }).total).toBeCloseTo(45, 6);
+    expect(fight(["A"], { build: b, crits: "never" }).total).toBeCloseTo(30, 6);
+    expect(fight(["A"], { build: b, crits: "always" }).total).toBeCloseTo(60, 6);
+  });
+  it("penetrates", () => expect(fight(["A"], { build: { items: [3] } }).total).toBeCloseTo(60 * (100 / (100 + 100 * 0.7 - 10)), 6));
+  it("casts with parts, counts them and adds on-hit damage", () => {
+    const part = (type: string, e: any, o: object = {}) => ({ type, terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0, ...o });
+    const parts = { Q: [part("magic", ["rank", 100, 200]), part("true", 10, { times: 3 }), part("heal", 50), part("physical", 20, { on: "attack" })] };
+    const r = fight(["Q"], { parts });
+    expect(r.byType).toEqual({ physical: 0, magic: 100 * E.mitigation(50), true: 30 });
+    expect(r.heals[0].amount).toBe(50);
+    expect(fight(["A"], { parts }).byType.physical).toBeCloseTo(40, 6);
+    expect(fight(["Q"], { parts, onHit: { Q: true } }).byType.physical).toBeCloseTo(10, 6);
+  });
+  it("stops at zero health", () => expect(fight(["A", "A"], { target: { hp: 40 } }).left).toBe(0));
+  it("takes missing health as it is at the time", () => {
+    const parts = { Q: [{ type: "true", terms: [{ e: 0.1, scale: 1, of: "missingHp" }], on: "cast", times: 1, dot: 0 }] };
+    const r = fight(["Q", "A", "Q"], { parts, target: { hp: 100, armor: 0 } });
+    expect(r.hits.map((h: any) => h.raw)).toEqual([60, 6]);
+  });
+});
+
+describe("formulas", () => {
+  const x = { rank: 2, level: 9, me: { ap: { total: 200, base: 0, bonus: 200 }, ad: { total: 150, base: 100, bonus: 50 }, haste: { total: 25 }, mana: { total: 1000, base: 400, bonus: 600 } }, target: { hp: { total: 2000 } }, melee: true, stacks: { souls: 30 }, buffs: {}, epics: 3 };
+  for (const [name, e, value, txt] of [
+    ["ranks and ratios", ["+", ["rank", 40, 65, 90], ["stat", "ap", "total", 0.45]], 155, "40/65/90 (+45% AP)"],
+    ["bonus stats", ["stat", "ad", "bonus", 1.2], 60, "+120% bonus AD"],
+    ["levels", ["lerp", 10, 180, 0], 90, "10–180"],
+    ["multiplied", ["*", 2, ["+", 10, ["stat", "ap", "total", 0.1]]], 60, "20 (+20% AP)"],
+    ["stacks", ["+", 5, ["stacks", "souls", 2]], 65, "5 (+2 per stack)"],
+    ["limits", ["clamp", null, 100, ["stat", "ap", "total", 1]], 100, "+100% AP, at most 100"],
+    ["melee or ranged", ["if", "melee", "", 10, 5], 10, "10 melee / 5 ranged"],
+    ["steps", ["level", 10, 2, [6, 5, null]], 10 + 2 * 4 + 5 * 4, null],
+  ] as [string, any, number, string | null][]) it(name, () => {
+    expect(E.evaluate(e, x)).toBeCloseTo(value, 6);
+    if (txt) expect(E.formulaText(e)).toBe(txt);
+  });
+});
+
+describe("reading ability texts", () => {
+  const parts = (text: string, nums: object = {}) => E.partsOf({ slot: "Q", text, nums: { d: { e: ["rank", 50, 100] }, m: { e: 200 }, p: { e: 0.08, pct: 1 }, ...nums } });
+  it("finds types, health shares and times", () => {
+    expect(parts("Deals <physicalDamage>@d@ physical damage</physicalDamage>.")).toMatchObject([{ type: "physical", on: "cast", times: 1 }]);
+    expect(parts("Deals <magicDamage>@p@ max Health magic damage</magicDamage>.")[0].terms[0]).toMatchObject({ of: "hp", scale: 1 });
+    expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage> per second for 4 seconds.")[0].times).toBe(4);
+    expect(parts("Attacks deal an additional <magicDamage>@d@ magic damage</magicDamage> <OnHit>On-Hit</OnHit>.")).toMatchObject([{ on: "attack", times: 1 }]);
+  });
+  it("leaves out stronger versions of the same damage, but offers them", () => {
+    expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage>, increased up to <magicDamage>@m@ magic damage</magicDamage>.").map((p: any) => p.times)).toEqual([1, 0]);
+    const range = parts("Deals <magicDamage>@d@ to @m@ magic damage</magicDamage>.");
+    expect(range.map((p: any) => [p.times, p.terms[0].e])).toEqual([[1, ["rank", 50, 100]], [0, 200]]);
+  });
+  it("skips shares without damage", () => expect(parts("Gain <physicalDamage>@d@ Attack Damage</physicalDamage>.")).toEqual([]));
+});
+
+it("ranks up like a player would", () => {
+  const ab = [{ slot: "Q", ranks: 5 }, { slot: "W", ranks: 5 }, { slot: "E", ranks: 5 }, { slot: "R", ranks: 3 }];
+  expect(ranksAt(1, "QEW", ab)).toEqual({ Q: 1, W: 0, E: 0, R: 0 });
+  expect(ranksAt(3, "QEW", ab)).toEqual({ Q: 1, W: 1, E: 1, R: 0 });
+  expect(ranksAt(9, "QEW", ab)).toEqual({ Q: 5, W: 1, E: 2, R: 1 });
+  expect(ranksAt(18, "QEW", ab)).toEqual({ Q: 5, W: 5, E: 5, R: 3 });
+});
+
+describe("effects", () => {
+  const one = (id: number, actions: string[], o: any = {}) => fight(actions, { data, ...o, build: { level: 10, ...(items[id] && !o.rune ? { items: [id] } : { runes: [id] }), ...o.build } });
+  const part = { type: "magic", terms: [{ e: 200, scale: 1, of: null }], on: "cast", times: 1, dot: 0 };
+  const labels = (r: any) => new Set(r.hits.map((h: any) => h.label));
+
+  it("Spellblade empowers one attack after an ability", () => {
+    const r = one(3078, ["Q", "A", "A"], { parts: { Q: [part] } });
+    expect(r.hits.filter((h: any) => h.label === items[3078].name).length).toBe(1);
+  });
+  it("Spear of Shojin makes abilities stronger as it builds up, and leaves attacks alone", () => {
+    const r = one(3161, ["Q", "Q", "A"], { parts: { Q: [part] } });
+    expect(r.hits[1].amp).toBeGreaterThan(r.hits[0].amp);
+    expect(r.hits[2].amp).toBe(1);
+  });
+  it("Black Cleaver cuts armor with every physical hit", () => {
+    const d = one(3071, ["A", "A", "A"]).hits.map((h: any) => h.dealt);
+    expect(d[1]).toBeGreaterThan(d[0]);
+    expect(d[2]).toBeGreaterThan(d[1]);
+  });
+  it("Blade of the Ruined King shrinks as the target's health does, and is capped on monsters", () => {
+    const f = (t: object, n = 1) => one(3153, Array(n).fill("A"), { target: t }).hits.filter((h: any) => h.kind === "onhit").map((h: any) => h.raw);
+    const [a, b] = f({ hp: 2000 }, 2);
+    expect(b).toBeLessThan(a);
+    expect(f({ hp: 100000, kind: "epic" })[0]).toBe(items[3153].vals.MonsterDamageCap);
+  });
+  it("Kraken Slayer hits every third time", () => {
+    const at = (n: number) => labels(one(6672, Array(n).fill("A"))).has(items[6672].name);
+    expect([at(2), at(3)]).toEqual([false, true]);
+  });
+  it("The Collector finishes off only champions with little health left", () => {
+    const low = (kind: string) => E.simulate({ build: build({ items: [6676] }), data, target: E.plainTarget({ hp: 5000, armor: 0, mr: 0, kind }, 5), actions: ["A"], ranks: {}, parts: {}, onHit: {}, stacks: {} }).left;
+    expect(low("champion")).toBe(0);
+    expect(low("epic")).toBeGreaterThan(0);
+  });
+  it("Conqueror builds up and makes damage rise", () => {
+    const r = one(8010, Array(8).fill("A"), { rune: true }).hits.map((h: any) => h.raw);
+    expect(r[7]).toBeGreaterThan(r[0]);
+  });
+  it("Electrocute needs three hits, and champions", () => {
+    const has = (n: number, target = {}) => labels(one(8112, Array(n).fill("A"), { rune: true, target })).has("Electrocute");
+    expect([has(2), has(3), has(3, { kind: "epic" })]).toEqual([false, true, false]);
+  });
+  it("Rabadon's multiplies ability power", () => {
+    expect(E.computeStats(build({ items: [3089] }), data).ap.total).toBeCloseTo(items[3089].stats.ap * (1 + items[3089].vals.APAmp), 6);
+  });
+});
+
+describe("the game data", () => {
+  const champs = readdirSync("public/data/champions").map((f) => read(`champions/${f.slice(0, -5)}`));
+  /** Where a value has a number that isn't one. */
+  const deep = (v: any, path = ""): string[] => (typeof v === "number" ? (Number.isFinite(v) ? [] : [path]) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, y]) => deep(y, `${path}.${k}`)) : []);
+
+  it("gives every champion working stats, texts, parts and combos", () => {
+    for (const c of champs) {
+      const abilities = keyed(c);
+      for (const level of [1, 18]) {
+        const b = { champ: c, level, items: [], runes: [], shards: [5008, 5008, 5011], opt: {} };
+        const me = E.computeStats(b, data);
+        expect(deep(me), c.id).toEqual([]);
+        for (const a of abilities) for (const html of [abilityText(a, null), abilityText(a, { rank: 1, level, me, target: me, melee: me.melee, stacks: {} })]) expect(html, `${c.id} ${a.key}`).not.toMatch(/NaN|undefined|Infinity|\[object|@\w+@/);
+        const parts = Object.fromEntries(abilities.map((a: any) => [a.key, E.partsOf(a, a.alt ? {} : LABELS[c.id])]));
+        const r = E.simulate({ build: b, data, target: { ...me, kind: "champion", name: "x" }, actions: ["A", ...abilities.map((a: any) => a.key), "A"], ranks: Object.fromEntries(abilities.map((a: any) => [a.key, 1])), parts, onHit: {}, stacks: {} });
+        expect(deep({ total: r.total, h: r.heals, s: r.shields }), c.id).toEqual([]);
+        expect(r.total, c.id).toBeGreaterThan(0);
+        expect(r.hits.filter((h: any) => h.raw > 5000).map((h: any) => `${c.id} ${h.slot} ${h.raw}`)).toEqual([]); // level 18, no items: nothing hits that hard
+      }
+    }
+  });
+  it("has the labelled parts", () => {
+    for (const [id, slots] of Object.entries(LABELS as Record<string, any>)) for (const [slot, l] of Object.entries<any>(slots)) {
+      const a = champs.find((c) => c.id === id)?.abilities.find((y: any) => y.slot === slot);
+      expect(E.partsOf(a).length, `${id} ${slot}`).toBeGreaterThan(Math.max(...Object.keys(l).map(Number)));
+    }
+  });
+  it("gives every item and rune effects without missing numbers, on every kind of target", () => {
+    const c = champs.find((y) => y.id === "Ezreal"), parts = Object.fromEntries(c.abilities.map((a: any) => [a.slot, E.partsOf(a)]));
+    for (const [table, key] of [[items, "items"], [runes, "runes"]] as [any, string][]) for (const id of Object.keys(table).map(Number)) for (const kind of ["champion", "epic", "minion"]) for (const all of [0, 1]) {
+      const b: any = { champ: c, level: 11, items: [], runes: [], shards: [], opt: {}, [key]: [id] };
+      if (all) for (const k of F.controlsOf(b, data)) b.opt[k.full] = k.type === "toggle" ? 1 : k.max;
+      const what = `${table[id].name} (${id}) on ${kind}`;
+      expect(deep(E.computeStats(b, data)), what).toEqual([]);
+      const r = E.simulate({ build: b, data, target: E.plainTarget({ hp: 900, armor: 50, mr: 50, kind }), actions: ["Q", "A", "W", "A", "R", "A", "A", "A"], ranks: { Q: 3, W: 3, E: 3, R: 1 }, parts, onHit: {}, stacks: {} });
+      expect(deep({ t: r.total, h: r.hits.map((h: any) => h.raw), l: r.heals, s: r.shields }), what).toEqual([]);
+    }
+  });
+  it("has every number the rules use", () => {
+    const src = readFileSync("public/effects.js", "utf8"), from = src.indexOf("RUNE_RULES = ");
+    const missing: string[] = [];
+    for (const m of src.matchAll(/^ {2}(\d{4}): ([^\n]*(?:\n {4}[^\n]*)*)/gm)) {
+      const thing = (m.index! < from ? items : runes)[m[1]];
+      if (!thing) { missing.push(`${m[1]}: not in the game`); continue; }
+      const spare = (n: string) => new RegExp(`f\\.vals\\.${n} \\?\\?|\\?\\? f\\.vals\\.${n}|f\\.n\\("${n}", sim\\) \\|\\|`).test(m[2]); // has a replacement when missing
+      for (const v of [...m[2].matchAll(/f\.vals\.(\w+)/g), ...m[2].matchAll(/f\.[nb]\("(\w+)"/g)]) if (!spare(v[1]) && thing.calc?.[v[1]] === undefined && thing.vals[v[1]] === undefined) missing.push(`${thing.name}: ${v[1]}`);
+    }
+    expect(missing).toEqual([]);
+  });
+  it("has minions and monsters", () => expect(monsters.every((x: any) => x.hp > 0 && Number.isFinite(x.armor))).toBe(true));
+
+  // A patch that changes a wording fails here: check that the rule in effects.js still does what the text says, then run
+  // `npx vitest run test/engine.test.ts -u`. Changed numbers alone don't show up.
+  it("has the texts the rules were written for", async () => {
+    const rows: string[] = [];
+    for (const [table, rules, none] of [[items, F.ITEM_RULES, F.NO_EFFECT_ITEMS], [runes, F.RUNE_RULES, F.NO_EFFECT_RUNES]] as [any, any, Set<number>][]) {
+      for (const [id, t] of Object.entries<any>(table)) if (t.text) rows.push(`${id} ${t.name} [${rules[id] ? "rule" : none.has(Number(id)) ? "no effect" : "NOT INCLUDED"}] ${t.text.replace(/<br>/g, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ")}`);
+    }
+    await expect(`${rows.join("\n")}\n`).toMatchFileSnapshot("rule-texts.txt");
+  });
+});

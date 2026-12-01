@@ -12,6 +12,7 @@ import { d1 } from "./d1";
 const INDEX = readFileSync("public/index.html", "utf8");
 const APP = readFileSync("public/app.js", "utf8");
 const PATCH = "16.23";
+const GAME_DATA = new Set(["", "champions/"].flatMap((d) => readdirSync(`public/data/${d}`).map((f) => `/data/${d}${f}`))); // the exact names, as on the live site
 
 // ---- Data Dragon ----
 const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa" };
@@ -97,6 +98,7 @@ async function open(hash: string, o: { layout?: string; width?: number } = {}) {
     const mine = override(url);
     if (mine) return mine;
     if (url.startsWith("/api/")) return handleApi(new Request(`http://x${url}`), env);
+    if (/^\/data\/[\w/]+\.json$/.test(url)) return GAME_DATA.has(url) ? new Response(readFileSync(`public${url}`)) : new Response("", { status: 404 });
     const data = DDRAGON[url.split("/").pop()!];
     if (!url.startsWith("https://ddragon.leagueoflegends.com/") || !data) throw new Error(`Unexpected request: ${url}`);
     return Response.json(data);
@@ -121,7 +123,7 @@ function ok(page: Page) {
   expect(page.querySelectorAll(".error").map((e) => e.textContent)).toEqual([]);
   expect(text(page)).not.toMatch(/Loading…/);
   expect(text(page).length).toBeGreaterThan(20);
-  const bad = /\b(NaN|undefined|null|Infinity)\b|\[object|function ?\(|\$\{/;
+  const bad = /\b(NaN|undefined|null|Infinity(?! Edge))\b|\[object|function ?\(|\$\{/;
   const ids: string[] = [];
   for (const el of page.root.all()) {
     for (const [k, v] of Object.entries(el.attrs)) if (bad.test(v)) throw new Error(`<${el.tag} ${k}="${v}">`);
@@ -508,6 +510,107 @@ describe("player page", () => {
   it("shows the API's error", async () => {
     override = (url) => (url.startsWith("/api/player") ? Response.json({ error: "No player with that Riot ID" }, { status: 404 }) : undefined);
     expect($(await open(HASH), ".error").textContent).toBe("No player with that Riot ID");
+  });
+});
+
+describe("abilities", () => {
+  beforeEach(() => store(db, DATA));
+
+  it("shows each ability with its formulas, and hides it again", async () => {
+    const page = await open("#/champion/Ahri");
+    ok(page);
+    const button = (k: string) => $(page, `button[data-ability="${k}"]`);
+    for (const k of ["P", "W", "E", "R"]) {
+      button(k).click();
+      ok(page);
+      expect($(page, "#abilities .atext").textContent).not.toMatch(/@|\?\s|[<>]/);
+    }
+    expect($(page, "#abilities .atext").textContent).toMatch(/% AP/);
+    button("R").click();
+    expect(page.querySelector("#abilities .atext")).toBe(null);
+  });
+
+  it("links the most common build to the calculator", async () => {
+    const href = $(await open("#/champion/Jinx"), "#opencalc").getAttribute("href")!;
+    expect(href).toMatch(/^#\/calculator\?c=Jinx/);
+    const page = await open($(await open("#/champion/Zed"), "#opencalc").getAttribute("href")!);
+    ok(page);
+    expect($(page, "#champ").value).toBe("Zed");
+  });
+
+  it("does without game data", async () => {
+    const page = await open("#/champion/KaiSa"); // the real one is called Kaisa
+    ok(page);
+    expect(page.querySelector(".abar")).toBe(null);
+  });
+});
+
+describe("calculator", () => {
+  beforeEach(() => store(db, DATA));
+  const total = (page: Page) => Number($(page, "#c-combo .big").textContent);
+  const set = (page: Page, sel: string, value: string | number) => { const el = $(page, sel); el.value = String(value); el.fire("change"); };
+  const HASH = "#/calculator?c=Jinx&l=11&i=3031,3153,3006&k=8008,9111,9104,8014,8304,8345";
+
+  it("opens with nothing, with a build, and with nonsense in the address", async () => {
+    for (const hash of ["#/calculator", HASH, "#/calculator?b=xx", "#/calculator?c=Nobody&i=1,2,x&l=99&k=abc", `#/calculator?b=${btoa(JSON.stringify({ c: "Zed", l: -4, i: 3, t: { k: "no" }, opt: null, a: ["X"], s: 1 }))}`, `#/calculator?b=${btoa("null")}`]) {
+      const page = await open(hash);
+      ok(page);
+      expect(page.querySelectorAll("#c-stats .statlist b").length).toBeGreaterThan(8);
+    }
+  });
+
+  it("does more damage with more levels, items and attacks, and less against armor", async () => {
+    const page = await open(HASH);
+    let before = total(page);
+    expect(before).toBeGreaterThan(100);
+    const more = (f: () => void, sign = 1) => { f(); ok(page); const now = total(page); expect((now - before) * sign).toBeGreaterThan(0); before = now; };
+    more(() => $(page, '[data-add="A"]').click());
+    more(() => set(page, '[data-set="l"]', 16));
+    more(() => { $(page, '[data-slot="m3"]').click(); ok(page); $(page, '[data-take="3036"]').click(); });
+    set(page, '[data-target="k"]', "dummy");
+    await page.settle();
+    before = total(page);
+    more(() => set(page, '[data-target="armor"]', 200), -1);
+    more(() => set(page, '[data-target="hp"]', 5000));
+    more(() => $(page, '[data-drop="all"]').click(), -1);
+    expect(before).toBe(0);
+  });
+
+  it("keeps the whole build in the address", async () => {
+    const page = await open(HASH);
+    set(page, '[data-set="l"]', 7);
+    set(page, '[data-target="k"]', "monster");
+    await page.settle();
+    $(page, '[data-add="W"]').click();
+    ok(page);
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(text(again)).toBe(text(page));
+  });
+
+  it("changes champion, target, runes, shards, parts and situation", async () => {
+    const page = await open(HASH);
+    set(page, "#champ", "Ahri"); await page.settle(); ok(page);
+    set(page, "#foe", "Zed"); await page.settle(); ok(page);
+    for (const t of ["dummy", "monster", "ally", "champion"]) { set(page, '[data-target="k"]', t); await page.settle(); ok(page); }
+    for (let i = 0; i < page.querySelectorAll("button[data-rune]").length; i += 3) { page.querySelectorAll("button[data-rune]")[i].click(); ok(page); }
+    for (const sel of ["button[data-tree]", "button[data-shard]"]) for (let i = 0; i < page.querySelectorAll(sel).length; i++) { page.querySelectorAll(sel)[i].click(); ok(page); }
+    expect(page.querySelectorAll('button[data-rune][aria-pressed="true"]').length).toBeLessThan(7);
+    for (const sel of ["[data-part]", "[data-opt]", "[data-stack]", "[data-hit]", "[data-rank]"]) for (let i = 0; i < page.querySelectorAll(sel).length; i++) { const el = page.querySelectorAll(sel)[i]; el.value = "2"; el.checked = !el.checked; el.fire("change"); ok(page); }
+    const search = () => $(page, "#isearch");
+    $(page, '[data-slot="m0"]').click();
+    search().value = "zzzz"; search().fire("input"); ok(page);
+    expect(page.querySelectorAll(".igrid button").length).toBe(0);
+    search().value = "blade"; search().fire("input");
+    expect(page.querySelectorAll(".igrid button").length).toBeGreaterThan(0);
+    $(page, '[data-take="0"]').click(); ok(page);
+  });
+
+  it("lets go of the page when leaving", async () => {
+    const page = await open(HASH);
+    await page.go("#/champion/Ahri");
+    ok(page);
+    expect((($(page, "#view")) as any).onclick).toBe(null);
   });
 });
 

@@ -1,0 +1,57 @@
+# Looks for a new game version every day and opens a pull request with the new numbers. Nothing is published until it's merged.
+# Needs: repository Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+name: Game data
+
+on:
+  schedule:
+    - cron: "20 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: game-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rebuild if the game has a new version
+        run: node scripts/game-data.mjs --if-new
+      - name: Stop unless something besides the version changed
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- public/data ':!public/data/version.json')" ]; then echo "changed=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Check
+        if: steps.diff.outputs.changed
+        id: check
+        continue-on-error: true
+        run: |
+          node scripts/game-data-changes.mjs > "$RUNNER_TEMP/body.md"
+          npm ci
+          npm run check
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.check.outcome }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('public/data/version.json')).patch")
+          { echo "Checks: **$RESULT**"; echo; cat "$RUNNER_TEMP/body.md"; } | head -c 60000 > "$RUNNER_TEMP/pr.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C game-data
+          git add public/data
+          git commit -m "Update game data to patch $VERSION"
+          git push --force origin game-data
+          if [ "$(gh pr list --head game-data --state open --json number --jq length)" = 0 ]; then
+            gh pr create --head game-data --base main --title "Game data for patch $VERSION" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr edit game-data --title "Game data for patch $VERSION" --body-file "$RUNNER_TEMP/pr.md"
+          fi
