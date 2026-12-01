@@ -6,8 +6,8 @@ import { decodePacked, readPacked } from "./pack";
 import { groupsFor, tierParts } from "./players";
 import { PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost } from "./riot";
 import {
-  type Cell, type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals, fastestClear,
-  mergeTotals, parseSummary, summaryMetrics, tiersFor, topEntries, totalsOf,
+  type Cell, type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, RANKED_METRICS, compactMatch, emptyTotals, fastestClear,
+  mergeTotals, metricsFrom, parseSummary, summaryMetrics, tiersFor, topEntries, totalsOf,
 } from "./stats";
 import { sampleProfile, sampleProgress } from "./sample";
 
@@ -205,6 +205,7 @@ async function loadSummaries(db: D1Database, q: StatsQuery) {
   const wanted = wantedTier(q);
   const cells = new Map<string, number[]>(); // by "champ|ROLE"
   const clears: Record<string, Clears> = {}; // by champ
+  const ranked = new Map<string, number[]>(); // by "champ|ROLE"; not kept by player group, so empty with a player filter
   let totals: TierTotals = { matches: 0, banMatches: 0, bans: {} };
   for (const row of rows.results) {
     const s = parseSummary(row.data);
@@ -214,6 +215,11 @@ async function loadSummaries(db: D1Database, q: StatsQuery) {
       const k = key.slice(0, cut);
       cells.set(k, addArrays(cells.get(k) ?? [], v));
     }
+    for (const [key, v] of Object.entries(q.players === "all" ? s.ranked ?? {} : {})) {
+      const [champ, role, tier] = key.split("|");
+      const k = `${champ}|${role}`;
+      if (q.tiers.includes(tier)) ranked.set(k, addArrays(ranked.get(k) ?? [], v));
+    }
     for (const [key, c] of Object.entries(s.clears ?? {})) {
       const [champ, tier] = key.split("|");
       if (wanted(tier)) clears[champ] = addClears(clears[champ], c);
@@ -222,11 +228,11 @@ async function loadSummaries(db: D1Database, q: StatsQuery) {
   }
   // With a player filter, pick rates are shares of those players' games: 10 to a match.
   const games = [...cells.values()].reduce((n, c) => n + c[0], 0);
-  return { cells, totals, clears, matches: q.players === "all" ? totals.matches : games / 10 };
+  return { cells, totals, clears, ranked, matches: q.players === "all" ? totals.matches : games / 10 };
 }
 
 async function championsData(db: D1Database, q: StatsQuery) {
-  const { cells, totals, clears, matches } = await loadSummaries(db, q);
+  const { cells, totals, clears, ranked, matches } = await loadSummaries(db, q);
   return {
     patch: q.patches.join(", ") || null,
     tier: q.tier,
@@ -236,7 +242,11 @@ async function championsData(db: D1Database, q: StatsQuery) {
     clears: Object.fromEntries(Object.entries(clears).map(([champ, c]) => [champ, [c[0], fastestClear(c), c[2]]])),
     champions: [...cells].map(([key, [games, wins, ...m]]) => {
       const [champ, role] = key.split("|");
-      return { champ: Number(champ), role, games, wins, ...summaryMetrics(m) };
+      const more = ranked.get(key);
+      return {
+        champ: Number(champ), role, games, wins, ...summaryMetrics(m),
+        ...(more && { more: metricsFrom(more, RANKED_METRICS.slice(0, more.length)) }),
+      };
     }),
   };
 }

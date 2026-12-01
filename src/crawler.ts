@@ -17,7 +17,7 @@ import {
 } from "./riot";
 import {
   type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addGold, addLevels, addPath, addRates, addRecalls, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
-  RANKED_SOLO, extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
+  RANKED_SOLO, extractMatch, keystoneOf, mergeTotals, parseSummary, rankedOf, toCell, totalsOf,
 } from "./stats";
 
 export const TICK_MS = 8_000; // under 10s, so the Durable Object isn't put to sleep (which would clear its memory)
@@ -481,7 +481,7 @@ export class CrawlEngine {
       const key = `${row.role}|${tierKey(tier, groups.get(row.puuid)!)}`;
       const one = applyRow(emptyTotals(), row);
       data[key] = addCells(data[key], toCell(one));
-      addToSummary(buf.summary, { cells: { [`${row.champ}|${key}`]: cellOf(one) }, totals: {} });
+      addToSummary(buf.summary, { cells: { [`${row.champ}|${key}`]: cellOf(one) }, totals: {}, ranked: { [`${row.champ}|${row.role}|${tier}`]: rankedOf(row.role, one) } });
     }
     addToSummary(buf.summary, {
       cells: {},

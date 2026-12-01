@@ -106,6 +106,8 @@ describe("crawler", () => {
     });
     expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });
     expect(summary().cells["101|TOP|CHALLENGER"]).toHaveLength(2 + 15 + 2); // page-only metrics left out, but crowd control and its seconds
+    expect(summary().ranked["101|TOP|CHALLENGER"].slice(0, 2)).toEqual([1, 1700]);
+    expect(Object.entries(summary().ranked).map(([k, v]: any) => v.length === (k.includes("JUNGLE") ? 12 : 8))).not.toContain(false);
     expect(q("SELECT matches FROM summaries")).toEqual([{ matches: 3 }]);
   });
 

@@ -66,6 +66,10 @@ export const METRICS = [
 ] as const;
 /** How many of METRICS the champion list needs. The rest stay out of summaries to keep them small to read. */
 export const SUMMARY_METRICS = 15;
+/** What the champion page ranks beyond those, with the games and seconds they were added up over: summaries keep them
+ *  apart from the rest, so games saved before they existed don't pull the averages down. The last four are for junglers only. */
+export const RANKED_METRICS = ["m_games", "secs", "objectives", "mitigated", "ally_heal", "cc", "games10", "cs10",
+  "jg10", "own_jg", "enemy_jg", "scuttles"] as const;
 export type Metrics = Record<(typeof METRICS)[number], number>;
 export const emptyMetrics = () => Object.fromEntries(METRICS.map((k) => [k, 0])) as Metrics;
 
@@ -322,8 +326,8 @@ export interface Cell { g: number; w: number; m?: number[]; d: Partial<Detail> }
 export type ChampData = Record<string, Cell>; // by "ROLE|TIER"
 
 export const toCell = (t: Totals): Cell => ({ g: t.games, w: t.wins, m: METRICS.map((k) => t.m[k]), d: t.detail });
-export const metricsFrom = (a: number[] | undefined) =>
-  Object.fromEntries(METRICS.map((k, i) => [k, a?.[i] ?? 0])) as Metrics;
+export const metricsFrom = (a: number[] | undefined, names: readonly (keyof Metrics)[] = METRICS) =>
+  Object.fromEntries(names.map((k, i) => [k, a?.[i] ?? 0])) as Metrics;
 export const totalsOf = (c: Cell): Totals => ({
   games: c.g, wins: c.w, m: metricsFrom(c.m),
   detail: Object.fromEntries(DETAIL_KEYS.map((k) => [k, c.d[k] ?? {}])) as Detail,
@@ -339,11 +343,16 @@ export function summaryMetrics(m: number[]) {
   return { ...metricsFrom(m.slice(0, SUMMARY_METRICS)), cc: m[SUMMARY_METRICS] ?? 0, cc_secs: m[SUMMARY_METRICS + 1] ?? 0 };
 }
 
+/** One line of a summary's ranked metrics. */
+export const rankedOf = (role: string, t: Pick<Totals, "m">): number[] =>
+  RANKED_METRICS.slice(0, role === "JUNGLE" ? undefined : -4).map((k) => t.m[k]);
+
 export interface TierTotals { matches: number; banMatches: number; bans: Record<string, number> }
 export interface Summary {
   cells: Record<string, number[]>; // by "champ|ROLE|TIER"
   totals: Record<string, TierTotals>; // by tier
   clears?: Record<string, Clears>; // by "champ|TIER"
+  ranked?: Record<string, number[]>; // RANKED_METRICS by "champ|ROLE|TIER", every player group together
 }
 /** First jungle clears in whole seconds. The runners-up are missing for clears from before they were kept. */
 export type Clears = [n: number, fastest: number, sum: number, second?: number, third?: number];
@@ -416,11 +425,12 @@ export function addClear(cell: Cell, summary: Summary, champ: number, tier: stri
 
 export function parseSummary(json: string | null | undefined): Summary {
   const s = JSON.parse(json || "{}") as Partial<Summary>;
-  return { cells: s.cells ?? {}, totals: s.totals ?? {}, clears: s.clears ?? {} };
+  return { cells: s.cells ?? {}, totals: s.totals ?? {}, clears: s.clears ?? {}, ranked: s.ranked ?? {} };
 }
 
 export function addToSummary(into: Summary, from: Summary): Summary {
   for (const [k, v] of Object.entries(from.cells)) into.cells[k] = addArrays(into.cells[k] ?? [], v);
+  for (const [k, v] of Object.entries(from.ranked ?? {})) (into.ranked ??= {})[k] = addArrays(into.ranked[k] ?? [], v);
   for (const [k, c] of Object.entries(from.clears ?? {})) (into.clears ??= {})[k] = addClears(into.clears[k], c);
   for (const [tier, t] of Object.entries(from.totals)) into.totals[tier] = addTierTotals(into.totals[tier], t);
   return into;

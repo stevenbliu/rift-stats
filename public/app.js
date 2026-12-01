@@ -112,6 +112,12 @@ function derive(m) {
     fb: ratio(m.first_blood, g), gd: ratio(m.gold_diff, m.opp_games), len: ratio(m.secs, g),
   };
 }
+/** Averages the champion list keeps apart, over fewer games: only those saved since it has them. */
+const RANKED = ["opm", "mpm", "hpm", "ccm", "cs10", "jg10", "ownJg", "enemyJg", "scuttles"];
+const ranked = (x) => {
+  const d = x.more?.m_games >= MANY ? derive(x.more) : {};
+  return Object.fromEntries(RANKED.map((k) => [k, d[k] ?? null]));
+};
 const fix = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "–");
 const int = (x) => (Number.isFinite(x) ? num(Math.round(x)) : "–");
 const perc = (x, d = 1) => (Number.isFinite(x) ? pct(x, d) : "–");
@@ -834,7 +840,7 @@ async function viewChampion(slug, params) {
     // The champion list only adds grades and comparisons, so the page works without it.
     let list;
     [data, list] = await Promise.all([api(`/api/champion?id=${id}&${q}`), api(`/api/champions?${q}`).catch(() => null)]);
-    peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x) })), list.totalMatches || 1) : [];
+    peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x), ...ranked(x) })), list.totalMatches || 1) : [];
     draw();
   };
   /** The cards that follow the chosen row. */
@@ -872,15 +878,24 @@ async function viewChampion(slug, params) {
       ${head(`${pct(r.wins / r.games)}<span class="ci">±${(margin(r.wins, r.games) * 100).toFixed(1)}</span>`, "Win rate")}
       ${head(pct(r.games / total), "Pick rate")}${head(perc(ratio(data.bans, data.banMatches)), "Ban rate")}${head(num(r.games), "Games")}`;
 
-    /** One number: its name, where it falls among everyone graded in the role, and its value. */
-    const metric = (label, value, key, sub = "") => {
+    /** Where this champion's number falls among everyone graded in the role. */
+    const place = (key) => {
       const vals = graded.map((x) => x[key]).filter(Number.isFinite);
-      const lo = Math.min(...vals), hi = Math.max(...vals);
-      const placed = self && vals.length >= 3 && hi !== lo && Number.isFinite(d[key]);
-      const rank = placed ? vals.filter((x) => x > d[key]).length + 1 : 0;
+      const lo = Math.min(...vals), hi = Math.max(...vals), v = RANKED.includes(key) ? self?.[key] : d[key];
+      const placed = self && vals.length >= 3 && hi !== lo && Number.isFinite(v);
+      return { placed, rank: placed ? vals.filter((x) => x > v).length + 1 : 0, vals, lo, hi, v };
+    };
+    /** A tile that also says where its number falls. */
+    const rankTile = (label, value, key, sub) => {
+      const { placed, rank, vals } = place(key);
+      return statTile(label, value, [sub, placed && `#${rank} of ${vals.length}`].filter(Boolean).join(" · "));
+    };
+    /** One number: its name, where it falls, and its value. */
+    const metric = (label, value, key, sub = "") => {
+      const { placed, rank, vals, lo, hi, v } = place(key);
       return `<div class="mrow" ${placed ? `data-tip="Lowest ${roleName.toLowerCase()} pick to highest. ${esc(c.name)} is number ${rank} of ${vals.length}, from the highest."` : ""}>
         <span class="k">${label}${sub ? `<small>${sub}</small>` : ""}</span>
-        ${placed ? `<span class="line"><i style="left:${Math.max(0, Math.min(1, (d[key] - lo) / (hi - lo))) * 100}%"></i></span><span class="rk">#${rank} of ${vals.length}</span>` : `<span></span><span></span>`}
+        ${placed ? `<span class="line"><i style="left:${Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100}%"></i></span><span class="rk">#${rank} of ${vals.length}</span>` : `<span></span><span></span>`}
         <b class="v">${value}</b></div>`;
     };
     const metrics = (title, rows) => `<div class="card"><h2>${title}</h2><div class="mlist">${rows.join("")}</div></div>`;
@@ -947,10 +962,10 @@ async function viewChampion(slug, params) {
           : `<p class="empty">No clears measured yet.</p>`}
         <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div></div>
         <div class="stats">
-          ${statTile("Jungle CS by 10 min", fix(d.jg10), Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "")}
-          ${statTile("Own jungle CS", fix(d.ownJg), "per minute")}
-          ${statTile("Enemy jungle CS", fix(d.enemyJg), "per game")}
-          ${statTile("Scuttles", fix(d.scuttles), "per game")}
+          ${rankTile("Jungle CS by 10 min", fix(d.jg10), "jg10", Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "")}
+          ${rankTile("Own jungle CS", fix(d.ownJg), "ownJg", "per minute")}
+          ${rankTile("Enemy jungle CS", fix(d.enemyJg), "enemyJg", "per game")}
+          ${rankTile("Scuttles", fix(d.scuttles), "scuttles", "per game")}
         </div>
       </div>` : ""}
 

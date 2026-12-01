@@ -5,6 +5,7 @@
 
 import { writeFileSync } from "node:fs";
 import { tierKey } from "../src/players.ts";
+import { addArrays, rankedOf } from "../src/stats.ts";
 import { addToPacked, emptyPacked, encodePacked } from "../src/pack.ts";
 
 const DD = "https://ddragon.leagueoflegends.com";
@@ -99,6 +100,7 @@ for (const patch of [latest, previous]) {
  for (const [rank, rankMatches] of Object.entries(MATCHES_PER_TIER)) for (const group of [0, 1, 2, 3, 4, 5, 6]) {
   const tier = tierKey(rank, group), matches = Math.round(rankMatches * [0.55, 0.15, 0.08, 0.08, 0.06, 0.04, 0.04][group]);
   const bans = Object.fromEntries(champs.map((c) => [c.key, Math.round(matches * c.ban * (0.9 + rand() * 0.2))]));
+  summary.ranked ??= {};
   if (!group) summary.totals[rank] = { matches: rankMatches, banMatches: matches, bans };
   for (const [role, list] of Object.entries(byRole)) {
     const weight = list.reduce((s, c) => s + c.pop + 0.02, 0);
@@ -233,6 +235,8 @@ for (const patch of [latest, previous]) {
       }
       (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
+      const all = `${c.key}|${role}|${rank}`;
+      summary.ranked[all] = addArrays(summary.ranked[all] ?? [], rankedOf(role, { m }));
     }
   }
  }

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { handleApi } from "../src/api";
 import type { Env } from "../src/env";
 import { addToPacked, emptyPacked, encodePacked } from "../src/pack";
-import { type ChampData, type Pair, METRICS, SUMMARY_METRICS } from "../src/stats";
+import { type ChampData, type Pair, METRICS, SUMMARY_METRICS, rankedOf, totalsOf } from "../src/stats";
 import { type El, Page } from "./dom";
 import { d1 } from "./d1";
 
@@ -62,17 +62,19 @@ const old = (games: number) => ({ g: games, w: Math.round(games * 0.49), d: { ks
 
 type Stored = Record<number, ChampData>;
 async function store(db: DatabaseSync, data: Stored, platform = "kr") {
-  const cells: Record<string, number[]> = {}, clears: Record<string, number[]> = {};
+  const cells: Record<string, number[]> = {}, clears: Record<string, number[]> = {}, ranked: Record<string, number[]> = {};
   for (const [id, champ] of Object.entries(data)) {
     db.prepare("INSERT INTO champ_packed VALUES (?, ?, ?)").run(PATCH, Number(id), await encodePacked(addToPacked(emptyPacked(), platform, champ)));
     for (const [key, c] of Object.entries(champ)) {
       const mm = c.m ?? [];
       cells[`${id}|${key}`] = [c.g, c.w, ...mm.slice(0, SUMMARY_METRICS), ...(mm.length ? [mm[METRICS.indexOf("cc")], mm[METRICS.indexOf("secs")]] : [])];
+      const [role, tier] = key.split("|");
+      if (c.m) ranked[`${id}|${role}|${tier.split(":")[0]}`] = rankedOf(role, totalsOf(c));
       if (c.d.clr) clears[`${id}|${key.split("|")[1]}`] = [43, 172, 43 * 180];
     }
   }
   const totals = { MASTER: { matches: 400, banMatches: 400, bans: { 64: 90, 103: 12 } } };
-  db.prepare("INSERT INTO summaries VALUES (?, ?, 400, ?)").run(PATCH, platform, JSON.stringify({ cells, totals, clears }));
+  db.prepare("INSERT INTO summaries VALUES (?, ?, 400, ?)").run(PATCH, platform, JSON.stringify({ cells, totals, clears, ranked }));
   db.exec(`INSERT OR REPLACE INTO meta VALUES ('latest_patch', '${PATCH}'), ('champ_layout', 'packed')`);
 }
 const DATA: Stored = {
@@ -291,6 +293,26 @@ describe("champion page", () => {
     ok(page);
     expect(tabs(page)).toContain("Jungle");
     expect(page.location.hash).toBe("#/champion/LeeSin?role=JUNGLE");
+  });
+
+  it("ranks the numbers the champion list leaves out, except with a player filter", async () => {
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 64: { "JUNGLE|MASTER:1": full(120, true) }, 5: { "JUNGLE|MASTER:1": full(90, true, 5) }, 238: { "JUNGLE|MASTER:1": full(80, false, 9) } });
+    const page = await open("#/champion/LeeSin?role=JUNGLE&tab=stats");
+    const rank = (label: string) => page.querySelectorAll(".mrow").find((x) => x.querySelector(".k")!.textContent.startsWith(label))!.querySelector(".rk")?.textContent;
+    const tile = (label: string) => page.querySelectorAll(".stat").find((x) => x.textContent.startsWith(label))!.textContent;
+    ok(page);
+    for (const label of ["Objective damage", "Mitigated", "Crowd control", "Ally heal", "CS at 10"]) expect([label, rank(label)]).toEqual([label, "#2 of 3"]); // between Zed and Xin Zhao
+    expect(tile("Scuttles")).toContain("per game · #2 of 3");
+    expect(tile("Jungle CS by 10 min")).toContain("#2 of 3");
+    const games = $(page, "#pgames");
+    games.value = "10";
+    games.fire("change");
+    await page.settle();
+    ok(page);
+    expect(rank("Damage per minute")).toBe("#2 of 3");
+    expect(rank("Objective damage")).toBeUndefined();
+    expect(tile("Scuttles")).not.toContain("#");
   });
 
   it("shows one section at a time, and keeps it in the link", async () => {
