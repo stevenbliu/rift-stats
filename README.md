@@ -42,6 +42,20 @@ Pages can be limited to players with 10, 25 or 50 games on the champion, and to 
 - A match Riot keeps failing to return is retried 5 times, then skipped.
 - With a production key, raise `RIOT_CALLS_PER_2MIN`; past ~45 calls per tick, Workers Paid ($5/mo) lifts the request limit.
 
+## Abilities and calculator
+
+`public/data/` holds champion stats, ability texts and formulas, items, runes and monsters, built by `npm run game-data` from CommunityDragon's copy of the game files and Riot's Data Dragon. It stops without writing when too few numbers can be read. `.github/workflows/game-data.yml` runs it daily and opens a pull request listing what changed; nothing is published until that's merged.
+
+| File | |
+| --- | --- |
+| `public/engine.js` | Formulas, champion stats, resistances, and playing a combo on a target. No page code. |
+| `public/effects.js` | What items and runes do beyond their stats. Numbers come from the data; only the logic is written here. |
+| `public/labels.js` | Corrections to what's read from ability wording (hits, per cast or per attack). |
+| `public/abilities.js`, `public/calculator.js` | Ability texts, and the `#/calculator` page. Loaded only when needed. |
+| `test/rule-texts.txt` | The wording every item and rune rule was written for. When a patch changes one, the tests fail: check the rule, then `npx vitest run test/engine.test.ts -u`. |
+
+All of it runs in the browser from static files, so it uses none of the Worker's budgets. Numbers haven't been compared with the game yet (TODO.md).
+
 ## Run locally
 
 ```bash

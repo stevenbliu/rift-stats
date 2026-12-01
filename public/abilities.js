@@ -44,8 +44,8 @@ export function abilityText(a, x, o = {}) {
     const kind = KIND[p.tag.toLowerCase()];
     const wrap = (t) => (kind ? `<span class="k-${kind}">${t}</span>` : /spellactive|spellpassive|keyword|recast|passive|active|status/i.test(p.tag) ? `<b>${t}</b>` : /rules/i.test(p.tag) ? `<span class="muted">${t}</span>` : t);
     if (p.text !== undefined) return wrap(esc(p.text));
-    if (x) return wrap(`<b>${esc(p.number)}</b>${p.formula && !p.plain ? ` <small class="muted">[${esc(p.formula)}]</small>` : ""}`);
-    return wrap(`<b>${esc(p.formula || p.number || "?")}</b>`);
+    if (x) return wrap(`<b>${esc(p.number)}</b>${p.formula && !p.plain ? ` <small class="muted">[${esc(p.formula.replace(/^[+]/, ""))}]</small>` : ""}`);
+    return wrap(`<b>${esc(p.formula?.replace(/^[+]/, "") || p.number || "?")}</b>`);
   }).join("");
   return `<div class="atext">${out}${inItem ? "</span>" : ""}</div>`;
 }
