@@ -677,6 +677,24 @@ describe("header", () => {
     ok(page);
   });
 
+  it("warns when nothing was collected for 2 hours, whatever the cause", async () => {
+    (env as any).RIOT_API_KEY = "test";
+    const HOUR = 3600_000;
+    const at = async (kr: number | null, euw: number | null) => {
+      db.exec("DELETE FROM crawl_state");
+      for (const [p, t] of [["kr", kr], ["euw1", euw]]) db.prepare("INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, '{}', 0, 0, ?, ?)").run(p, Date.now(), t);
+      const page = await open("");
+      ok(page);
+      return $(page, "#banner");
+    };
+    expect((await at(Date.now() - 1.9 * HOUR, Date.now() - 9 * HOUR)).hidden).toBe(true); // one server is enough
+    const banner = await at(Date.now() - 5 * HOUR, null);
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toMatch(/No new games.*Last match collected 5 ?h/i);
+    db.exec("INSERT INTO meta VALUES ('rejected_key', 'x')");
+    expect((await at(Date.now() - 5 * HOUR, null)).textContent).toContain("Riot rejected the API key"); // the known cause first
+  });
+
   it("keeps the Riot disclaimer", async () => {
     expect($(await open(""), "footer").textContent).toContain("isn't endorsed by Riot Games");
   });
