@@ -124,7 +124,7 @@ describe("totals", () => {
 
   it("reads detail saved before the newer splits existed", () => {
     expect(parseDetail('{"ks":{"8010":[1,1]}}')).toEqual({ ks: { 8010: [1, 1] }, it: {}, vs: {}, sp: {}, sub: {}, len: {}, side: {}, clr: {},
-      pg: {}, rn: {}, sh: {}, st: {}, path: {}, cmp: {}, jp: {}, mx: {}, lv: {} });
+      pg: {}, rn: {}, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {} });
     expect(parseDetail("not json").sp).toEqual({});
   });
 

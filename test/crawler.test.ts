@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, jp: {}, mx: {}, lv: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {},
       },
     });
     expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });
@@ -455,7 +455,8 @@ describe("clear times", () => {
     const g = r.path["8010|3006"][0];
     expect(g).toBeGreaterThan(1);
     expect(r.path).toEqual({ "8010|3006": [g, g], "8010|3006>3031": [g, g], "8010|3006>3031>3036": [g, g] });
-    expect(r.cmp).toEqual({ "3006|": [g, g], "3031|1038": [g, g], "3036|": [g, g] });
+    expect(r.cmp).toEqual({ "1|3031|1038": [g, g], "2|3036|": [g, g] });
+    expect(r.bt).toEqual({ "8010|n": [g, g], "8010|2|0|10": [g, g] });
     expect(r.st).toEqual({ 1055: [g, g] });
     expect(r.mx).toEqual({ QWE: [g, g] });
     expect(r.lv["6R"]).toEqual([g, g]);

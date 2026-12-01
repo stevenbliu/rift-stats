@@ -17,6 +17,7 @@ describe("itemInfo", () => {
   it("keeps finished items that can be bought on Summoner's Rift", () => {
     expect([...items.done]).toEqual([1, 2, 3, 20, 25]); // 3 only turns into something you can't buy
     expect([...items.boots]).toEqual([6, 8]);
+    expect([...items.basic]).toEqual([7]);
   });
 });
 
@@ -26,7 +27,7 @@ describe("buildOf", () => {
   });
 
   it("stops at six items", () => {
-    const many = { done: new Set([1, 2, 3, 4, 5, 6, 7, 8]), boots: new Set<number>(), from: new Map() };
+    const many = { done: new Set([1, 2, 3, 4, 5, 6, 7, 8]), boots: new Set<number>(), basic: new Set<number>(), from: new Map() };
     const events = [1, 2, 3, 4, 5, 6, 7].map((i) => buy(i));
     expect(buildOf({ info: { frames: [{ timestamp: 0, participantFrames: {}, events }] } }, 1, many).path).toEqual([1, 2, 3, 4, 5, 6]);
   });
@@ -38,7 +39,7 @@ describe("buildOf", () => {
   });
 
   describe("components", () => {
-    const parts = (...events: any[]) => build(events).parts;
+    const parts = (...events: any[]) => build(events).parts.map((x) => x.parts);
     const sell = (itemId: number) => ({ type: "ITEM_SOLD", participantId: 1, itemId, timestamp: 600_001 });
     const undo = (beforeId: number, afterId: number) => ({ type: "ITEM_UNDO", participantId: 1, beforeId, afterId, timestamp: 600_002 });
 
@@ -60,11 +61,22 @@ describe("buildOf", () => {
       expect(parts(buy(22), buy(23), buy(20), buy(25))).toEqual([[22, 23], []]);
       expect(parts(buy(22), buy(22), buy(21), buy(20), buy(25))).toEqual([[22, 21], [22]]);
     });
+    it("are kept for the first three items, without boots", () => {
+      expect(build([buy(7), buy(6), buy(1), buy(22), buy(20), buy(2), buy(3)]).parts).toEqual([{ item: 1, parts: [] }, { item: 20, parts: [22] }, { item: 2, parts: [] }]);
+    });
     it("are forgotten when sold or undone", () => {
       expect(parts(buy(22), sell(22), buy(21), buy(20))).toEqual([[21]]);
       expect(parts(buy(22), sell(22), undo(0, 22), buy(20))).toEqual([[22]]);
       expect(parts(buy(22), undo(22, 0), buy(20))).toEqual([[]]);
     });
+  });
+
+  it("times boots", () => {
+    const t = (events: any[]) => { const b = build(events); return [b.basicBoots, b.boots]; };
+    expect(t([buy(7, 250_000), buy(1, 700_000), buy(6, 800_000), buy(8, 900_000)])).toEqual([{ min: 4, items: 0 }, { min: 13, items: 1 }]);
+    expect(t([buy(1), buy(2), buy(3), buy(20), buy(25), buy(6, 1_800_000)])[1]).toEqual({ min: 30, items: 5 });
+    expect(t([buy(1)])).toEqual([null, null]);
+    expect(t([buy(1), buy(2), buy(3), buy(20), buy(25), buy(4)])[1]).toBeNull();
   });
 
   it("collects starting items and skill points", () => {
@@ -88,11 +100,13 @@ describe("maxOrder", () => {
 describe("saved builds", () => {
   it("counts every prefix of a path", () => {
     const cell: Cell = { g: 1, w: 1, d: {} };
-    addBuild(cell, { path: [6, 1, 2], parts: [[7], [], [5, 4]], start: [5], levels: "QW", max: "QWE" }, 8010, true);
-    addBuild(cell, { path: [6, 2], parts: [[7], [4, 5]], start: [], levels: "Q", max: null }, 8005, false);
-    expect(cell.d.path).toEqual({ "8010|6": [1, 1], "8010|6>1": [1, 1], "8010|6>1>2": [1, 1], "8005|6": [1, 0], "8005|6>2": [1, 0] });
-    expect(cell.d.cmp).toEqual({ "6|7": [2, 1], "1|": [1, 1], "2|5>4": [1, 1], "2|4>5": [1, 0] });
-    expect(cell.d.lv).toEqual({ "1Q": [2, 1], "2W": [1, 1] });
+    addBuild(cell, { path: [6, 1, 2], parts: [{ item: 1, parts: [] }, { item: 2, parts: [5, 4] }], basicBoots: { min: 3, items: 0 }, boots: { min: 9, items: 0 }, start: [5], levels: "QW", max: "QWE" }, 8010, true);
+    addBuild(cell, { path: [6, 2], parts: [{ item: 2, parts: [4, 5] }], basicBoots: null, boots: { min: 8, items: 0 }, start: [], levels: "Q", max: null }, 8010, false);
+    addBuild(cell, { path: [], parts: [], basicBoots: null, boots: null, start: [], levels: "Q", max: null }, 8005, false);
+    expect(cell.d.path).toEqual({ "8010|6": [2, 1], "8010|6>1": [1, 1], "8010|6>1>2": [1, 1], "8010|6>2": [1, 0] });
+    expect(cell.d.cmp).toEqual({ "1|1|": [1, 1], "2|2|5>4": [1, 1], "1|2|4>5": [1, 0] });
+    expect(cell.d.bt).toEqual({ "8010|n": [2, 1], "8010|1|0|2": [1, 1], "8010|2|0|8": [2, 1], "8005|n": [1, 0], "8005|no": [1, 0] });
+    expect(cell.d.lv).toEqual({ "1Q": [3, 1], "2W": [1, 1] });
     expect(cell.d.mx).toEqual({ QWE: [1, 1] });
   });
 });

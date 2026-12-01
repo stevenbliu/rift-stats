@@ -160,18 +160,18 @@ async function loadDD() {
   try { v = (await (await fetch(`${DD}/api/versions.json`)).json())[0]; } catch {}
   try {
     const c = JSON.parse(store.get("dd") || "null");
-    if (c && c.f === 2 && (c.v === v || !v)) return c;
+    if (c && c.f === 3 && (c.v === v || !v)) return c;
   } catch {}
   const base = `${DD}/cdn/${v}/data/en_US`;
   const [c, i, r, s] = await Promise.all(
     ["champion", "item", "runesReforged", "summoner"].map((f) => fetch(`${base}/${f}.json`).then((x) => x.json())),
   );
-  const out = { f: 2, v, champs: {}, items: {}, runes: {}, spells: {} };
+  const out = { f: 3, v, champs: {}, items: {}, runes: {}, spells: {} };
   for (const ch of Object.values(c.data)) out.champs[ch.key] = { id: ch.id, name: ch.name, tags: ch.tags };
   for (const [id, it] of Object.entries(i.data)) {
     const done = !it.into?.length && it.gold?.purchasable && it.maps?.["11"] !== false &&
       (it.gold.total >= 2000 || (it.tags?.includes("Boots") && it.gold.total >= 900));
-    out.items[id] = { name: it.name, done: !!done };
+    out.items[id] = { name: it.name, done: !!done, ...(it.tags?.includes("Boots") && { boots: true }) };
   }
   out.trees = r.map((tree) => ({ id: tree.id, slots: tree.slots.map((slot) => slot.runes.map((x) => x.id)) }));
   for (const tree of r) {
@@ -380,44 +380,73 @@ const legend = () => `<div class="key-legend" role="note" aria-label="Legend">
   <span><b>48%</b> Pick rate</span><span><span class="wrp win">54%</span><span class="wrp">50%</span><span class="wrp loss">46%</span> Win rate: good, even, poor</span>
   <span><span class="wrp few">60%</span> Win rate from under ${MANY} games</span><span><i class="ring"></i> Most picked</span></div>`;
 
-/** Component orders of one item, most common first. Components are in the order they were bought. */
-function partsOf(r, item) {
-  return byGames(Object.fromEntries(Object.entries(r.cmp || {}).filter(([k]) => k.startsWith(`${item}|`))));
-}
-
-/** The most common path: the biggest first item, then the biggest item after it, and so on. */
+/** The most common path as steps with their games and wins: the biggest first item, then the biggest after it, and so on. */
 function mainPath(path, keystone) {
   const merged = {};
-  for (const [full, [g]] of Object.entries(path || {})) {
+  for (const [full, [g, w]] of Object.entries(path || {})) {
     const [ks, key] = full.split("|");
-    if (!keystone || Number(ks) === keystone) merged[key] = (merged[key] || 0) + g;
+    if (keystone && Number(ks) !== keystone) continue;
+    const p = (merged[key] ??= { key, items: key.split(">"), g: 0, w: 0 });
+    p.g += g; p.w += w;
   }
-  let at = [];
-  for (;;) {
-    const next = Object.keys(merged).filter((k) => k.split(">").length === at.length + 1 && (!at.length || k.startsWith(`${at.join(">")}>`)))
-      .sort((a, b) => merged[b] - merged[a])[0];
-    if (!next) return at;
-    at = next.split(">");
+  const steps = [];
+  for (let at = "", from = Object.values(merged).filter((x) => x.items.length === 1).reduce((n, x) => n + x.g, 0); ;) {
+    const next = Object.values(merged).filter((x) => x.items.length === steps.length + 1 && (!at || x.key.startsWith(`${at}>`))).sort((a, b) => b.g - a.g)[0];
+    if (!next) return steps;
+    steps.push({ id: next.items.at(-1), g: next.g, w: next.w, from });
+    at = next.key;
+    from = next.g;
   }
 }
 
-/** Components per item of the most common path, or every order of one chosen item. */
-function partsCard(r, keystone, chosen) {
-  const title = `<h2>Component order ${chosen ? `<button class="link back" data-item="">All items</button>` : `<span class="muted">most common per item</span>`}</h2>`;
-  if (!sumGames(r.cmp)) return `<h2>Component order</h2><p class="empty">No component orders recorded yet.</p>`;
-  const row = (item, x, games) => `<div class="hrow prow" data-tip="${esc(dd.items[item]?.name || item)}\n${num(x.g)} of ${num(games)} games">${itemImg(item)}
-      <span class="seq">${x.k.split("|")[1].split(">").filter(Boolean).map((p, i) => `${i ? "<i>›</i>" : ""}${itemImg(p, "icon sm")}`).join("") || `<span class="muted">Bought at once</span>`}</span>
-      <b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`;
-  const rows = (chosen ? [chosen] : mainPath(r.path, keystone)).flatMap((item) => {
-    const list = partsOf(r, item), games = list.reduce((n, x) => n + x.g, 0);
-    return common(list, games).slice(0, chosen ? 6 : 1).map((x) => row(item, x, games));
-  });
-  return `${title}${rows.length ? `<div class="hlist"><div class="hrow prow colhead"><span>Item</span><span>Components, in the order bought</span><span>Pick</span><span>Win</span></div>${rows.join("")}</div>`
-    : `<p class="empty">No component orders recorded ${chosen ? `for ${esc(dd.items[chosen]?.name || chosen)}` : "for these items"} yet.</p>`}`;
+/** The most common component order of an item finished first (1), second (2) or third (3). */
+function mainParts(r, nth, item) {
+  const list = byGames(Object.fromEntries(Object.entries(r.cmp || {}).filter(([k]) => k.startsWith(`${nth}|${item}|`))));
+  const games = list.reduce((n, x) => n + x.g, 0);
+  return list[0] && { parts: list[0].k.split("|")[2].split(">").filter(Boolean), g: list[0].g, w: list[0].w, games };
 }
+
+/** When boots are bought with a keystone (0 = any). Minutes are saved in steps of two, so the middle is added back. */
+function bootsOf(r, keystone) {
+  const out = { n: 0, no: [0, 0], plain: { g: 0, w: 0, min: 0 }, done: { g: 0, w: 0, min: 0, by: {} } };
+  for (const [key, [g, w]] of Object.entries(r.bt || {})) {
+    const [ks, kind, items, min] = key.split("|");
+    if (keystone && Number(ks) !== keystone) continue;
+    if (kind === "n") out.n += g;
+    else if (kind === "no") { out.no[0] += g; out.no[1] += w; }
+    else {
+      const x = kind === "1" ? out.plain : out.done;
+      x.g += g; x.w += w; x.min += g * (Number(min) + 1);
+      if (kind === "2") {
+        const b = (out.done.by[Math.min(3, items)] ??= { g: 0, w: 0, min: 0 });
+        b.g += g; b.w += w; b.min += g * (Number(min) + 1);
+      }
+    }
+  }
+  return out;
+}
+const FOOTWEAR = 8304;
+const avgMin = (x) => (x.g ? `${Math.round(x.min / x.g)} min` : "–");
+
+/** Boots in detail: plain, finished by how many items came first, none, and Magical Footwear. */
+function bootsCard(r, combo) {
+  const b = bootsOf(r, combo?.keystone ?? 0);
+  const foot = combo?.rn[FOOTWEAR];
+  const title = `<h2>Boots ${combo ? withKeystone(combo.keystone) : ""}</h2>`;
+  if (!b.n && !foot) return `${title}<p class="empty">No boots recorded yet.</p>`;
+  const row = (label, when, g, w, games) => (g ? `<div class="hrow brow" data-tip="${num(g)} of ${num(games)} games"><span>${label}</span><span class="muted">${when}</span><b class="val">${share(g, games)}</b>${wrPill(w, g)}</div>` : "");
+  const AFTER = ["Finished before the 1st item", "Finished after the 1st item", "Finished after the 2nd item", "Finished later"];
+  return `${title}<div class="hlist"><div class="hrow brow colhead"><span>Boots</span><span>Average</span><span>Pick</span><span>Win</span></div>
+    ${row("Plain boots", avgMin(b.plain), b.plain.g, b.plain.w, b.n)}
+    ${AFTER.map((label, i) => (b.done.by[i] ? row(label, avgMin(b.done.by[i]), b.done.by[i].g, b.done.by[i].w, b.n) : "")).join("")}
+    ${row("Never finished", "", b.no[0], b.no[1], b.n)}
+    ${foot ? row(`${runeImg(FOOTWEAR, "icon sm")} Magical Footwear`, "free at about 12 min", foot[0], foot[1], combo.g) : ""}</div>
+    ${b.n ? `<p class="muted note">${num(b.n)} games${combo ? " with this keystone and any secondary runes; Magical Footwear counts this row's rune pages" : ""}.</p>` : ""}`;
+}
+const withKeystone = (ks) => `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>`;
 
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
-function itemTree(path, keystone, chosen) {
+function itemTree(path, keystone) {
   const WIDTH = [3, 2, 1, 1, 1, 1]; // branches shown after each step
   const merged = {};
   for (const [full, [g, w]] of Object.entries(path || {})) {
@@ -436,11 +465,11 @@ function itemTree(path, keystone, chosen) {
   if (!total) return `<p class="empty">No item orders recorded yet.</p>`;
   const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
     const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
-    return list.length ? `<ul>${list.map((x, i) => `<li><button class="node ${main && i === 0 ? "first" : ""}" data-item="${x.id}" aria-pressed="${x.id === chosen}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
-      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></button>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+    return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
+      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
   };
   return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
-    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary tree" : ""}. Pick rate is how often an item follows the one before it. Choose an item to see its components.</p>`;
+    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary runes" : ""}. Pick rate is how often an item follows the one before it.</p>`;
 }
 
 /** Which skill is taken at each level: the share of games per skill, most common one filled in. */
@@ -461,21 +490,21 @@ function skillGrid(r) {
 
 const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
 
-/** Full rune pages grouped by their two trees, most picked first. rn and the totals only count games with that pair. */
-function runePairs(r) {
-  const pairs = {};
+/** Full rune pages grouped by keystone and secondary tree, most picked first. rn and the totals only count those games. */
+function runeCombos(r) {
+  const combos = {};
   for (const [key, [g, w]] of Object.entries(r.pg || {})) {
     const ids = key.split("|").map((x) => x.split("-").map(Number));
     const trees = ids.map(([first]) => treeOf(first));
     if (!trees[0] || !trees[1]) continue;
-    const pair = (pairs[`${trees[0].id}-${trees[1].id}`] ??= { k: `${trees[0].id}-${trees[1].id}`, trees, g: 0, w: 0, rn: {} });
-    pair.g += g; pair.w += w;
-    for (const id of ids.flat()) { const n = (pair.rn[id] ??= [0, 0]); n[0] += g; n[1] += w; }
+    const k = `${ids[0][0]}-${trees[1].id}`;
+    const x = (combos[k] ??= { k, keystone: ids[0][0], trees, g: 0, w: 0, rn: {}, pages: [] });
+    x.g += g; x.w += w;
+    x.pages.push({ ids, g });
+    for (const id of ids.flat()) { const n = (x.rn[id] ??= [0, 0]); n[0] += g; n[1] += w; }
   }
-  const all = Object.values(pairs).sort((a, b) => b.g - a.g);
-  // Keystones in the order of how often they go with this pair.
-  for (const x of all) x.keystones = x.trees[0].slots[0].filter((id) => x.rn[id]).sort((a, b) => x.rn[b][0] - x.rn[a][0]);
-  return all;
+  for (const x of Object.values(combos)) x.page = x.pages.sort((a, b) => b.g - a.g)[0].ids;
+  return Object.values(combos).sort((a, b) => b.g - a.g);
 }
 
 /** Icon with its pick rate and win rate. */
@@ -483,46 +512,55 @@ function pickCell(img, name, [g, w], games, { top = false, attrs = "", tag = "di
   return `<${tag} class="rune ${g ? "" : "unused"} ${top ? "hot" : ""}" ${attrs} data-tip="${esc(name)}\n${num(g)} games">${img}<span><b>${share(g, games)}</b>${wrPill(w, g)}</span></${tag}>`;
 }
 
-/** The tree pairs worth listing: up to six picked in 1% of games or more, and at least three. */
-const listed = (pairs, games) => pairs.filter((x, i) => i < 3 || (i < 6 && x.g / games >= 0.01));
+/** The rows shown to begin with: up to five picked in 1% of games or more, and at least three. */
+const listed = (combos, games) => combos.filter((x, i) => i < 3 || (i < 5 && x.g / games >= 0.01));
 
-/** Tree pairs on the left; the chosen pair's two trees, with shards, on the right. */
-function runeCard(r, pick) {
-  const pairs = runePairs(r);
-  const games = pairs.reduce((n, x) => n + x.g, 0);
-  if (!games) return `<p class="empty">No full rune pages recorded yet.</p>`;
-  const pair = pairs.find((x) => x.k === pick.pair) || pairs[0];
-  const keystone = pair.rn[pick.keystone] ? pick.keystone : pair.keystones[0];
+/** One row per keystone and secondary runes: the runes on the left, the item order that follows on the right. */
+function comboRows(r, pick) {
+  const combos = runeCombos(r), games = combos.reduce((n, x) => n + x.g, 0);
+  const chosen = combos.find((x) => x.k === pick.combo) || combos[0];
+  const shown = pick.all ? combos : listed(combos, games), rest = combos.length - shown.length;
+  const runeName = (id) => esc(dd.runes[id]?.name || id);
+  const small = (id) => `<span title="${runeName(id)}">${runeImg(id, "icon sm")}</span>`;
+  const items = (x) => {
+    const steps = mainPath(r.path, x.keystone), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
+    const first = steps.length && boots.plain.g ? `<span class="step" data-tip="Plain boots in ${share(boots.plain.g, boots.n)} of games, at ${avgMin(boots.plain)} on average">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
+    let nth = 0;
+    return `${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
+      const isBoots = dd.items[s.id]?.boots;
+      if (!isBoots) nth++;
+      const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
+      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots && boots.done.g ? `\nFinished at ${avgMin(boots.done)} on average` : ""}">${itemImg(s.id)}<b>${share(s.g, s.from)}</b>
+        ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
+    }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
+  };
+  return `<div class="combos"><div class="combo colhead"><span>Keystone and runes</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two</span></div>${shown.map((x) => `
+      <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
+        <span class="page">${runeImg(x.keystone, "icon key")}<span class="rest"><span>${x.page[0].slice(1).map(small).join("")}</span><span>${x.page[1].map(small).join("")}</span></span><span class="n">${runeName(x.keystone)}<small>+ ${x.page[1].map(runeName).join(", ")}</small></span></span>
+        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span></button>`).join("")}</div>
+    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page. Item order and boots count every game with that keystone. Choose a row for its details below.
+      ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
+}
+
+/** Every rune of the chosen row's two trees, and the shards. */
+function runeDetail(r, x) {
   const name = (t) => esc(dd.runes[t.id]?.name || t.id);
-  const shown = listed(pairs, games), rest = pairs.slice(shown.length).reduce((n, x) => n + x.g, 0);
-  const grid = (t, slots, label) => `<div class="runes"><h3>${runeImg(t.id, "icon sm")} ${name(t)} <span class="muted">${label}</span></h3>${slots.map((slot) => {
-    const top = Math.max(...slot.map((id) => pair.rn[id]?.[0] || 0));
+  const grid = (t, slots) => `<div class="runes"><h3>${runeImg(t.id, "icon sm")} ${name(t)}</h3>${slots.map((slot) => {
+    const top = Math.max(...slot.map((id) => x.rn[id]?.[0] || 0));
     return `<div class="slot">${slot.map((id) => {
-      const n = pair.rn[id] || [0, 0], isKey = t === pair.trees[0] && slot === t.slots[0];
-      return pickCell(runeImg(id), dd.runes[id]?.name || id, n, pair.g, { top: n[0] === top && n[0] / pair.g >= 0.1,
-        ...(isKey && n[0] && { tag: "button", attrs: `data-ks="${id}" aria-pressed="${id === keystone}"` }) });
+      const n = x.rn[id] || [0, 0];
+      return pickCell(runeImg(id), dd.runes[id]?.name || id, n, x.g, { top: n[0] === top && n[0] / x.g >= 0.1 });
     }).join("")}</div>`;
   }).join("")}</div>`;
   const shards = SHARD_ROWS.map(([, ids], slot) => {
     const list = ids.map((id) => [id, r.sh?.[`${slot}:${id}`] || [0, 0]]);
     const n = sumGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`)))) || 1;
     const top = Math.max(...list.map(([, [g]]) => g));
-    return `<div class="slot">${list.map(([id, x]) => pickCell(shardImg(id), SHARDS[id][0], x, n, { top: x[0] > 0 && x[0] === top })).join("")}</div>`;
+    return `<div class="slot">${list.map(([id, y]) => pickCell(shardImg(id), SHARDS[id][0], y, n, { top: y[0] > 0 && y[0] === top })).join("")}</div>`;
   }).join("");
-  return `<div class="runebox"><div class="pairs"><div class="colhead"><span>Trees</span><span>Pick</span><span>Win</span></div>${shown.map((x) => `
-      <button data-pair="${x.k}" aria-pressed="${x === pair}" data-tip="${num(x.g)} games">
-        <span class="two">${runeImg(x.trees[0].id)}${runeImg(x.trees[1].id)}</span><span class="n">${name(x.trees[0])}<small>+ ${name(x.trees[1])}</small></span><b>${share(x.g, games)}</b>${wrPill(x.w, x.g)}</button>`).join("")}
-      ${rest ? `<p class="muted other">Rarer pairs: ${num(rest)} of ${num(games)} games</p>` : ""}</div>
-    <div class="runegrid">${grid(pair.trees[0], pair.trees[0].slots, "Primary")}${grid(pair.trees[1], pair.trees[1].slots.slice(1), "Secondary")}
-      <div class="runes"><h3>Shards <span class="muted">All pages</span></h3>${shards}</div></div></div>
-    <p class="muted note">The trees count only the ${num(pair.g)} games with ${name(pair.trees[0])} + ${name(pair.trees[1])}. Choose another pair, or a keystone to see its items.</p>`;
-}
-
-/** The keystone whose item order is shown. 0 = all of them. */
-function shownKeystone(r, pick) {
-  const pairs = runePairs(r);
-  const pair = pairs.find((x) => x.k === pick.pair) || pairs[0];
-  return !pair ? 0 : pair.rn[pick.keystone] ? pick.keystone : pair.keystones[0] ?? 0;
+  return `<h2>Runes ${withKeystone(x.keystone)} <span class="muted">and ${name(x.trees[1])} · ${num(x.g)} games</span></h2>
+    <div class="runegrid">${grid(x.trees[0], x.trees[0].slots.slice(1))}${grid(x.trees[1], x.trees[1].slots.slice(1))}
+      <div class="runes"><h3>Shards <span class="muted">All pages</span></h3>${shards}</div></div>`;
 }
 
 // ---------- champion page ----------
@@ -642,9 +680,14 @@ async function viewChampion(slug, params) {
     peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x) })), list.totalMatches || 1) : [];
     draw();
   };
-  const itemCard = (r) => {
-    const ks = shownKeystone(r, pick);
-    return `<h2>Item order ${ks ? `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>` : ""}</h2>${itemTree(r.path, ks, pick.item)}`;
+  /** The cards that follow the chosen row. */
+  const details = (r) => {
+    const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
+    return {
+      runes: x ? runeDetail(r, x) : "",
+      items: `<h2>Item order ${x ? withKeystone(x.keystone) : ""}</h2>${itemTree(r.path, x?.keystone ?? 0)}`,
+      boots: bootsCard(r, x),
+    };
   };
   const draw = () => {
     const roles = data.roles;
@@ -715,16 +758,18 @@ async function viewChampion(slug, params) {
       return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
     }).join("");
 
+    const cards = details(r);
     $("#cbody").innerHTML = `
       <div data-panel="build">
         ${legend()}
-        <div class="card gap"><h2>Runes</h2><div id="runes">${runePairs(r).length ? runeCard(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
+        <div class="card gap"><h2>Builds</h2><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
+        ${cards.runes ? `<div class="card gap" id="runes">${cards.runes}</div>` : ""}
         <div class="grid-build">
-          <div class="card" id="items">${itemCard(r)}</div>
+          <div class="card" id="items">${cards.items}</div>
           <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
         </div>
         <div class="grid3">
-          <div class="card" id="parts">${partsCard(r, shownKeystone(r, pick), pick.item)}</div>
+          <div class="card" id="boots">${cards.boots}</div>
           <div class="card"><h2>Starting items</h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, "Items", (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
           <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
         </div>
@@ -790,20 +835,14 @@ async function viewChampion(slug, params) {
   };
 
   $("#cbody").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-pair]") || e.target.closest("button[data-ks]") || e.target.closest("button[data-item]");
+    const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
-    const { pair, ks, item } = b.dataset;
-    if (item !== undefined) {
-      pick.item = pick.item === item ? "" : item; // choosing it again shows every item
-      for (const x of $("#items").querySelectorAll("button[data-item]")) x.setAttribute("aria-pressed", x.dataset.item === pick.item);
-    } else {
-      pick = pair ? { pair } : { pair: pick.pair, keystone: Number(ks) };
-      $("#runes").innerHTML = runeCard(r, pick);
-      $("#items").innerHTML = itemCard(r);
-      $(pair ? `button[data-pair="${pair}"]` : `button[data-ks="${ks}"]`)?.focus(); // the clicked button was drawn again
-    }
-    $("#parts").innerHTML = partsCard(r, shownKeystone(r, pick), pick.item);
+    const { combo, more } = b.dataset;
+    if (combo) pick.combo = combo; else pick.all = more === "1";
+    $("#combos").innerHTML = comboRows(r, pick);
+    for (const [k, html] of Object.entries(details(r))) if (combo && $(`#${k}`)) $(`#${k}`).innerHTML = html;
+    $(combo ? `button[data-combo="${combo}"]` : "button[data-more]")?.focus(); // the clicked button was drawn again
   });
   $("#sections").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tab]");

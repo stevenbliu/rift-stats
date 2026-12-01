@@ -25,9 +25,11 @@ const DDRAGON: Record<string, unknown> = {
   "versions.json": ["16.23.1"],
   "champion.json": { data: Object.fromEntries(Object.entries(NAMES).map(([key, name]) => [slug(key), { key, id: slug(key), name, tags: ["Mage"] }])) },
   "item.json": { data: { 3031: item('Edge & "Blade" <1>'), 3006: item("Boots", { gold: { total: 1100, purchasable: true }, tags: ["Boots"] }), 3072: item("Thirster"), 1055: item("Doran", { gold: { total: 450, purchasable: true } }) } },
-  "runesReforged.json": [tree(8000, "Precision"), tree(8100, "Domination")],
+  "runesReforged.json": [tree(8000, "Precision"), tree(8100, "Domination"), tree(8200, "Sorcery")],
   "summoner.json": { data: { SummonerFlash: { key: "4", id: "SummonerFlash" }, SummonerSmite: { key: "11", id: "SummonerSmite" } } },
 };
+
+const RUNES = DDRAGON["runesReforged.json"];
 
 // ---- stored data ----
 const m = (games: number, per = 7) => METRICS.map((k) => (k === "m_games" || /games/.test(k) ? games : k === "secs" ? games * 1800 : games * per));
@@ -43,7 +45,8 @@ const full = (games: number, clears: boolean, per = 7) => ({
     rn: { 8001: pair(games), 8011: pair(50), 8111: pair(40), 8121: pair(40) }, sh: { "0:5008": pair(games), "1:5008": pair(50), "2:5011": pair(50) },
     st: { "1055-2003": pair(40) }, mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
-    cmp: { "3006|1001": pair(30), "3031|1038>1037": pair(20), "3031|1037>1038": pair(6), "3031|": pair(4), "3072|9998": pair(1) },
+    cmp: { "1|3031|1038>1037": pair(20), "1|3031|1037>1038": pair(6), "1|3031|": pair(4), "2|3072|": pair(3), "2|3031|1037": pair(9) },
+    bt: { "8001|n": pair(40), "8001|1|0|2": pair(20), "8001|1|0|4": pair(20), "8001|2|0|8": pair(10), "8001|2|1|14": pair(20), "8001|no": pair(10), "8102|n": pair(5) },
     ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair>, jp: { "red|full": pair(60), "blue|full": pair(25), "red|recall3": pair(10), "red|invade": pair(4), "enemy|other": pair(1) } as Record<string, Pair> }),
   },
 });
@@ -228,7 +231,7 @@ describe("champion page", () => {
     const page = await open("#/champion/LeeSin?role=JUNGLE", { width });
     ok(page);
     expect(page.title).toBe("Lee Sin · Rift Stats");
-    expect(heads(page)).toEqual(expect.arrayContaining(["Runes", "Skill order", "First clear times", "Fighting", "Damage"]));
+    expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order", "First clear times", "Fighting", "Damage"]));
     expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
     for (const sel of [".runegrid .rune", "#items .tree .node", ".skills td.on", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
@@ -267,39 +270,79 @@ describe("champion page", () => {
     expect(shown()).toEqual(["build"]);
   });
 
-  it("shows runes for the chosen pair of trees", async () => {
+  it("shows keystones with their secondary runes, and the details of the chosen one", async () => {
     const page = await open("#/champion/Ahri");
-    const pairs = () => page.querySelectorAll("button[data-pair]").map((b) => b.textContent.replace(/\s+/g, " ").trim());
-    expect(pairs()).toEqual(["Precision+ Domination89%53%", "Domination+ Precision11%60%"]); // 40 and 5 pages
-    const rune = (id: number) => page.querySelectorAll(".rune").find((x) => x.querySelectorAll("img").some((i) => i.getAttribute("title") === `Rune ${id}`))?.textContent;
+    const rows = () => page.querySelectorAll("button.combo").map((b) => `${b.querySelector(".n")!.textContent} ${b.querySelector("b")!.textContent} ${b.querySelector(".wrp")!.textContent}`);
+    expect(rows()).toEqual(["Rune 8001+ Rune 8111, Rune 8121 89% 53%", "Rune 8102+ Rune 8011, Rune 8021 11% 60%"]); // 40 and 5 pages
+    const rune = (id: number) => page.querySelectorAll("#runes .rune").find((x) => x.querySelectorAll("img").some((i) => i.getAttribute("title") === `Rune ${id}`))?.textContent;
     expect(rune(8011)).toBe("100%53%"); // of the 40, not of every game
     expect(rune(8012)).toBe("0%–");
-    expect(rune(8101)).toBeUndefined(); // a secondary tree has no keystone
     expect($(page, "#items h2").textContent).toContain("Rune 8001");
-    $(page, 'button[data-pair="8100-8000"]').click();
+    $(page, 'button[data-combo="8102-8000"]').click();
     ok(page);
-    expect($(page, 'button[data-pair="8100-8000"]').getAttribute("aria-pressed")).toBe("true");
-    expect(rune(8102)).toBe("100%60%");
+    expect($(page, 'button[data-combo="8102-8000"]').getAttribute("aria-pressed")).toBe("true");
+    expect(rune(8111)).toBe("100%60%");
     expect($(page, "#items h2").textContent).toContain("Rune 8102");
-    $(page, 'button[data-ks="8102"]').click();
-    ok(page);
-    expect($(page, 'button[data-ks="8102"]').getAttribute("aria-pressed")).toBe("true");
-    expect($(page, 'button[data-pair="8100-8000"]').getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("switches keystone inside a pair", async () => {
+  it("keeps the same keystone with other secondary runes apart", async () => {
     const c = full(100, false);
-    c.d.pg = { "8001-8011-8021-8031|8111-8121": pair(40), "8002-8011-8021-8031|8111-8121": pair(30), "8001-8011-8021-8031|9991-9992": pair(5) };
-    c.d.path = { "8001|3006": pair(30), "8002|3031": pair(25) };
+    c.d.pg = { "8001-8011-8021-8031|8111-8121": pair(40), "8001-8012-8021-8031|8111-8121": pair(30), "8001-8011-8021-8031|8211-8221": pair(20), "8001-8011-8021-8031|9991-9992": pair(5) };
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
-    expect(page.querySelectorAll("button[data-pair]").length).toBe(1); // trees newer than Data Dragon are left out
-    expect($(page, "#items .node").dataset.tip).toContain("Boots");
-    $(page, 'button[data-ks="8002"]').click();
+    const rows = page.querySelectorAll("button.combo");
+    expect(rows.map((b) => b.dataset.combo)).toEqual(["8001-8100", "8001-8200"]); // trees newer than Data Dragon are left out
+    expect(rows.map((b) => b.querySelector("b")!.textContent)).toEqual(["78%", "22%"]);
+  });
+
+  it("lists rarer rows on request", async () => {
+    const c = full(100, false);
+    c.d.pg = Object.fromEntries([8001, 8002, 8003].flatMap((k) => [8111, 8211].map((s, i): [string, Pair] => [`${k}-8011-8021-8031|${s}-${s + 10}`, pair(40 - i)])));
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    expect(page.querySelectorAll("button.combo").length).toBe(5);
+    $(page, "button[data-more]").click();
     ok(page);
-    expect($(page, "#items h2").textContent).toContain("Rune 8002");
-    expect($(page, "#items .node").dataset.tip).toContain("Edge");
+    expect(page.querySelectorAll("button.combo").length).toBe(6);
+    $(page, "button[data-more]").click();
+    expect(page.querySelectorAll("button.combo").length).toBe(5);
+  });
+
+  it("shows each row's item order with components and boots", async () => {
+    const page = await open("#/champion/Ahri");
+    const steps = (combo: string) => page.querySelectorAll(`button[data-combo="${combo}"] .step`).map((x) =>
+      `${x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ")} ${x.textContent.replace(/\s+/g, " ").trim()}`.trim());
+    // Plain boots at 2-3 or 4-5 minutes; finished boots at 8-9 or 14-15.
+    expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100% 13 min", "3031 1038 1037 67%", "3072 45% at once"]);
+    expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%"]);
+    expect($(page, "#boots").textContent.replace(/\s+/g, " ")).toMatch(/Plain boots4 min100%.*before the 1st item9 min25%.*after the 1st item15 min50%.*Never finished25%/);
+  });
+
+  it("shows Magical Footwear", async () => {
+    DDRAGON["runesReforged.json"] = [...(RUNES as any[]), { ...tree(8300, "Inspiration"), slots: [[8351], [8306, 8304], [8321], [8347]].map((x) => ({ runes: x.map(rune) })) }];
+    const c = full(100, false);
+    c.d.pg = { "8001-8011-8021-8031|8304-8347": pair(30), "8001-8011-8021-8031|8321-8347": pair(10) };
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    DDRAGON["runesReforged.json"] = RUNES;
+    ok(page);
+    expect($(page, "button.combo .step").textContent).toContain("free 75%");
+    expect($(page, "#boots").textContent).toMatch(/Magical Footwear.*75%/);
+  });
+
+  it("shows builds from before component orders and boots", async () => {
+    const c = full(100, false);
+    delete (c.d as any).cmp;
+    delete (c.d as any).bt;
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    ok(page);
+    expect(text(page)).toContain("No boots recorded yet.");
+    expect(page.querySelectorAll("button.combo .step").length).toBeGreaterThan(0);
   });
 
   it("shows jungle paths", async () => {
@@ -308,38 +351,6 @@ describe("champion page", () => {
     const rows = page.querySelectorAll(".jrow").slice(1).map((x) => x.textContent.replace(/\s+/g, " ").trim());
     expect(rows).toEqual(["Red buffFull clear 60%53%", "Blue buffFull clear 25%52%", "Red buffOne side, then recall 10%50%", "Red buffInvade 4%50%", "Enemy jungleSomething else 1%100%"]);
     expect($(page, ".starts").textContent).toContain("Red buff start 74%");
-  });
-
-  it("shows component orders, and every order of a chosen item", async () => {
-    const page = await open("#/champion/Ahri");
-    const rows = () => page.querySelectorAll("#parts .prow").slice(1).map((x) =>
-      x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ") + ": " + x.querySelector("b")!.textContent + (x.textContent.includes("at once") ? " at once" : ""));
-    expect(rows()).toEqual(["3006 1001: 100%", "3031 1038 1037: 67%", "3072 9998: 100%"]); // the main path
-    $(page, 'button[data-item="3031"]').click();
-    ok(page);
-    expect(rows()).toEqual(["3031 1038 1037: 67%", "3031 1037 1038: 20%", "3031: 13% at once"]);
-    expect($(page, '#items button[data-item="3031"]').getAttribute("aria-pressed")).toBe("true");
-    $(page, "#parts .back").click();
-    ok(page);
-    expect(rows().length).toBe(3);
-    $(page, 'button[data-item="3031"]').click();
-    $(page, 'button[data-item="3031"]').click();
-    expect(rows()[0]).toBe("3006 1001: 100%");
-    $(page, 'button[data-pair="8100-8000"]').click(); // another keystone has another path
-    ok(page);
-    expect(rows()).toEqual(["3031 1038 1037: 67%"]);
-  });
-
-  it("shows builds from before component orders", async () => {
-    const c = full(100, false);
-    delete (c.d as any).cmp;
-    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
-    await store(db, { 103: { "MIDDLE|MASTER": c } });
-    const page = await open("#/champion/Ahri");
-    ok(page);
-    expect(text(page)).toContain("No component orders recorded yet.");
-    $(page, 'button[data-item="3006"]').click();
-    ok(page);
   });
 
   it("shows stat shards with icons", async () => {
@@ -362,7 +373,7 @@ describe("champion page", () => {
 
   it("escapes names from Data Dragon", async () => {
     const page = await open("#/champion/Ahri");
-    expect($(page, '#items button[data-item="3031"]').dataset.tip).toContain('Edge & "Blade" <1>');
+    expect($(page, '#items').querySelectorAll(".node").some((x) => x.dataset.tip.includes('Edge & "Blade" <1>'))).toBe(true);
     expect(page.querySelectorAll("img").some((i) => i.getAttribute("alt") === 'Edge & "Blade" <1>')).toBe(true);
   });
 

@@ -1,7 +1,7 @@
 // Pure functions: turn Riot match JSON into stat rows and merge them into running totals.
 // No I/O here, so it is easy to test.
 
-import type { Build } from "./build";
+import type { Build, When } from "./build";
 import type { Clear } from "./clear";
 
 export const TIERS = [
@@ -230,10 +230,12 @@ export type Pair = [games: number, wins: number];
  *  jp is a jungler's first path as "start|end", see clear.ts.
  *  Runes: pg whole pages ("primary runes|secondary runes"), rn single runes, sh stat shards ("slot:shard").
  *  From timelines, see build.ts: st starting items, path item order prefixes per keystone ("ks|a", "ks|a>b", ... up to six),
- *  cmp components held when an item was finished, in the order bought ("item|part>part", "item|" when bought at once),
+ *  cmp components held when one of the first three items was finished, in the order bought ("1|item|part>part", "1|item|" when bought at once),
+ *  bt boots per keystone: "ks|1|items|minute" plain, "ks|2|items|minute" finished (items = other items done by then, minutes in steps of 2),
+ *  "ks|no" no finished boots by the end, "ks|n" games,
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "mx", "lv"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv"] as const;
 export type Detail = Record<(typeof DETAIL_KEYS)[number], Record<string, Pair>>;
 export interface Totals {
   games: number;
@@ -330,7 +332,12 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
   const d = cell.d;
   if (b.start.length) bump((d.st ??= {}), b.start.join("-"), win);
   for (let i = 1; i <= b.path.length; i++) bump((d.path ??= {}), `${keystone ?? 0}|${b.path.slice(0, i).join(">")}`, win);
-  b.path.forEach((item, i) => bump((d.cmp ??= {}), `${item}|${b.parts[i].join(">")}`, win));
+  b.parts.forEach((x, i) => bump((d.cmp ??= {}), `${i + 1}|${x.item}|${x.parts.join(">")}`, win));
+  const boots = (kind: string) => bump((d.bt ??= {}), `${keystone ?? 0}|${kind}`, win);
+  const at = (w: When) => `${w.items}|${Math.min(40, w.min - (w.min % 2))}`;
+  boots("n");
+  if (b.basicBoots) boots(`1|${at(b.basicBoots)}`);
+  boots(b.boots ? `2|${at(b.boots)}` : "no");
   if (b.max) bump((d.mx ??= {}), b.max, win);
   [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
 }

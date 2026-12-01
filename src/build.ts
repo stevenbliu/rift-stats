@@ -2,15 +2,17 @@
 import type { TimelineDto } from "./clear";
 
 /** Which items count as finished, and what items are made from, from Data Dragon's item.json. */
-export interface ItemInfo { done: Set<number>; boots: Set<number>; from: Map<number, number[]> }
+export interface ItemInfo { done: Set<number>; boots: Set<number>; basic: Set<number>; from: Map<number, number[]> }
 
 interface DDItem { gold?: { total: number; purchasable: boolean }; into?: string[]; from?: string[]; tags?: string[]; maps?: Record<string, boolean>; inStore?: boolean }
 
 export function itemInfo(data: Record<string, DDItem>): ItemInfo {
   const buyable = (it: DDItem | undefined) => !!it?.gold?.purchasable && it.maps?.["11"] !== false && it.inStore !== false;
-  const done = new Set<number>(), boots = new Set<number>(), from = new Map<number, number[]>();
+  const done = new Set<number>(), boots = new Set<number>(), basic = new Set<number>(), from = new Map<number, number[]>();
   for (const [id, it] of Object.entries(data)) {
     if (it.from?.length) from.set(Number(id), it.from.map(Number));
+    // Also the boots Magical Footwear gives, which can't be bought.
+    if (it.tags?.includes("Boots") && (it.gold?.total ?? 0) < 900 && it.maps?.["11"] !== false) basic.add(Number(id));
     if (!buyable(it)) continue;
     if (it.tags?.includes("Boots")) {
       if (it.gold!.total >= 900) boots.add(Number(id));
@@ -18,17 +20,23 @@ export function itemInfo(data: Record<string, DDItem>): ItemInfo {
       done.add(Number(id));
     }
   }
-  return { done, boots, from };
+  return { done, boots, basic, from };
 }
 
 export interface Build {
   path: number[]; // up to six finished items, in the order they were completed; boots count once
-  parts: number[][]; // for each item of the path, the components held for it, in the order they were bought
+  parts: { item: number; parts: number[] }[]; // the first three items that aren't boots, with the components held for each, in the order bought
+  basicBoots: When | null; // plain boots, bought or from Magical Footwear
+  boots: When | null; // finished boots
   start: number[]; // bought before 1:15
   levels: string; // "QWEQQR...", one letter per skill point, up to 18
   max: string | null; // "QEW": the order basic skills were maxed
 }
 
+/** Minutes into the game, and how many items that aren't boots were finished by then. */
+export interface When { min: number; items: number }
+
+const PARTS_OF = 3; // later items are mostly bought at once
 const SKILLS = "QWER";
 const START_MS = 75_000;
 
@@ -56,25 +64,31 @@ export function buildOf(t: TimelineDto, id: number, items: ItemInfo): Build {
       levels += SKILLS[e.skillSlot - 1];
     }
   }
-  const path: number[] = [], parts: number[][] = [];
+  const path: number[] = [], parts: Build["parts"] = [];
   const held: number[] = []; // in the order bought
-  let hasBoots = false;
-  for (const { item, sold } of bought) {
-    if (path.length === 6) break;
+  let basicBoots: When | null = null, boots: When | null = null;
+  for (const { item, sold, at } of bought) {
     if (sold) {
       const i = held.indexOf(item);
       if (i >= 0) held.splice(i, 1);
       continue;
     }
+    const when = { min: Math.floor(at / 60_000), items: path.filter((x) => !items.boots.has(x)).length };
     const used = useParts(item, held, items.from);
     held.push(item);
-    if (items.boots.has(item) ? hasBoots : !items.done.has(item) || path.includes(item)) continue;
-    if (items.boots.has(item)) hasBoots = true;
-    path.push(item);
-    parts.push(used);
+    if (items.basic.has(item)) basicBoots ??= when;
+    if (items.boots.has(item)) {
+      if (boots) continue;
+      boots = when;
+    } else if (!items.done.has(item) || path.includes(item)) {
+      continue;
+    } else if (parts.length < PARTS_OF) {
+      parts.push({ item, parts: used });
+    }
+    if (path.length < 6) path.push(item);
   }
   const start = bought.filter((b) => !b.sold && b.at <= START_MS).map((b) => b.item).sort((a, b) => a - b);
-  return { path, parts, start, levels, max: maxOrder(levels) };
+  return { path, parts, basicBoots, boots, start, levels, max: maxOrder(levels) };
 }
 
 /** Take what an item is made from out of held, and return it in the order it was bought. */

@@ -80,7 +80,7 @@ export function readPacked(p: Packed, wanted: (platform: string, tier: string) =
 }
 
 /** Splits that would otherwise grow with every game, and how many entries each cell may hold on to. */
-const KEEP = { path: 400, cmp: 150, pg: 40, st: 20 };
+const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20 };
 
 /**
  * Drop the rarest entries. An entry stays while it is among the most common in any one server and rank, and then
