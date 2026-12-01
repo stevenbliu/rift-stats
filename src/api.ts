@@ -137,7 +137,7 @@ async function champion(env: Env, url: URL) {
   if (!Number.isInteger(id) || id <= 0) return fail(400, "Missing champion id");
   const s = await scope(env, url);
   if ("error" in s) return fail(400, s.error);
-  return stats(env, `champ5:${id}`, { ...s.q, champ: id });
+  return stats(env, `champ6:${id}`, { ...s.q, champ: id });
 }
 
 export async function computeStats(env: Env, q: StatsQuery): Promise<string> {
@@ -231,7 +231,7 @@ async function championData(db: D1Database, q: StatsQuery, id: number) {
     roles: [...byRole.entries()]
       .map(([role, t]) => ({
         role, games: t.games, wins: t.wins, m: t.m, ...t.detail,
-        path: topEntries(t.detail.path, 1000), pg: topEntries(t.detail.pg, 400), st: topEntries(t.detail.st, 10),
+        path: topEntries(t.detail.path, 1000), cmp: topEntries(t.detail.cmp, 500), pg: topEntries(t.detail.pg, 400), st: topEntries(t.detail.st, 10),
       }))
       .sort((a, b) => b.games - a.games),
   };

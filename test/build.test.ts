@@ -7,13 +7,15 @@ const items = itemInfo({
   1: item(3000), 2: item(2800), 3: item(2900, { into: ["9"] }), 4: item(2500, { into: ["1"] }), 5: item(800),
   6: item(1100, { tags: ["Boots"] }), 7: item(300, { tags: ["Boots"] }), 8: item(1200, { tags: ["Boots"] }),
   9: { gold: { total: 2900, purchasable: false }, maps: { 11: true } }, 10: item(3000, { maps: { 11: false } }),
+  20: item(3000, { from: ["21", "22"] }), 21: item(1200, { from: ["23", "23", "24"], into: ["20"] }), 22: item(850, { into: ["20"] }),
+  23: item(400, { into: ["21"] }), 24: item(300, { into: ["21"] }), 25: item(2600, { from: ["22", "23"] }),
 });
 const buy = (itemId: number, timestamp = 600_000) => ({ type: "ITEM_PURCHASED", participantId: 1, itemId, timestamp });
 const build = (events: any[]) => buildOf({ info: { frames: [{ timestamp: 0, participantFrames: {}, events }] } }, 1, items);
 
 describe("itemInfo", () => {
   it("keeps finished items that can be bought on Summoner's Rift", () => {
-    expect([...items.done]).toEqual([1, 2, 3]); // 3 only turns into something you can't buy
+    expect([...items.done]).toEqual([1, 2, 3, 20, 25]); // 3 only turns into something you can't buy
     expect([...items.boots]).toEqual([6, 8]);
   });
 });
@@ -24,7 +26,7 @@ describe("buildOf", () => {
   });
 
   it("stops at six items", () => {
-    const many = { done: new Set([1, 2, 3, 4, 5, 6, 7, 8]), boots: new Set<number>() };
+    const many = { done: new Set([1, 2, 3, 4, 5, 6, 7, 8]), boots: new Set<number>(), from: new Map() };
     const events = [1, 2, 3, 4, 5, 6, 7].map((i) => buy(i));
     expect(buildOf({ info: { frames: [{ timestamp: 0, participantFrames: {}, events }] } }, 1, many).path).toEqual([1, 2, 3, 4, 5, 6]);
   });
@@ -33,6 +35,36 @@ describe("buildOf", () => {
     const undo = (beforeId: number, afterId: number) => ({ type: "ITEM_UNDO", participantId: 1, beforeId, afterId, timestamp: 600_001 });
     expect(build([buy(1), undo(1, 0), buy(2)]).path).toEqual([2]);
     expect(build([buy(1), undo(0, 1), buy(2)]).path).toEqual([1, 2]);
+  });
+
+  describe("components", () => {
+    const parts = (...events: any[]) => build(events).parts;
+    const sell = (itemId: number) => ({ type: "ITEM_SOLD", participantId: 1, itemId, timestamp: 600_001 });
+    const undo = (beforeId: number, afterId: number) => ({ type: "ITEM_UNDO", participantId: 1, beforeId, afterId, timestamp: 600_002 });
+
+    it("come in the order they were bought", () => {
+      expect(parts(buy(22), buy(21), buy(20))).toEqual([[22, 21]]);
+      expect(parts(buy(21), buy(22), buy(20))).toEqual([[21, 22]]);
+    });
+    it("are only what was bought before the item", () => {
+      expect(parts(buy(20))).toEqual([[]]);
+      expect(parts(buy(22), buy(20))).toEqual([[22]]);
+      expect(parts(buy(5), buy(22), buy(20))).toEqual([[22]]); // 5 isn't part of it
+    });
+    it("count as the bigger component they became", () => {
+      expect(parts(buy(23), buy(24), buy(21), buy(22), buy(20))).toEqual([[21, 22]]);
+      expect(parts(buy(23), buy(22), buy(20))).toEqual([[23, 22]]); // finished without the bigger one
+      expect(parts(buy(23), buy(23), buy(20))).toEqual([[23, 23]]);
+    });
+    it("go to one item only, also when bought early", () => {
+      expect(parts(buy(22), buy(23), buy(20), buy(25))).toEqual([[22, 23], []]);
+      expect(parts(buy(22), buy(22), buy(21), buy(20), buy(25))).toEqual([[22, 21], [22]]);
+    });
+    it("are forgotten when sold or undone", () => {
+      expect(parts(buy(22), sell(22), buy(21), buy(20))).toEqual([[21]]);
+      expect(parts(buy(22), sell(22), undo(0, 22), buy(20))).toEqual([[22]]);
+      expect(parts(buy(22), undo(22, 0), buy(20))).toEqual([[]]);
+    });
   });
 
   it("collects starting items and skill points", () => {
@@ -56,9 +88,10 @@ describe("maxOrder", () => {
 describe("saved builds", () => {
   it("counts every prefix of a path", () => {
     const cell: Cell = { g: 1, w: 1, d: {} };
-    addBuild(cell, { path: [6, 1, 2], start: [5], levels: "QW", max: "QWE" }, 8010, true);
-    addBuild(cell, { path: [6, 2], start: [], levels: "Q", max: null }, 8005, false);
+    addBuild(cell, { path: [6, 1, 2], parts: [[7], [], [5, 4]], start: [5], levels: "QW", max: "QWE" }, 8010, true);
+    addBuild(cell, { path: [6, 2], parts: [[7], [4, 5]], start: [], levels: "Q", max: null }, 8005, false);
     expect(cell.d.path).toEqual({ "8010|6": [1, 1], "8010|6>1": [1, 1], "8010|6>1>2": [1, 1], "8005|6": [1, 0], "8005|6>2": [1, 0] });
+    expect(cell.d.cmp).toEqual({ "6|7": [2, 1], "1|": [1, 1], "2|5>4": [1, 1], "2|4>5": [1, 0] });
     expect(cell.d.lv).toEqual({ "1Q": [2, 1], "2W": [1, 1] });
     expect(cell.d.mx).toEqual({ QWE: [1, 1] });
   });

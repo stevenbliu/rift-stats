@@ -229,9 +229,10 @@ export type Pair = [games: number, wins: number];
  *  secondary rune tree, game length bucket and side. clr is first clears by "seconds|starting buff|team", see clear.ts.
  *  Runes: pg whole pages ("primary runes|secondary runes"), rn single runes, sh stat shards ("slot:shard").
  *  From timelines, see build.ts: st starting items, path item order prefixes per keystone ("ks|a", "ks|a>b", ... up to six),
+ *  cmp components held when an item was finished, in the order bought ("item|part>part", "item|" when bought at once),
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr",
-  "pg", "rn", "sh", "st", "path", "mx", "lv"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "mx", "lv"] as const;
 export type Detail = Record<(typeof DETAIL_KEYS)[number], Record<string, Pair>>;
 export interface Totals {
   games: number;
@@ -328,6 +329,7 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
   const d = cell.d;
   if (b.start.length) bump((d.st ??= {}), b.start.join("-"), win);
   for (let i = 1; i <= b.path.length; i++) bump((d.path ??= {}), `${keystone ?? 0}|${b.path.slice(0, i).join(">")}`, win);
+  b.path.forEach((item, i) => bump((d.cmp ??= {}), `${item}|${b.parts[i].join(">")}`, win));
   if (b.max) bump((d.mx ??= {}), b.max, win);
   [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
 }

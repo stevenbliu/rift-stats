@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, mx: {}, lv: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, mx: {}, lv: {},
       },
     });
     expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });
@@ -432,13 +432,13 @@ describe("clear times", () => {
     withBuilds.info.frames[0].events = [
       { type: "ITEM_PURCHASED", timestamp: 5_000, participantId: 1, itemId: 1055 },
       ...[1, 2, 3, 1, 1, 4, 1, 2, 1].map((skillSlot, i) => ({ type: "SKILL_LEVEL_UP", timestamp: i, participantId: 1, skillSlot, levelUpType: "NORMAL" })),
-      ...[3006, 3031, 3036].map((itemId, i) => ({ type: "ITEM_PURCHASED", timestamp: 600_000 + i, participantId: 1, itemId })),
+      ...[3006, 1038, 3031, 3036].map((itemId, i) => ({ type: "ITEM_PURCHASED", timestamp: 600_000 + i, participantId: 1, itemId })),
     ];
     const item = (total: number, tags: string[] = []) => ({ gold: { total, purchasable: true }, tags, maps: { 11: true } });
     vi.stubGlobal("fetch", async (url: string) => {
       if (url.endsWith("/versions.json")) return new Response('["16.23.1","16.22.1"]');
       if (url.endsWith("/16.22.1/data/en_US/item.json")) {
-        return new Response(JSON.stringify({ data: { 1055: item(450), 3006: item(1100, ["Boots"]), 3031: item(3500), 3036: item(3100) } }));
+        return new Response(JSON.stringify({ data: { 1055: item(450), 3006: item(1100, ["Boots"]), 1038: item(1300), 3031: { ...item(3500), from: ["1038", "1037"] }, 3036: item(3100) } }));
       }
       if (url.endsWith("/timeline")) return new Response(JSON.stringify(withBuilds));
       return serve(url);
@@ -451,6 +451,7 @@ describe("clear times", () => {
     const g = r.path["8010|3006"][0];
     expect(g).toBeGreaterThan(1);
     expect(r.path).toEqual({ "8010|3006": [g, g], "8010|3006>3031": [g, g], "8010|3006>3031>3036": [g, g] });
+    expect(r.cmp).toEqual({ "3006|": [g, g], "3031|1038": [g, g], "3036|": [g, g] });
     expect(r.st).toEqual({ 1055: [g, g] });
     expect(r.mx).toEqual({ QWE: [g, g] });
     expect(r.lv["6R"]).toEqual([g, g]);

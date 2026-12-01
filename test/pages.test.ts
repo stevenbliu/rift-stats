@@ -43,6 +43,7 @@ const full = (games: number, clears: boolean, per = 7) => ({
     rn: { 8001: pair(games), 8011: pair(50), 8111: pair(40), 8121: pair(40) }, sh: { "0:5008": pair(games), "1:5008": pair(50), "2:5011": pair(50) },
     st: { "1055-2003": pair(40) }, mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
+    cmp: { "3006|1001": pair(30), "3031|1038>1037": pair(20), "3031|1037>1038": pair(6), "3031|": pair(4), "3072|9998": pair(1) },
     ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair> }),
   },
 });
@@ -301,6 +302,38 @@ describe("champion page", () => {
     expect($(page, "#items .node").dataset.tip).toContain("Edge");
   });
 
+  it("shows component orders, and every order of a chosen item", async () => {
+    const page = await open("#/champion/Ahri");
+    const rows = () => page.querySelectorAll("#parts .prow").slice(1).map((x) =>
+      x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ") + ": " + x.querySelector("b")!.textContent + (x.textContent.includes("at once") ? " at once" : ""));
+    expect(rows()).toEqual(["3006 1001: 100%", "3031 1038 1037: 67%", "3072 9998: 100%"]); // the main path
+    $(page, 'button[data-item="3031"]').click();
+    ok(page);
+    expect(rows()).toEqual(["3031 1038 1037: 67%", "3031 1037 1038: 20%", "3031: 13% at once"]);
+    expect($(page, '#items button[data-item="3031"]').getAttribute("aria-pressed")).toBe("true");
+    $(page, "#parts .back").click();
+    ok(page);
+    expect(rows().length).toBe(3);
+    $(page, 'button[data-item="3031"]').click();
+    $(page, 'button[data-item="3031"]').click();
+    expect(rows()[0]).toBe("3006 1001: 100%");
+    $(page, 'button[data-pair="8100-8000"]').click(); // another keystone has another path
+    ok(page);
+    expect(rows()).toEqual(["3031 1038 1037: 67%"]);
+  });
+
+  it("shows builds from before component orders", async () => {
+    const c = full(100, false);
+    delete (c.d as any).cmp;
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    ok(page);
+    expect(text(page)).toContain("No component orders recorded yet.");
+    $(page, 'button[data-item="3006"]').click();
+    ok(page);
+  });
+
   it("shows stat shards with icons", async () => {
     const page = await open("#/champion/Ahri");
     const icons = page.querySelectorAll(".rune img").map((i) => i.getAttribute("src")!).filter((x) => x.includes("StatMods"));
@@ -321,7 +354,7 @@ describe("champion page", () => {
 
   it("escapes names from Data Dragon", async () => {
     const page = await open("#/champion/Ahri");
-    expect(text(page)).toContain('Edge & "Blade" <1>');
+    expect($(page, '#items button[data-item="3031"]').dataset.tip).toContain('Edge & "Blade" <1>');
     expect(page.querySelectorAll("img").some((i) => i.getAttribute("alt") === 'Edge & "Blade" <1>')).toBe(true);
   });
 

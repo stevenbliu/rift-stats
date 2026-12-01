@@ -24,6 +24,7 @@ export interface TimelineDto {
         assistingParticipantIds?: number[];
         itemId?: number;
         beforeId?: number;
+        afterId?: number;
         skillSlot?: number;
         levelUpType?: string;
       }[];

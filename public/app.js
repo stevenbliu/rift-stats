@@ -380,8 +380,44 @@ const legend = () => `<div class="key-legend" role="note" aria-label="Legend">
   <span><b>48%</b> Pick rate</span><span><span class="wrp win">54%</span><span class="wrp">50%</span><span class="wrp loss">46%</span> Win rate: good, even, poor</span>
   <span><span class="wrp few">60%</span> Win rate from under ${MANY} games</span><span><i class="ring"></i> Most picked</span></div>`;
 
+/** Component orders of one item, most common first. Components are in the order they were bought. */
+function partsOf(r, item) {
+  return byGames(Object.fromEntries(Object.entries(r.cmp || {}).filter(([k]) => k.startsWith(`${item}|`))));
+}
+
+/** The most common path: the biggest first item, then the biggest item after it, and so on. */
+function mainPath(path, keystone) {
+  const merged = {};
+  for (const [full, [g]] of Object.entries(path || {})) {
+    const [ks, key] = full.split("|");
+    if (!keystone || Number(ks) === keystone) merged[key] = (merged[key] || 0) + g;
+  }
+  let at = [];
+  for (;;) {
+    const next = Object.keys(merged).filter((k) => k.split(">").length === at.length + 1 && (!at.length || k.startsWith(`${at.join(">")}>`)))
+      .sort((a, b) => merged[b] - merged[a])[0];
+    if (!next) return at;
+    at = next.split(">");
+  }
+}
+
+/** Components per item of the most common path, or every order of one chosen item. */
+function partsCard(r, keystone, chosen) {
+  const title = `<h2>Component order ${chosen ? `<button class="link back" data-item="">All items</button>` : `<span class="muted">most common per item</span>`}</h2>`;
+  if (!sumGames(r.cmp)) return `<h2>Component order</h2><p class="empty">No component orders recorded yet.</p>`;
+  const row = (item, x, games) => `<div class="hrow prow" data-tip="${esc(dd.items[item]?.name || item)}\n${num(x.g)} of ${num(games)} games">${itemImg(item)}
+      <span class="seq">${x.k.split("|")[1].split(">").filter(Boolean).map((p, i) => `${i ? "<i>›</i>" : ""}${itemImg(p, "icon sm")}`).join("") || `<span class="muted">Bought at once</span>`}</span>
+      <b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`;
+  const rows = (chosen ? [chosen] : mainPath(r.path, keystone)).flatMap((item) => {
+    const list = partsOf(r, item), games = list.reduce((n, x) => n + x.g, 0);
+    return common(list, games).slice(0, chosen ? 6 : 1).map((x) => row(item, x, games));
+  });
+  return `${title}${rows.length ? `<div class="hlist"><div class="hrow prow colhead"><span>Item</span><span>Components, in the order bought</span><span>Pick</span><span>Win</span></div>${rows.join("")}</div>`
+    : `<p class="empty">No component orders recorded ${chosen ? `for ${esc(dd.items[chosen]?.name || chosen)}` : "for these items"} yet.</p>`}`;
+}
+
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
-function itemTree(path, keystone) {
+function itemTree(path, keystone, chosen) {
   const WIDTH = [3, 2, 1, 1, 1, 1]; // branches shown after each step
   const merged = {};
   for (const [full, [g, w]] of Object.entries(path || {})) {
@@ -400,11 +436,11 @@ function itemTree(path, keystone) {
   if (!total) return `<p class="empty">No item orders recorded yet.</p>`;
   const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
     const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
-    return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
-      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+    return list.length ? `<ul>${list.map((x, i) => `<li><button class="node ${main && i === 0 ? "first" : ""}" data-item="${x.id}" aria-pressed="${x.id === chosen}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
+      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></button>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
   };
   return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
-    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary tree" : ""}. Pick rate is how often an item follows the one before it.</p>`;
+    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary tree" : ""}. Pick rate is how often an item follows the one before it. Choose an item to see its components.</p>`;
 }
 
 /** Which skill is taken at each level: the share of games per skill, most common one filled in. */
@@ -579,7 +615,7 @@ async function viewChampion(slug, params) {
   };
   const itemCard = (r) => {
     const ks = shownKeystone(r, pick);
-    return `<h2>Item order ${ks ? `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>` : ""}</h2>${itemTree(r.path, ks)}`;
+    return `<h2>Item order ${ks ? `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>` : ""}</h2>${itemTree(r.path, ks, pick.item)}`;
   };
   const draw = () => {
     const roles = data.roles;
@@ -628,7 +664,6 @@ async function viewChampion(slug, params) {
     const best = [...vs].sort((a, b) => b.wr - a.wr).slice(0, 8);
     const worst = [...vs].sort((a, b) => a.wr - b.wr).slice(0, 8);
     pick = {};
-    const items = byGames(r.it).filter((x) => dd.items[x.k]?.done).slice(0, 6);
     const clears = [
       ["All clears", clearStats(r.clr)],
       ["Red buff start", clearStats(r.clr, (start) => start === "red")],
@@ -660,7 +695,7 @@ async function viewChampion(slug, params) {
           <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
         </div>
         <div class="grid3">
-          <div class="card"><h2>Items <span class="muted">in the final build</span></h2>${pickRows(items, r.games, "Item", (k) => `${itemImg(k)}<span class="n">${esc(dd.items[k]?.name || k)}</span>`)}</div>
+          <div class="card" id="parts">${partsCard(r, shownKeystone(r, pick), pick.item)}</div>
           <div class="card"><h2>Starting items</h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, "Items", (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
           <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
         </div>
@@ -724,14 +759,20 @@ async function viewChampion(slug, params) {
   };
 
   $("#cbody").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-pair]") || e.target.closest("button[data-ks]");
+    const b = e.target.closest("button[data-pair]") || e.target.closest("button[data-ks]") || e.target.closest("button[data-item]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
-    pick = b.dataset.pair ? { pair: b.dataset.pair } : { ...pick, keystone: Number(b.dataset.ks) };
-    const focus = b.dataset.pair ? `button[data-pair="${b.dataset.pair}"]` : `button[data-ks="${b.dataset.ks}"]`;
-    $("#runes").innerHTML = runeCard(r, pick);
-    $("#items").innerHTML = itemCard(r);
-    $(focus)?.focus(); // the clicked button was drawn again
+    const { pair, ks, item } = b.dataset;
+    if (item !== undefined) {
+      pick.item = pick.item === item ? "" : item; // choosing it again shows every item
+      for (const x of $("#items").querySelectorAll("button[data-item]")) x.setAttribute("aria-pressed", x.dataset.item === pick.item);
+    } else {
+      pick = pair ? { pair } : { pair: pick.pair, keystone: Number(ks) };
+      $("#runes").innerHTML = runeCard(r, pick);
+      $("#items").innerHTML = itemCard(r);
+      $(pair ? `button[data-pair="${pair}"]` : `button[data-ks="${ks}"]`)?.focus(); // the clicked button was drawn again
+    }
+    $("#parts").innerHTML = partsCard(r, shownKeystone(r, pick), pick.item);
   });
   $("#sections").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tab]");

@@ -147,7 +147,7 @@ for (const patch of [latest, previous]) {
         own_jg: per(role === "JUNGLE" ? mins * 4.6 : 2), enemy_jg: per(role === "JUNGLE" ? 8 + rand() * 10 : 1), scuttles: per(role === "JUNGLE" ? 2 + rand() * 2 : 0.2),
       };
       // Builds, skill orders and runes: random walks weighted towards each champion's favourites.
-      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, mx = {}, lv = {};
+      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, mx = {}, lv = {};
       const add = (rec, k, win) => { const p = (rec[k] ??= [0, 0]); p[0]++; if (win) p[1]++; };
       const lean = (list) => list[Math.floor(rand() ** 2.2 * list.length)];
       for (let i = 0; i < Math.min(150, Math.round(games * 0.4)); i++) {
@@ -171,6 +171,10 @@ for (const patch of [latest, previous]) {
         for (const id of picks) {
           prefix.push(c.items.includes(id) ? c.items[(c.items.indexOf(id) + shift) % c.items.length] : id);
           add(path, `${primary[0]}|${prefix.join(">")}`, win);
+          const done = prefix[prefix.length - 1], parts = [...(items[done].from ?? [])];
+          if (rand() < 0.3) parts.reverse();
+          if (rand() < 0.2) parts.pop();
+          add(cmp, `${done}|${parts.join(">")}`, win);
         }
         const secondary = [t2.slots[1], t2.slots[3]].map((x) => lean(x.runes).id).sort((x, y) => x - y);
         add(pg, `${primary.join("-")}|${secondary.join("-")}`, win);
@@ -192,7 +196,7 @@ for (const patch of [latest, previous]) {
           t[0]++; t[1] = Math.min(t[1], sec); t[2] += sec;
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, mx, lv } };
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, mx, lv } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15)];
     }
   }
