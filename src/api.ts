@@ -231,7 +231,7 @@ async function championData(db: D1Database, q: StatsQuery, id: number) {
     roles: [...byRole.entries()]
       .map(([role, t]) => ({
         role, games: t.games, wins: t.wins, m: t.m, ...t.detail,
-        path: topEntries(t.detail.path, 1000), pg: topEntries(t.detail.pg, 60), st: topEntries(t.detail.st, 10),
+        path: topEntries(t.detail.path, 1000), pg: topEntries(t.detail.pg, 400), st: topEntries(t.detail.st, 10),
       }))
       .sort((a, b) => b.games - a.games),
   };

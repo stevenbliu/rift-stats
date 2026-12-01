@@ -361,18 +361,28 @@ async function viewTierList() {
 
 // ---------- builds ----------
 
-// Data Dragon doesn't list stat shards.
+// Data Dragon has the icons of stat shards but doesn't list them. Rows as in the game.
 const SHARDS = {
-  5001: "Scaling health", 5005: "Attack speed", 5007: "Ability haste", 5008: "Adaptive force", 5010: "Move speed",
-  5011: "Health", 5013: "Tenacity and slow resist",
+  5001: ["Scaling health", "HealthScaling"], 5005: ["Attack speed", "AttackSpeed"], 5007: ["Ability haste", "CDRScaling"],
+  5008: ["Adaptive force", "AdaptiveForce"], 5010: ["Move speed", "MovementSpeed"], 5011: ["Health", "HealthPlus"], 5013: ["Tenacity and slow resist", "Tenacity"],
 };
+const SHARD_ROWS = [["Offense", [5008, 5005, 5007]], ["Flex", [5008, 5010, 5001]], ["Defense", [5011, 5013, 5001]]];
+const shardImg = (id) => (SHARDS[id] ? `<img class="icon" src="${DD}/cdn/img/perk-images/StatMods/StatMods${SHARDS[id][1]}Icon.png" alt="" loading="lazy">` : `<span class="icon"></span>`);
+const MANY = 20; // games needed before a win rate is colored
 const sumGames = (rec) => Object.values(rec || {}).reduce((n, [g]) => n + g, 0);
 const byGames = (rec) => Object.entries(rec || {}).map(([k, [g, w]]) => ({ k, g, w })).sort((a, b) => b.g - a.g);
-const wrText = (w, g) => `<span class="${g >= 20 ? (w / g >= 0.52 ? "win" : w / g <= 0.48 ? "loss" : "") : "muted"}">${pct(w / g, 0)}</span>`;
+/** Win rate, always in a pill, so it can't be mistaken for a pick rate. */
+const wrPill = (w, g) => `<span class="wrp ${g < MANY ? "few" : w / g >= 0.52 ? "win" : w / g <= 0.48 ? "loss" : ""}">${g ? pct(w / g, 0) : "–"}</span>`;
+/** A pick rate. Rare is not never. */
+const share = (g, games) => (g && g / games < 0.005 ? "&lt;1%" : pct(g / games, 0));
+const common = (list, games) => list.filter((x, i) => i < 2 || x.g / games >= 0.01);
+const legend = () => `<div class="key-legend" role="note" aria-label="Legend">
+  <span><b>48%</b> Pick rate</span><span><span class="wrp win">54%</span><span class="wrp">50%</span><span class="wrp loss">46%</span> Win rate: good, even, poor</span>
+  <span><span class="wrp few">60%</span> Win rate from under ${MANY} games</span><span><i class="ring"></i> Most picked</span></div>`;
 
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
 function itemTree(path, keystone) {
-  const WIDTH = [3, 2, 2, 1, 1, 1]; // branches shown after each step
+  const WIDTH = [3, 2, 1, 1, 1, 1]; // branches shown after each step
   const merged = {};
   for (const [full, [g, w]] of Object.entries(path || {})) {
     const [ks, key] = full.split("|");
@@ -391,10 +401,10 @@ function itemTree(path, keystone) {
   const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
     const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
     return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
-      ${itemImg(x.id)}<span>${pct(x.g / parentGames, 0)}<br>${wrText(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
   };
   return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
-    <p class="muted note">${num(total)} games with item order. Outlined items are the most common path.</p>`;
+    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary tree" : ""}. Pick rate is how often an item follows the one before it.</p>`;
 }
 
 /** Which skill is taken at each level: the share of games per skill, most common one filled in. */
@@ -409,66 +419,74 @@ function skillGrid(r) {
   return `<div class="scroll"><table class="skills"><thead><tr><th class="l"></th>${levels.map((l) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${[..."QWER"].map((s) => `
       <tr><td class="l"><span class="key" style="background:none">${s}</span></td>${levels.map((l, i) => `<td class="${seen[i] && best[i] === s ? "on" : ""}" data-tip="Level ${l}: ${s} in ${seen[i] ? pct(at(l, s) / seen[i], 0) : "–"} of games"><span>${seen[i] && best[i] === s ? pct(at(l, s) / seen[i], 0).replace("%", "") : ""}</span></td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="muted note">Percent of ${num(n)} games taking the most common skill at each level.</p>
-    ${orders.length ? `<div class="maxes">${orders.map((x) => `<div><span class="seq">${[...x.k].map((y) => `<span class="key">${y}</span>`).join("›")}</span>
-      <span class="track" data-tip="${num(x.g)} games"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span>${pct(x.g / mxTotal, 0)}</span><span>${wrText(x.w, x.g)}</span></div>`).join("")}</div>
-      <p class="muted note">Max order: share of games, then win rate (grey under 20 games).</p>` : ""}`;
+    ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games"><span class="seq">${[...x.k].map((y) => `<span class="key">${y}</span>`).join("›")}</span>
+      <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><b>${share(x.g, mxTotal)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}`;
 }
 
-/** Every rune in every tree the champion uses, with pick and win rates. */
-function runeStats(r) {
-  const rn = r.rn || {};
-  const shards = (slot) => byGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`))));
-  // Each game has exactly one shard in the first slot and at least one keystone, so either gives the number of games.
-  const games = Math.max(shards(0).reduce((n, x) => n + x.g, 0), ...Object.values(rn).map(([g]) => g), 0);
-  if (!games) return `<p class="empty">No runes recorded yet.</p>`;
-  const used = (t) => t.slots.flat().reduce((n, id) => n + (rn[id]?.[0] || 0), 0);
-  const trees = (dd.trees || []).filter(used).sort((a, b) => used(b) - used(a));
-  return `<div class="runegrid">${trees.map((t) => `<div class="runes"><h3>${runeImg(t.id, "icon sm")} ${esc(dd.runes[t.id]?.name || "")}</h3>
-      ${t.slots.map((slot, i) => { const top = Math.max(...slot.map((id) => rn[id]?.[0] || 0)); return `<div class="slot ${i === 0 ? "key-row" : ""}">${slot.map((id) => {
-        const [g, w] = rn[id] || [0, 0];
-        return `<div class="rune ${!g ? "unused" : g === top && g / games >= 0.1 ? "hot" : ""}" data-tip="${esc(dd.runes[id]?.name || id)}\n${num(g)} games">${runeImg(id)}<span>${pct(g / games, 0)}<br>${g ? wrText(w, g) : "–"}</span></div>`;
-      }).join("")}</div>`; }).join("")}</div>`).join("")}
-      <div class="runes"><h3>Stat shards</h3>${["Offense", "Flex", "Defense"].map((label, slot) => `<div class="shards"><span class="muted">${label}</span>${shards(slot).slice(0, 3).map((x) =>
-        `<span>${esc(SHARDS[x.k.slice(2)] || x.k.slice(2))} <b>${pct(x.g / games, 0)}</b> ${wrText(x.w, x.g)}</span>`).join("")}</div>`).join("")}</div>
-    </div>
-    <p class="muted note">Top number: share of ${num(games)} games. Bottom: win rate (grey under 20 games). Outlined: most picked in its row.</p>`;
+const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
+
+/** Full rune pages grouped by their two trees, most picked first. rn and the totals only count games with that pair. */
+function runePairs(r) {
+  const pairs = {};
+  for (const [key, [g, w]] of Object.entries(r.pg || {})) {
+    const ids = key.split("|").map((x) => x.split("-").map(Number));
+    const trees = ids.map(([first]) => treeOf(first));
+    if (!trees[0] || !trees[1]) continue;
+    const pair = (pairs[`${trees[0].id}-${trees[1].id}`] ??= { k: `${trees[0].id}-${trees[1].id}`, trees, g: 0, w: 0, rn: {} });
+    pair.g += g; pair.w += w;
+    for (const id of ids.flat()) { const n = (pair.rn[id] ??= [0, 0]); n[0] += g; n[1] += w; }
+  }
+  const all = Object.values(pairs).sort((a, b) => b.g - a.g);
+  // Keystones in the order of how often they go with this pair.
+  for (const x of all) x.keystones = x.trees[0].slots[0].filter((id) => x.rn[id]).sort((a, b) => x.rn[b][0] - x.rn[a][0]);
+  return all;
 }
 
-const ROWS = 3; // keystones shown to begin with
+/** Icon with its pick rate and win rate. */
+function pickCell(img, name, [g, w], games, { top = false, attrs = "", tag = "div" } = {}) {
+  return `<${tag} class="rune ${g ? "" : "unused"} ${top ? "hot" : ""}" ${attrs} data-tip="${esc(name)}\n${num(g)} games">${img}<span><b>${share(g, games)}</b>${wrPill(w, g)}</span></${tag}>`;
+}
 
-/** One row per chosen keystone: its runes on the left, the item order that follows on the right. */
-function buildRows(r, chosen) {
-  const all = byGames(r.ks).slice(0, 6);
-  const total = sumGames(r.ks);
-  const rows = all.filter((x) => chosen.has(Number(x.k)));
-  const strip = (ids) => ids.map((id) => `<span class="pick" title="${esc(dd.runes[id]?.name || id)}">${runeImg(id)}<small>${esc(dd.runes[id]?.name || id)}</small></span>`).join("");
-  const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
-  const head = (label, id, extra) => `<h4>${runeImg(id, "icon sm")} ${label}${id ? `: ${esc(dd.runes[id]?.name || id)}` : ""} <span class="muted">${extra}</span></h4>`;
+/** The tree pairs worth listing: up to six picked in 1% of games or more, and at least three. */
+const listed = (pairs, games) => pairs.filter((x, i) => i < 3 || (i < 6 && x.g / games >= 0.01));
 
-  return `<div class="kstabs">${all.map((x) => `
-      <button data-ks="${x.k}" aria-pressed="${chosen.has(Number(x.k))}" title="${num(x.g)} games">${runeImg(x.k)}<span>${esc(dd.runes[x.k]?.name || x.k)}<br><small>${pct(x.g / total, 0)} pick · ${wrText(x.w, x.g)} win</small></span></button>`).join("")}</div>
-    ${rows.map((x) => {
-      const keystone = Number(x.k);
-      const pages = byGames(Object.fromEntries(Object.entries(r.pg || {}).filter(([k]) => Number(k.split("-")[0]) === keystone)));
-      const pageGames = pages.reduce((n, p) => n + p.g, 0);
-      // Most common secondary tree with this keystone, then the most common page using it.
-      const bySub = {};
-      for (const p of pages) {
-        const sub = treeOf(Number(p.k.split("|")[1].split("-")[0]))?.id;
-        if (sub) { const b = (bySub[sub] ??= [0, 0]); b[0] += p.g; b[1] += p.w; }
-      }
-      const subs = byGames(bySub);
-      const best = pages.find((p) => String(treeOf(Number(p.k.split("|")[1].split("-")[0]))?.id) === subs[0]?.k);
-      const [primary, secondary] = best ? best.k.split("|").map((y) => y.split("-").map(Number)) : [[keystone], []];
-      return `<div class="buildrow"><div class="left">
-          ${head("Primary", treeOf(keystone)?.id, `${pct(x.g / total, 0)} pick · ${wrText(x.w, x.g)} win`)}
-          <div class="strip">${strip(primary)}</div>
-          ${best ? `${head("Secondary", Number(subs[0].k), `${pct(subs[0].g / pageGames, 0)} with it · ${wrText(subs[0].w, subs[0].g)} win`)}
-          <div class="strip">${strip(secondary)}</div>
-          ${subs.length > 1 ? `<p class="muted other">Other secondaries: ${subs.slice(1, 4).map((y) => `${esc(dd.runes[y.k]?.name || y.k)} ${pct(y.g / pageGames, 0)}`).join(", ")}</p>` : ""}` : `<p class="muted other">No full rune pages recorded yet.</p>`}
-        </div><div class="right-col">${itemTree(r.path, keystone)}</div></div>`;
-    }).join("") || `<p class="empty">Pick a keystone above to see its build.</p>`}
-    <p class="muted note">Runes: the most common page with that keystone. Items: every game with that keystone; the top number is how often an item follows the one before it, the bottom is win rate (grey under 20 games).</p>`;
+/** Tree pairs on the left; the chosen pair's two trees, with shards, on the right. */
+function runeCard(r, pick) {
+  const pairs = runePairs(r);
+  const games = pairs.reduce((n, x) => n + x.g, 0);
+  if (!games) return `<p class="empty">No full rune pages recorded yet.</p>`;
+  const pair = pairs.find((x) => x.k === pick.pair) || pairs[0];
+  const keystone = pair.rn[pick.keystone] ? pick.keystone : pair.keystones[0];
+  const name = (t) => esc(dd.runes[t.id]?.name || t.id);
+  const shown = listed(pairs, games), rest = pairs.slice(shown.length).reduce((n, x) => n + x.g, 0);
+  const grid = (t, slots, label) => `<div class="runes"><h3>${runeImg(t.id, "icon sm")} ${name(t)} <span class="muted">${label}</span></h3>${slots.map((slot) => {
+    const top = Math.max(...slot.map((id) => pair.rn[id]?.[0] || 0));
+    return `<div class="slot">${slot.map((id) => {
+      const n = pair.rn[id] || [0, 0], isKey = t === pair.trees[0] && slot === t.slots[0];
+      return pickCell(runeImg(id), dd.runes[id]?.name || id, n, pair.g, { top: n[0] === top && n[0] / pair.g >= 0.1,
+        ...(isKey && n[0] && { tag: "button", attrs: `data-ks="${id}" aria-pressed="${id === keystone}"` }) });
+    }).join("")}</div>`;
+  }).join("")}</div>`;
+  const shards = SHARD_ROWS.map(([, ids], slot) => {
+    const list = ids.map((id) => [id, r.sh?.[`${slot}:${id}`] || [0, 0]]);
+    const n = sumGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`)))) || 1;
+    const top = Math.max(...list.map(([, [g]]) => g));
+    return `<div class="slot">${list.map(([id, x]) => pickCell(shardImg(id), SHARDS[id][0], x, n, { top: x[0] > 0 && x[0] === top })).join("")}</div>`;
+  }).join("");
+  return `<div class="runebox"><div class="pairs"><div class="colhead"><span>Trees</span><span>Pick</span><span>Win</span></div>${shown.map((x) => `
+      <button data-pair="${x.k}" aria-pressed="${x === pair}" data-tip="${num(x.g)} games">
+        <span class="two">${runeImg(x.trees[0].id)}${runeImg(x.trees[1].id)}</span><span class="n">${name(x.trees[0])}<small>+ ${name(x.trees[1])}</small></span><b>${share(x.g, games)}</b>${wrPill(x.w, x.g)}</button>`).join("")}
+      ${rest ? `<p class="muted other">Rarer pairs: ${num(rest)} of ${num(games)} games</p>` : ""}</div>
+    <div class="runegrid">${grid(pair.trees[0], pair.trees[0].slots, "Primary")}${grid(pair.trees[1], pair.trees[1].slots.slice(1), "Secondary")}
+      <div class="runes"><h3>Shards <span class="muted">All pages</span></h3>${shards}</div></div></div>
+    <p class="muted note">The trees count only the ${num(pair.g)} games with ${name(pair.trees[0])} + ${name(pair.trees[1])}. Choose another pair, or a keystone to see its items.</p>`;
+}
+
+/** The keystone whose item order is shown. 0 = all of them. */
+function shownKeystone(r, pick) {
+  const pairs = runePairs(r);
+  const pair = pairs.find((x) => x.k === pick.pair) || pairs[0];
+  return !pair ? 0 : pair.rn[pick.keystone] ? pick.keystone : pair.keystones[0] ?? 0;
 }
 
 // ---------- champion page ----------
@@ -483,7 +501,7 @@ function lengthChart(rec) {
   const has = pts.filter((p) => p.g);
   if (!has.length) return `<p class="empty">Not enough games yet.</p>`;
   const reach = Math.min(0.5, Math.max(0.04, ...has.map((p) => Math.abs(p.wr - 0.5) + p.m)) * 1.05);
-  const W = chartWidth(), H = 260, L = 48, R = 20, T = 26, B = 44;
+  const W = Math.min(400, chartWidth()), H = 230, L = 48, R = 20, T = 26, B = 44;
   const X = (i) => L + ((i + 0.5) / 4) * (W - L - R), Y = (v) => T + ((0.5 + reach - v) / (2 * reach)) * (H - T - B);
   const step = reach > 0.25 ? 0.2 : reach > 0.12 ? 0.1 : reach > 0.06 ? 0.05 : 0.02;
   const ticks = []; for (let n = -Math.floor(reach / step); n <= reach / step; n++) ticks.push(0.5 + n * step);
@@ -537,13 +555,19 @@ async function viewChampion(slug, params) {
   const c = champ(id);
   document.title = `${c.name} · Rift Stats`;
   view.innerHTML = `
-    <div class="splash">${splash(id)}<div class="in"><h1>${esc(c.name)}</h1><div class="sub" id="sub">Loading…</div><div class="headline" id="headline"></div></div></div>
-    <div class="bar"><div class="tabs" id="croles"></div>${controls({ roles: false })}</div>
+    <div class="splash slim">${splash(id)}<div class="in"><div><h1>${esc(c.name)}</h1><div class="sub" id="sub">Loading…</div></div><div class="headline" id="headline"></div></div></div>
+    <div class="bar"><div class="tabs" id="sections" aria-label="Section"></div><div class="tabs push" id="croles" aria-label="Role"></div>${controls({ roles: false })}</div>
     <div id="cbody"></div>`;
 
   let data, peers;
   let role = params.get("role");
-  let chosen = new Set(); // keystones with a build row
+  let tab = params.get("tab") || "build";
+  let pick = {}; // chosen tree pair and keystone
+  const remember = () => history.replaceState(null, "", `#/champion/${c.id}?role=${role}${tab === "build" ? "" : `&tab=${tab}`}`);
+  const showTab = () => {
+    for (const x of $("#sections").children) x.setAttribute("aria-pressed", x.dataset.tab === tab);
+    for (const x of $("#cbody").children) x.hidden = x.dataset.panel !== tab;
+  };
   const load = async () => {
     $("#cbody").innerHTML = `<p class="empty">Loading…</p>`;
     const q = `tier=${state.tier}&patch=${patchParam()}&server=${state.server}`;
@@ -553,11 +577,15 @@ async function viewChampion(slug, params) {
     peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x) })), list.totalMatches || 1) : [];
     draw();
   };
+  const itemCard = (r) => {
+    const ks = shownKeystone(r, pick);
+    return `<h2>Item order ${ks ? `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>` : ""}</h2>${itemTree(r.path, ks)}`;
+  };
   const draw = () => {
     const roles = data.roles;
     if (!roles.length) {
       $("#sub").textContent = `Patch ${data.patch ?? "–"}`;
-      $("#croles").innerHTML = $("#headline").innerHTML = "";
+      $("#croles").innerHTML = $("#headline").innerHTML = $("#sections").innerHTML = "";
       $("#cbody").innerHTML = `<p class="empty">No games for ${esc(c.name)} on this server, patch and rank yet.</p>`;
       return;
     }
@@ -565,6 +593,9 @@ async function viewChampion(slug, params) {
     const r = roles.find((x) => x.role === role);
     const all = roles.reduce((n, x) => n + x.games, 0);
     const roleName = ROLE_NAME[role] || role;
+    const tabs = [["build", "Build"], ["matchups", "Matchups"], ...(role === "JUNGLE" ? [["jungle", "Jungle"]] : []), ["stats", "Stats"]];
+    if (!tabs.some(([k]) => k === tab)) tab = "build";
+    $("#sections").innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("");
     $("#croles").innerHTML = roles
       .map((x) => `<button data-r="${x.role}" aria-pressed="${x.role === role}">${ROLE_NAME[x.role] || x.role} <span class="muted">${pct(x.games / all, 0)}</span></button>`)
       .join("");
@@ -579,21 +610,25 @@ async function viewChampion(slug, params) {
       ${head(`${pct(r.wins / r.games)}<span class="ci">±${(margin(r.wins, r.games) * 100).toFixed(1)}</span>`, "Win rate")}
       ${head(pct(r.games / total), "Pick rate")}${head(perc(ratio(data.bans, data.banMatches)), "Ban rate")}${head(num(r.games), "Games")}`;
 
-    /** Where this champion's number falls among everyone graded in the role. */
-    const place = (key) => {
+    /** One number: its name, where it falls among everyone graded in the role, and its value. */
+    const metric = (label, value, key, sub = "") => {
       const vals = graded.map((x) => x[key]).filter(Number.isFinite);
       const lo = Math.min(...vals), hi = Math.max(...vals);
-      if (!self || vals.length < 3 || hi === lo || !Number.isFinite(d[key])) return "";
-      const rank = vals.filter((x) => x > d[key]).length + 1;
-      return `<div class="pos" data-tip="Lowest ${roleName.toLowerCase()} pick to highest. ${c.name} is number ${rank} of ${vals.length}, from the highest."><div class="line"><i style="left:${Math.max(0, Math.min(1, (d[key] - lo) / (hi - lo))) * 100}%"></i></div>#${rank} of ${vals.length}</div>`;
+      const placed = self && vals.length >= 3 && hi !== lo && Number.isFinite(d[key]);
+      const rank = placed ? vals.filter((x) => x > d[key]).length + 1 : 0;
+      return `<div class="mrow" ${placed ? `data-tip="Lowest ${roleName.toLowerCase()} pick to highest. ${esc(c.name)} is number ${rank} of ${vals.length}, from the highest."` : ""}>
+        <span class="k">${label}${sub ? `<small>${sub}</small>` : ""}</span>
+        ${placed ? `<span class="line"><i style="left:${Math.max(0, Math.min(1, (d[key] - lo) / (hi - lo))) * 100}%"></i></span><span class="rk">#${rank} of ${vals.length}</span>` : `<span></span><span></span>`}
+        <b class="v">${value}</b></div>`;
     };
+    const metrics = (title, rows) => `<div class="card"><h2>${title}</h2><div class="mlist">${rows.join("")}</div></div>`;
 
     const minVs = Math.max(5, Math.round(r.games * 0.01));
     const vs = Object.entries(r.vs).map(([cid, [g, w]]) => ({ cid, g, w, wr: w / g })).filter((x) => x.g >= minVs);
     const best = [...vs].sort((a, b) => b.wr - a.wr).slice(0, 8);
     const worst = [...vs].sort((a, b) => a.wr - b.wr).slice(0, 8);
-    chosen = new Set(byGames(r.ks).slice(0, ROWS).map((x) => Number(x.k)));
-    const items = byGames(r.it).filter((x) => dd.items[x.k]?.done).slice(0, 10);
+    pick = {};
+    const items = byGames(r.it).filter((x) => dd.items[x.k]?.done).slice(0, 6);
     const clears = [
       ["All clears", clearStats(r.clr)],
       ["Red buff start", clearStats(r.clr, (start) => start === "red")],
@@ -604,9 +639,9 @@ async function viewChampion(slug, params) {
     const clearAll = clears[0][1];
 
     // Splits were added later than win rates, so divide by the games that have them.
-    const pickRows = (list, games, cell, wide) => list.length
-      ? `<div class="hlist">${list.map((x) => `<div class="hrow irow ${wide ? "wide" : ""}" data-tip="${num(x.g)} games">${cell(x.k)}
-          <span class="track"><i style="width:${(x.g / games) * 100}%"></i></span><span class="val">${pct(x.g / games, 0)}</span><span class="val">${wrText(x.w, x.g)}</span></div>`).join("")}</div>`
+    const pickRows = (list, games, label, cell, wide) => list.length
+      ? `<div class="hlist"><div class="hrow irow colhead ${wide ? "wide" : ""}">${wide ? "" : "<span></span>"}<span>${label}</span><span></span><span>Pick</span><span>Win</span></div>${common(list, games).map((x) => `<div class="hrow irow ${wide ? "wide" : ""}" data-tip="${num(x.g)} games">${cell(x.k)}
+          <span class="track"><i style="width:${(x.g / games) * 100}%"></i></span><b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>`
       : `<p class="empty">Not enough games yet.</p>`;
     const matchups = (list) => list.length
       ? `<div class="hlist">${list.map((x) => `<a class="hrow" href="${champLink(x.cid, role)}">${champImg(x.cid)}<span class="n">${esc(champ(x.cid).name)}<small>${num(x.g)} games</small></span>${wrBar(x.w, x.g)}<span class="val">${pct(x.wr)}</span></a>`).join("")}</div>`
@@ -617,87 +652,100 @@ async function viewChampion(slug, params) {
     }).join("");
 
     $("#cbody").innerHTML = `
-      <h2 class="sec">Build</h2>
-      <div class="card gap"><h2>Runes</h2>${runeStats(r)}</div>
-      <div class="card gap"><h2>Builds by primary rune</h2><div id="build">${buildRows(r, chosen)}</div></div>
-      <div class="grid2">
-        <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
-        <div class="card"><h2>Items <span class="muted">in the final build, with win rate</span></h2>${pickRows(items, r.games, (k) => `${itemImg(k)}<span class="n">${esc(dd.items[k]?.name || k)}</span>`)}</div>
-      </div>
-      <div class="grid2">
-        <div class="card"><h2>Starting items <span class="muted">share of games, win rate</span></h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
-        <div class="card"><h2>Summoner spells <span class="muted">share of games, win rate</span></h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
-      </div>
-
-      <h2 class="sec">Matchups and win conditions</h2>
-      <div class="grid2">
-        <div class="card"><h2>Best lane matchups</h2>${matchups(best)}</div>
-        <div class="card"><h2>Worst lane matchups</h2>${matchups(worst)}</div>
-      </div>
-      <div class="grid2">
-        <div class="card"><h2>Win rate by game length <span class="muted">minutes</span></h2>${lengthChart(r.len)}</div>
-        <div class="stack"><div class="card"><h2>Win rate by side</h2><div class="hlist">${sides}</div></div>
-          <div class="card"><h2>Damage type</h2>${damageBar(d)}</div></div>
+      <div data-panel="build">
+        ${legend()}
+        <div class="card gap"><h2>Runes</h2><div id="runes">${runePairs(r).length ? runeCard(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
+        <div class="grid-build">
+          <div class="card" id="items">${itemCard(r)}</div>
+          <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
+        </div>
+        <div class="grid3">
+          <div class="card"><h2>Items <span class="muted">in the final build</span></h2>${pickRows(items, r.games, "Item", (k) => `${itemImg(k)}<span class="n">${esc(dd.items[k]?.name || k)}</span>`)}</div>
+          <div class="card"><h2>Starting items</h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, "Items", (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
+          <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
+        </div>
       </div>
 
-      ${role === "JUNGLE" ? `<h2 class="sec">Jungle</h2>
-      <div class="stats">
-        ${statTile("Fastest first clear", clock(clearAll.fastest))}
-        ${statTile("Average first clear", clock(clearAll.avg), `${num(clearAll.n)} clears`)}
-        ${statTile("Jungle CS by 10 min", fix(d.jg10), Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "", place("jg10"))}
-        ${statTile("Own jungle CS per minute", fix(d.ownJg), "", place("ownJg"))}
-        ${statTile("Enemy jungle CS", fix(d.enemyJg), "per game", place("enemyJg"))}
-        ${statTile("Scuttles", fix(d.scuttles), "per game", place("scuttles"))}
-      </div>
-      <div class="card gap"><h2>First clear times</h2>${clearAll.n ? `<div class="split">${clearChart(r.clr, clearAll)}<div class="scroll"><table>
-        <thead><tr><th class="l">Start</th><th>Fastest</th><th>Average</th><th>Clears</th><th>Win rate</th></tr></thead>
-        <tbody>${clears.map(([label, x]) => `<tr class="${x.n < 30 ? "low" : ""}"><td class="l">${label}</td><td>${clock(x.fastest)}</td><td>${clock(x.avg)}</td><td class="muted">${num(x.n)}</td><td>${x.n ? wrFull(x.w, x.n) : "–"}</td></tr>`).join("")}</tbody></table></div></div>`
-        : `<p class="empty">No clears measured yet.</p>`}
-      <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div>` : ""}
-
-      <h2 class="sec">Performance</h2>
-      ${self ? `<p class="lead">The line under each number runs from the lowest to the highest ${roleName.toLowerCase()} pick. The dot is ${esc(c.name)}.</p>` : ""}
-      <div class="stats">
-        ${statTile("KDA", fix(d.kda, 2), `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`, place("kda"))}
-        ${statTile("Kill participation", perc(d.kp), "", place("kp"))}
-        ${statTile("CS per minute", fix(d.csm), "", place("csm"))}
-        ${statTile("CS at 10 min", fix(d.cs10), `${signed(d.diff10, 1)} vs opponent`, place("cs10"))}
-        ${statTile("Gold per minute", int(d.gpm), "", place("gpm"))}
-        ${statTile("Gold vs lane opponent", signed(d.gd), "end of game", place("gd"))}
-        ${statTile("Damage taken per minute", int(d.tpm), "", place("tpm"))}
-        ${statTile("Vision per minute", fix(d.vpm, 2), "", place("vpm"))}
-        ${statTile("First blood", perc(d.fb), "kill or assist", place("fb"))}
-        ${statTile("Average game", mmss(d.len), "", place("len"))}
+      <div data-panel="matchups">
+        <div class="grid3">
+          <div class="card"><h2>Best lane matchups</h2>${matchups(best)}</div>
+          <div class="card"><h2>Worst lane matchups</h2>${matchups(worst)}</div>
+          <div class="stack"><div class="card"><h2>Win rate by game length <span class="muted">minutes</span></h2>${lengthChart(r.len)}</div>
+            <div class="card"><h2>Win rate by side</h2><div class="hlist">${sides}</div></div></div>
+        </div>
+        <p class="muted note">Matchups need at least ${minVs} games. ± is the 95% margin of error.</p>
       </div>
 
-      <h2 class="sec">Damage</h2>
-      <div class="stats">
-        ${statTile("Damage per minute", int(d.dpm), `${perc(d.share)} of team`, place("dpm"))}
-        ${statTile("Damage per game", int(d.dpgame), "", place("dpgame"))}
-        ${statTile("Damage per gold", fix(d.dpg, 2), "", place("dpg"))}
-        ${statTile("Damage per death", int(d.dpd), "", place("dpd"))}
-        ${statTile("Objective damage per minute", int(d.opm), `${int(d.bpm)} to buildings`, place("opm"))}
-        ${statTile("Mitigated per minute", int(d.mpm), "", place("mpm"))}
-        ${statTile("Ally heal + shield per minute", int(d.hpm), "", place("hpm"))}
-        ${statTile("Crowd control", `${fix(d.ccm)}s`, "per minute", place("ccm"))}
-      </div>
-      <p class="muted" style="font-size:12px">Matchups need at least ${minVs} games. ± is the 95% margin of error.${freshness()}</p>`;
+      ${role === "JUNGLE" ? `<div data-panel="jungle">
+        <div class="card gap"><h2>First clear times</h2>${clearAll.n ? `<div class="split">${clearChart(r.clr, clearAll)}<div class="scroll"><table>
+          <thead><tr><th class="l">Start</th><th>Fastest</th><th>Average</th><th>Clears</th><th>Win rate</th></tr></thead>
+          <tbody>${clears.map(([label, x]) => `<tr class="${x.n < 30 ? "low" : ""}"><td class="l">${label}</td><td>${clock(x.fastest)}</td><td>${clock(x.avg)}</td><td class="muted">${num(x.n)}</td><td>${x.n ? wrFull(x.w, x.n) : "–"}</td></tr>`).join("")}</tbody></table></div></div>`
+          : `<p class="empty">No clears measured yet.</p>`}
+        <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div>
+        <div class="stats">
+          ${statTile("Jungle CS by 10 min", fix(d.jg10), Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "")}
+          ${statTile("Own jungle CS", fix(d.ownJg), "per minute")}
+          ${statTile("Enemy jungle CS", fix(d.enemyJg), "per game")}
+          ${statTile("Scuttles", fix(d.scuttles), "per game")}
+        </div>
+      </div>` : ""}
+
+      <div data-panel="stats">
+        <div class="grid3">
+          ${metrics("Fighting", [
+            metric("KDA", fix(d.kda, 2), "kda", `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`),
+            metric("Kill participation", perc(d.kp), "kp"),
+            metric("First blood", perc(d.fb), "fb", "kill or assist"),
+            metric("Damage taken per minute", int(d.tpm), "tpm"),
+            metric("Mitigated per minute", int(d.mpm), "mpm"),
+            metric("Crowd control per minute", `${fix(d.ccm)}s`, "ccm"),
+            metric("Ally heal + shield per minute", int(d.hpm), "hpm"),
+          ])}
+          ${metrics("Economy and vision", [
+            metric("Gold per minute", int(d.gpm), "gpm"),
+            metric("Gold vs lane opponent", signed(d.gd), "gd", "end of game"),
+            metric("CS per minute", fix(d.csm), "csm"),
+            metric("CS at 10 min", fix(d.cs10), "cs10", `${signed(d.diff10, 1)} vs opponent`),
+            metric("Vision per minute", fix(d.vpm, 2), "vpm"),
+            metric("Average game", mmss(d.len), "len"),
+          ])}
+          ${metrics("Damage", [
+            metric("Damage per minute", int(d.dpm), "dpm", `${perc(d.share)} of team`),
+            metric("Damage per game", int(d.dpgame), "dpgame"),
+            metric("Damage per gold", fix(d.dpg, 2), "dpg"),
+            metric("Damage per death", int(d.dpd), "dpd"),
+            metric("Objective damage per minute", int(d.opm), "opm", `${int(d.bpm)} to buildings`),
+            `<div class="dtype"><span class="k">Damage type</span>${damageBar(d)}</div>`,
+          ])}
+        </div>
+        ${self ? `<p class="muted note">Each line runs from the lowest to the highest ${roleName.toLowerCase()} pick; the dot is ${esc(c.name)}. #1 is the highest number, which isn't always best.${freshness()}</p>` : ""}
+      </div>`;
+    showTab();
   };
 
   $("#cbody").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-ks]");
+    const b = e.target.closest("button[data-pair]") || e.target.closest("button[data-ks]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
-    const ks = Number(b.dataset.ks);
-    if (!chosen.delete(ks)) chosen.add(ks);
-    $("#build").innerHTML = buildRows(r, chosen);
+    pick = b.dataset.pair ? { pair: b.dataset.pair } : { ...pick, keystone: Number(b.dataset.ks) };
+    const focus = b.dataset.pair ? `button[data-pair="${b.dataset.pair}"]` : `button[data-ks="${b.dataset.ks}"]`;
+    $("#runes").innerHTML = runeCard(r, pick);
+    $("#items").innerHTML = itemCard(r);
+    $(focus)?.focus(); // the clicked button was drawn again
+  });
+  $("#sections").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tab]");
+    if (!b) return;
+    tab = b.dataset.tab;
+    remember();
+    showTab();
   });
   $("#croles").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-r]");
     if (!b) return;
     role = b.dataset.r;
-    history.replaceState(null, "", `#/champion/${c.id}?role=${role}`);
     draw();
+    remember();
   });
   bindControls(load);
   await load();

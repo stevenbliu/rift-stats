@@ -109,6 +109,7 @@ const $ = (page: Page, sel: string): El => {
   return el;
 };
 const text = (page: Page) => $(page, "#view").textContent.replace(/\s+/g, " ").trim();
+const tabs = (page: Page) => page.querySelectorAll("#sections button").map((b) => b.textContent);
 const heads = (page: Page) => page.querySelectorAll("h2").map((h) => h.textContent);
 
 /** Nothing failed, nothing is still loading, and no missing value leaked into the page. */
@@ -226,33 +227,96 @@ describe("champion page", () => {
     const page = await open("#/champion/LeeSin?role=JUNGLE", { width });
     ok(page);
     expect(page.title).toBe("Lee Sin · Rift Stats");
-    expect(heads(page)).toEqual(expect.arrayContaining(["Build", "Runes", "Skill order", "Jungle", "First clear times", "Performance", "Damage"]));
+    expect(heads(page)).toEqual(expect.arrayContaining(["Runes", "Skill order", "First clear times", "Fighting", "Damage"]));
+    expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
-    for (const sel of [".runegrid .rune", ".buildrow .tree .node", ".skills td.on", ".maxes .seq", ".hrow", ".pos", "#headline .grade"]) $(page, sel);
+    for (const sel of [".runegrid .rune", "#items .tree .node", ".skills td.on", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
     expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
-    expect(page.querySelectorAll(".stat .v").map((v) => v.textContent)).not.toContain("–");
+    for (const sel of [".stat .v", ".mrow .v"]) expect(page.querySelectorAll(sel).map((v) => v.textContent)).not.toContain("–");
   });
 
   it("shows a laner without the jungle part, and switches role", async () => {
     const page = await open("#/champion/leesin?role=TOP");
     ok(page);
-    expect(heads(page)).not.toContain("Jungle");
+    expect(tabs(page)).not.toContain("Jungle");
     $(page, 'button[data-r="JUNGLE"]').click();
     ok(page);
-    expect(heads(page)).toContain("Jungle");
+    expect(tabs(page)).toContain("Jungle");
     expect(page.location.hash).toBe("#/champion/LeeSin?role=JUNGLE");
   });
 
-  it("adds and removes build rows", async () => {
-    const page = await open("#/champion/Ahri");
-    const rows = () => page.querySelectorAll(".buildrow").length;
-    expect(rows()).toBe(2);
-    $(page, 'button[data-ks="8001"]').click();
+  it("shows one section at a time, and keeps it in the link", async () => {
+    const page = await open("#/champion/LeeSin?role=JUNGLE");
+    const shown = () => page.querySelectorAll("[data-panel]").filter((x) => !x.hidden).map((x) => x.dataset.panel);
+    expect(shown()).toEqual(["build"]);
+    for (const tab of ["matchups", "jungle", "stats"]) {
+      $(page, `button[data-tab="${tab}"]`).click();
+      ok(page);
+      expect(shown()).toEqual([tab]);
+      expect(page.querySelectorAll("#sections button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.tab)).toEqual([tab]);
+      expect(page.location.hash).toBe(`#/champion/LeeSin?role=JUNGLE&tab=${tab}`);
+    }
+    await page.go("#/champion/LeeSin?role=JUNGLE&tab=jungle");
+    expect(shown()).toEqual(["jungle"]);
+    $(page, 'button[data-r="TOP"]').click(); // has no jungle section
+    expect(shown()).toEqual(["build"]);
+    expect(page.location.hash).toBe("#/champion/LeeSin?role=TOP");
+    await page.go("#/champion/LeeSin?role=TOP&tab=nonsense");
     ok(page);
-    expect(rows()).toBe(1);
+    expect(shown()).toEqual(["build"]);
+  });
+
+  it("shows runes for the chosen pair of trees", async () => {
+    const page = await open("#/champion/Ahri");
+    const pairs = () => page.querySelectorAll("button[data-pair]").map((b) => b.textContent.replace(/\s+/g, " ").trim());
+    expect(pairs()).toEqual(["Precision+ Domination89%53%", "Domination+ Precision11%60%"]); // 40 and 5 pages
+    const rune = (id: number) => page.querySelectorAll(".rune").find((x) => x.querySelectorAll("img").some((i) => i.getAttribute("title") === `Rune ${id}`))?.textContent;
+    expect(rune(8011)).toBe("100%53%"); // of the 40, not of every game
+    expect(rune(8012)).toBe("0%–");
+    expect(rune(8101)).toBeUndefined(); // a secondary tree has no keystone
+    expect($(page, "#items h2").textContent).toContain("Rune 8001");
+    $(page, 'button[data-pair="8100-8000"]').click();
+    ok(page);
+    expect($(page, 'button[data-pair="8100-8000"]').getAttribute("aria-pressed")).toBe("true");
+    expect(rune(8102)).toBe("100%60%");
+    expect($(page, "#items h2").textContent).toContain("Rune 8102");
     $(page, 'button[data-ks="8102"]').click();
     ok(page);
-    expect(text(page)).toContain("Pick a keystone above");
+    expect($(page, 'button[data-ks="8102"]').getAttribute("aria-pressed")).toBe("true");
+    expect($(page, 'button[data-pair="8100-8000"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("switches keystone inside a pair", async () => {
+    const c = full(100, false);
+    c.d.pg = { "8001-8011-8021-8031|8111-8121": pair(40), "8002-8011-8021-8031|8111-8121": pair(30), "8001-8011-8021-8031|9991-9992": pair(5) };
+    c.d.path = { "8001|3006": pair(30), "8002|3031": pair(25) };
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    expect(page.querySelectorAll("button[data-pair]").length).toBe(1); // trees newer than Data Dragon are left out
+    expect($(page, "#items .node").dataset.tip).toContain("Boots");
+    $(page, 'button[data-ks="8002"]').click();
+    ok(page);
+    expect($(page, "#items h2").textContent).toContain("Rune 8002");
+    expect($(page, "#items .node").dataset.tip).toContain("Edge");
+  });
+
+  it("shows stat shards with icons", async () => {
+    const page = await open("#/champion/Ahri");
+    const icons = page.querySelectorAll(".rune img").map((i) => i.getAttribute("src")!).filter((x) => x.includes("StatMods"));
+    expect(icons.length).toBe(9);
+    expect(icons).toContain("https://ddragon.leagueoflegends.com/cdn/img/perk-images/StatMods/StatModsAdaptiveForceIcon.png");
+  });
+
+  it("sends every stored rune page", async () => {
+    const c = full(200, false);
+    c.d.pg = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`8001-8011-8021-8031|8111-8${200 + i}`, pair(2)]));
+    const other = full(200, false);
+    other.d.pg = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`8001-8011-8021-8031|8111-8${300 + i}`, pair(2)]));
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c, "MIDDLE|CHALLENGER": other } });
+    const r = (await (await handleApi(new Request("http://x/api/champion?id=103"), env)).json()) as any;
+    expect(Object.keys(r.roles[0].pg).length).toBe(80);
   });
 
   it("escapes names from Data Dragon", async () => {
@@ -288,7 +352,7 @@ describe("champion page", () => {
     override = (url) => (url.startsWith("/api/champions") ? Response.json({}, { status: 500 }) : undefined);
     const page = await open("#/champion/Ahri");
     ok(page);
-    expect(heads(page)).toContain("Performance");
+    expect(heads(page)).toContain("Fighting");
   });
 
   it("reloads for another rank", async () => {
