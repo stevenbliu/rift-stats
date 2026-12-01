@@ -8,6 +8,7 @@
     "db:migrate:local": "wrangler d1 migrations apply rift-stats --local",
     "db:migrate:remote": "wrangler d1 migrations apply rift-stats --remote",
     "sample": "node --experimental-strip-types scripts/sample-data.mjs && wrangler d1 execute rift-stats --local --file=sample-data.sql",
+    "sample:old": "node --experimental-strip-types scripts/sample-data.mjs --old && wrangler d1 execute rift-stats --local --file=sample-data.sql",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit && vitest run",
     "deploy:ci": "wrangler d1 migrations apply rift-stats --remote && wrangler deploy",

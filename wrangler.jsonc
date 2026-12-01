@@ -34,8 +34,8 @@
     "RIOT_CALLS_PER_2MIN": "80",
     // Share of calls that may go to match timelines, for item and skill order and jungle clears. "0" turns them off.
     "TIMELINE_SHARE": "0.35",
-    // How often each server's totals are saved. Each save is up to ~170 D1 row writes (one per champion),
-    // so 6 servers every 30 minutes is at most ~50k a day of the free 100k.
+    // How often all servers' totals are saved, together. Each save is up to ~185 D1 row writes (one per champion and
+    // two per server), so every 30 minutes is ~9k a day of the free 100k. Every 5 minutes would be ~53k.
     "FLUSH_MINUTES": "30"
   },
 

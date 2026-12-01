@@ -17,15 +17,22 @@ One Cloudflare Worker does everything:
 | `src/api.ts` | `/api/*` routes: tier list, champion detail, player lookup, status. |
 | `src/crawler.ts` | Runs inside a Durable Object that ticks every 8 seconds. Walks each server's Master+ ladder from the top, fetches those players' ranked games, adds them up in memory and saves in batches. |
 | `src/stats.ts` | Pure logic: match JSON to stat rows, merging totals. |
-| D1 (SQLite) | Running totals per patch, server and champion (split by role and tier), crawler progress, response cache. |
+| `src/pack.ts` | How a champion is stored: one compressed row per patch, with every server and rank in it. |
+| D1 (SQLite) | Running totals per patch and champion (split by role, server and tier), crawler progress, response cache. |
 
 It crawls **Master and above** on the servers in `CRAWL_PLATFORMS` (KR, EUW, NA, EUNE, BR, VN). On each server it visits the highest-LP Challenger who is due and works down: Challengers every 2 hours, Grandmasters every 4, the top 1,000 Masters every 12. Master is only reached once everyone above is done. A match's rank is the rank of the ladder player it was found through, which is an approximation. Games from before the newest patch are skipped. China isn't available through Riot's public API.
 
-**Item order and skill order** (`src/build.ts`) and **jungle clear times** (`src/clear.ts`) come from match timelines, which get up to `TIMELINE_SHARE` of calls (35%) until the champions in a match have 300 each on that server and patch. Rare item paths and rune pages are dropped when a champion's row is saved, so the database stays small. Riot doesn't record camp kills, so a clear is the exact moment a jungler reaches level 4 (by 4:00), confirmed by 24+ jungle CS and no lane CS in the next once-a-minute snapshot, with no kill, assist or death before it. The starting buff is where they stood in the 1:00 snapshot.
+**Item order and skill order** (`src/build.ts`) and **jungle clear times** (`src/clear.ts`) come from match timelines, which get up to `TIMELINE_SHARE` of calls (35%) until the champions in a match have 300 each on that server and patch. Rare item paths, rune pages and starting items are dropped when a champion's row is saved, so the database stays small. An entry stays while it is among the most common (400 paths, 40 pages, 20 starts) of any one server and rank, and then keeps its numbers for all of them, so small servers' builds aren't crowded out. Riot doesn't record camp kills, so a clear is the exact moment a jungler reaches level 4 (by 4:00), confirmed by 24+ jungle CS and no lane CS in the next once-a-minute snapshot, with no kill, assist or death before it. The starting buff is where they stood in the 1:00 snapshot.
+
+### Storage
+`champ_packed` has one row per patch and champion: gzip-compressed JSON, kept as base64 text because D1 sends binary values as lists of numbers (about 3.6 characters a byte instead of 1.33). Within a role, each detail key is stored once with a flat list of `[cell, games, wins]`, where a cell is one server and rank, so every page still filters by both. Item paths are a tree. The sample patch takes 1.9 MB in 173 rows; a row per server took 12.4 MB in 1,038.
+
+`champ_data` is that older layout. The first start after `migrations/0003_champ_packed.sql` copies it over, 30 champions per tick (about 10 seconds' work in all), and crawls nothing until that's done; pages read `champ_data` meanwhile. The previous version may keep saving during the copy: the last step then starts over. Once `meta.champ_layout` is set, a trigger refuses saves to `champ_data`, so a late one can't lose games. `champ_data` itself is left as it was. Rolling the code back therefore also needs `DELETE FROM meta WHERE key = 'champ_layout'`; games collected since the move are then missing until they are refetched, and those already marked as counted stay missing.
 
 ### Free-tier budget
 - **Riot:** limits are per region, so the crawler spends up to `RIOT_CALLS_PER_2MIN` (80 of a dev or personal key's 100) in each of four regions at once: up to 160 calls a minute, minus ladder and player visits. The rest is left for player lookups.
-- **D1:** matches are added up in memory and each server is saved every `FLUSH_MINUTES`. A save is one write per champion played (about 170) whether it covers 10 matches or 1,000: at most ~50k of the free 100k row writes a day. Totals and progress are saved in one transaction, so a restart refetches at most that window and never double-counts.
+- **D1:** matches are added up in memory and all servers are saved together every `FLUSH_MINUTES`. A save is one write per champion played plus two per server (185 for six servers), whether it covers 10 matches or 10,000: about 9k of the free 100k row writes a day at 30 minutes, 53k at 5. Totals and progress are saved in one transaction, so a restart refetches at most that window and never double-counts.
+- **CPU and memory:** a full save (read, decompress, merge, compress, write) takes 1.2 to 2 seconds, measured in the local Workers runtime with every champion played on all six servers, against a limit of 30 seconds. It adds under 20 MB, of which about 2 MB is kept, against 128 MB.
 - **Durable Object:** one object, always in memory: about 11,000 of the free 13,000 GB-s a day, and 10,800 of the free 100,000 requests.
 - On a 429 the crawler backs off from that region for as long as Riot's `Retry-After` header says.
 - If Riot rejects the key, the crawler pauses for an hour at a time, the site shows a banner and `/api/status` reports `key_rejected`. Replacing the key (`npx wrangler secret put RIOT_API_KEY`) resumes it within a minute. Dev keys expire every 24 hours, so round-the-clock crawling needs a personal or production key.
@@ -37,7 +44,7 @@ It crawls **Master and above** on the servers in `CRAWL_PLATFORMS` (KR, EUW, NA,
 ```bash
 npm install
 npx wrangler d1 migrations apply rift-stats --local
-npm run sample   # fake champion stats so pages have something to show
+npm run sample   # fake champion stats so pages have something to show (sample:old fills the older layout)
 npm run dev      # http://localhost:8787
 ```
 
@@ -50,6 +57,8 @@ While `npm run dev` is running, start the crawler with:
 ```bash
 curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
 ```
+
+To try the move from the older layout on a local copy, run `npm run sample:old`, then `npx wrangler dev --test-scheduled --var RIOT_API_KEY:test --var CRAWL_PLATFORMS:none` and the same `curl`. The crawler copies the rows and, with no servers to crawl, never calls Riot.
 
 > **Windows:** if local D1 commands fail with "internal error", the project path is probably too long (Windows' 260-character limit). Move the project to a shorter path, or add `--persist-to C:/rs-state` to the `wrangler d1` and `wrangler dev` commands.
 
@@ -82,7 +91,7 @@ Cloudflare Workers Builds watches `main`: every push runs the checks, applies ne
 - Build watch paths, exclude: `*.md`, `test/*`
 - API token: create a new one (it needs D1 Edit for migrations, which the generated token includes)
 
-A deploy restarts the crawler, which refetches matches it hadn't saved yet (up to `FLUSH_MINUTES`). Secrets such as `RIOT_API_KEY` stay on the Worker and are not part of a deploy.
+A deploy restarts the crawler, which refetches matches it hadn't saved yet (up to `FLUSH_MINUTES` worth). Secrets such as `RIOT_API_KEY` stay on the Worker and are not part of a deploy.
 
 Before going public, register your product on the Riot developer portal and apply for a production key. Keep the Riot disclaimer in the footer.
 

@@ -3,7 +3,15 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
-- [ ] **Store each champion once per patch, keeping both filters.** (Branch: `todo/storage`)
+- [ ] **Store each champion once per patch, keeping both filters.** (Branch: `todo/storage`) **In progress**: built and tested, waiting on the two points under "Left".
+  - **Left:** (1) Look at the sample site in both themes and at phone width; the preview server was declined on 2026-11-30, so no page has been seen. Also try the local move in README ("Run locally") in `wrangler dev`; it was run in tests and in the local Workers runtime only. (2) Steven's answers to the questions below.
+  - **Compared with `main`'s code** (16,704 answers: all 173 champions and the champion list, one patch and two, every server and rank filter): 14,320 the same. The other 2,384 differ only in which of several equally rare entries make the display limit (1,000 paths, 60 rune pages); no number changed. Ties used to go by the order things were saved, which the new layout doesn't keep, so they now go by name. Object keys can also come in another order, which affects ties only.
+  - **Measured** (local Workers runtime, sample patch, 173 champions on 6 servers, 5 and 30 new games each per server): decompress 0.23 s, merge and trim 0.2 to 0.4 s, compress 0.7 to 1.0 s; whole save 1.5 and 2.0 s. With synthetic patches of 1,500 and 6,000 games per champion and server, 1.2 to 1.6 s and 3.0 MB. Memory: 2 MB live, 17 MB with garbage. 185 row writes and 21 to 24 D1 statements per save. Cloudflare's machines may be slower.
+  - **Size:** 12.4 MB → 1.9 MB as base64 text (1.45 MB compressed), largest row 40 KB of D1's 2 MB. Binding: for a 10.4 KB value, base64 13.8 KB, hex 20.7 KB, BLOB 37.1 KB (D1 sends and returns a list of numbers).
+  - **Proposed: save every 5 minutes** (53k row writes a day, under 10 minutes of CPU). `FLUSH_MINUTES` is unchanged.
+  - **Question: rare paths.** Where a server and rank already has 400 paths, a new one is dropped at each save before it can grow. That was already so, but saving 6 times as often drops more of them. Raise the limit (cheap now), or leave it?
+  - **Question: ties.** Is the tie change above fine, given "API responses must not change"?
+  - **Question: rolling back.** After the move the old code can't save until `meta.champ_layout` is deleted, and games collected since would be lost to it. OK, or should the trigger go?
   - Layout: one row per (patch, champion), gzip-compressed JSON. Per role: each detail key (item, rune, matchup, clear, path...) stored once with a flat list of `[cell, games, wins]`, where a cell is a server and rank. Item paths are a tree, so shared starts are stored once. Basic numbers and metrics stay per cell.
   - **Rank and server filters must keep working for everything, including builds.** API responses must not change; compare them against the old layout over the sample data for every filter combination.
   - Measured on the sample patch (173 champions, 6 servers, 1,038 rows): 11.8 MB now, about 1.4 MB this way, 173 row writes per full save.
