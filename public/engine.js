@@ -297,6 +297,7 @@ export function computeStats(build, data) {
     epics: owned.filter((id) => data.items[id].epic && !data.items[id].into).length,
   };
   for (const id of owned) for (const [k, v] of Object.entries(data.items[id].stats)) b.add(k, v);
+  for (const [k, v] of Object.entries(build.extra ?? {})) b.add(k, v); // set by hand: buffs from abilities, allies, dragons
   for (const id of build.shards ?? []) SHARDS[id]?.[1](b, data.shards[id]?.vals ?? {});
   const effects = effectsOf(build, data);
   for (const f of effects) f.rule.stats?.(b, f);
@@ -362,7 +363,8 @@ export function plainTarget(t, hpPct = 100) {
  * Play a sequence of actions on a target. s: {
  *   build, data, target (from computeStats or plainTarget, with kind: "champion" | "dummy" | "camp" | "dragon" | "epic" | "minion"),
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
- *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks }
+ *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
+ *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, left, time, notes }
  */
 export function simulate(s) {
@@ -423,6 +425,7 @@ export function simulate(s) {
     if (c.auto && typeof opt[key] !== "number") opt[key] = 0;
   }
   sim.recompute();
+  for (const k of ["armor", "mr"]) { sim.cut[k].hand = s.reduce?.[k] ?? 0; sim.flatCut[k].hand = s.reduce?.[`${k}Flat`] ?? 0; }
 
   // Parts that count on one attack only (once), or on the attacks after a cast (after: how many, max: saved up at most).
   const charges = new Map(), charged = new Map();

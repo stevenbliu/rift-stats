@@ -47,6 +47,13 @@ describe("stats", () => {
     expect(stats({ items: [3, 4] }).armorPen.total).toBeCloseTo(0.44, 6);
     expect(E.cooldown(10, stats({ items: [5] }).haste.total)).toBe(8);
   });
+  it("adds extra stats by hand, before what depends on them", () => {
+    const s = stats({ extra: { ad: 25, as: 0.5, hp: 100, crit: 0.1 } });
+    expect(s.ad).toEqual({ total: 85, base: 60, bonus: 25 });
+    expect([s.as.total, s.hp.total, s.crit.total]).toEqual([expect.closeTo(0.9, 6), 700, 0.1]);
+    const rabadon = E.computeStats(build({ items: [3089], extra: { ap: 100 } }), data);
+    expect(rabadon.ap.total).toBeCloseTo((items[3089].stats.ap + 100) * (1 + items[3089].vals.APAmp), 6);
+  });
   it("splits base and bonus", () => expect(stats({ items: [1] }).ad).toEqual({ total: 100, base: 60, bonus: 40 }));
 });
 
@@ -76,6 +83,14 @@ describe("a fight", () => {
     expect(fight(["A"], { build: b, crits: "always" }).total).toBeCloseTo(60, 6);
   });
   it("penetrates", () => expect(fight(["A"], { build: { items: [3] } }).total).toBeCloseTo(60 * (100 / (100 + 100 * 0.7 - 10)), 6));
+  it("takes reductions on the target and changed damage into account", () => {
+    const f = (o: object) => E.simulate({ build: build(), data: made, target: E.plainTarget({ hp: 10000, armor: 100, mr: 50 }), actions: ["A"], ranks: {}, parts: {}, onHit: {}, stacks: {}, ...o });
+    expect(f({ reduce: { armor: 0.5 } }).total).toBeCloseTo(40, 6);
+    expect(f({ reduce: { armorFlat: 100 } }).total).toBeCloseTo(60, 6);
+    expect(f({ reduce: { mr: 0.5 } }).total).toBeCloseTo(30, 6);
+    expect(f({ amps: [0.1, -0.2] }).total).toBeCloseTo(30 * 1.1 * 0.8, 6);
+    expect(f({ reduce: { armor: 0.5 } }).resists.armor).toBeCloseTo(50, 6);
+  });
   it("casts with parts, counts them and adds on-hit damage", () => {
     const part = (type: string, e: any, o: object = {}) => ({ type, terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0, ...o });
     const parts = { Q: [part("magic", ["rank", 100, 200]), part("true", 10, { times: 3 }), part("heal", 50), part("physical", 20, { on: "attack" })] };

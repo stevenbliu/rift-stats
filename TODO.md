@@ -13,11 +13,13 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 ### Damage calculator
 Built on branch `todo/calculator` (on top of `todo/champion-page`), live since 2026-11-30: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update.
 - [ ] **Check against the game.** None of it has been compared with the practice tool. Record numbers for a few champions, items and targets, and turn them into tests. First: monster armor and magic resist (dragons and Baron all say 34/32, which looks like a placeholder; monsters also grow during a game, and the page shows starting values), the attack speed cap (3), lethality as flat penetration at every level, and whether damage increases multiply or add up.
-- [ ] **Correct ability parts by hand.** How often a part hits, and whether per cast or per attack, is guessed from the wording; `public/labels.js` corrects about 15 champions. Most-played champions first.
+- [x] **Correct ability parts by hand.** Every champion's parts were read through on 2026-12-01: about 90 champions are labelled in `public/labels.js`, and the reader itself handles other forms, ranges, next attacks and sentences about minions. Checked against the texts, not in the game.
+- [ ] Situational counts left at a plain default: Kalista E spears, Twitch E stacks, Gwen Q snips, Rumble and Viktor R seconds, Kai'Sa's per-stack damage, abilities used up to three times that give one passive charge (Riven Q). They could follow the combo instead.
 - [x] **Attacks that deal different damage.** Any part can be set to "instead of attack damage"; Jinx's rockets are labelled so, off until you set the count to 1. Crits multiply it like a normal attack.
-- [ ] Label more of them (Ashe Q, Azir W, Graves): each needs its own rule for crits or on-hits.
-- [ ] **Stat changes from abilities** (attack speed, AD, armor, shreds such as Jinx's passive or Nasus E) aren't applied.
-- [ ] **Allies' and targets' effects.** A target's items count for stats only; no runes on the target, no buffs from an ally (Lulu, Nami, Ardent on someone else), no dragon or Baron buffs.
+- [x] Ashe Q (off until set to 1), Azir W (counts as an ability: no crits, on-hits only if ticked), Graves (four bullets, six on a crit), Sylas and Galio passives. Not certain: whether Azir's soldiers apply on-hits, and Ashe's own crit rule with "always" or "never".
+- [x] **Stat changes by hand.** "Extra buffs and debuffs" adds stats, target reductions and a damage change; saved in the link. Not checked visually.
+- [ ] **Stat changes from abilities** (attack speed, AD, armor, shreds such as Jinx's passive or Nasus E) still have to be typed in there. Working them out per champion needs labels.
+- [ ] **Allies' and targets' effects.** A target's items count for stats only; no runes on the target, buffs from an ally (Lulu, Nami, Ardent on someone else), dragons and Baron have to be typed into "Extra buffs and debuffs".
 - [ ] **Level 18+.** Formulas past level 18 aren't known, so levels stop there.
 - [ ] **Missing effects.** Guinsoo's third hit, Bastion-type repeated on-hits, Endless Hunger's haste, Stormrazor-type storms and the others the page lists under "What's not included".
 - [ ] **Compare two builds** side by side, and damage over time (per second against a target until it dies).

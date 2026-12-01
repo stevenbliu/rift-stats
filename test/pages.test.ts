@@ -606,6 +606,34 @@ describe("calculator", () => {
     $(page, '[data-take="0"]').click(); ok(page);
   });
 
+  it("offers a part's own rule for which attacks count, and every attack", async () => {
+    const page = await open("#/calculator?c=XinZhao&l=11"); // Q: the next 3 attacks
+    const rules = () => $(page, '[data-when="Q:0"]').querySelectorAll("option").map((o: any) => o.textContent);
+    expect(rules()).toEqual(["per cast", "3 attacks after each cast", "per attack", "instead of attack damage"]);
+    for (let i = 0; i < 3; i++) $(page, '[data-add="A"]').click();
+    const before = total(page);
+    set(page, '[data-when="Q:0"]', "all"); ok(page);
+    expect(total(page)).toBeGreaterThan(before);
+    set(page, '[data-when="Q:0"]', "attack"); ok(page);
+    expect(total(page)).toBe(before);
+  });
+
+  it("adds stats and reductions by hand, and keeps them in the address", async () => {
+    const page = await open(HASH);
+    let before = total(page);
+    for (const [sel, v] of [['[data-extra="ad"]', 50], ['[data-reduce="armor"]', 40], ['[data-reduce="dealt"]', 10]] as [string, number][]) {
+      set(page, sel, v); ok(page);
+      expect(total(page)).toBeGreaterThan(before);
+      before = total(page);
+    }
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(total(again)).toBe(before);
+    set(page, '[data-extra="ad"]', ""); ok(page);
+    expect(total(page)).toBeLessThan(before);
+    ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Jinx", x: { ad: "zz", nope: 5, hp: 1e12 }, d: [1] }))}`));
+  });
+
   it("lets go of the page when leaving", async () => {
     const page = await open(HASH);
     await page.go("#/champion/Ahri");
