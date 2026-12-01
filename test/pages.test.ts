@@ -15,7 +15,7 @@ const PATCH = "16.23";
 const GAME_DATA = new Set(["", "champions/"].flatMap((d) => readdirSync(`public/data/${d}`).map((f) => `/data/${d}${f}`))); // the exact names, as on the live site
 
 // ---- Data Dragon ----
-const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa" };
+const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa", 429: "Kalista" };
 const slug = (id: number | string) => NAMES[id].replace(/[^a-zA-Z]/g, "");
 const item = (name: string, o: object = {}) => ({ name, gold: { total: 3000, purchasable: true }, maps: { 11: true }, ...o });
 const rune = (id: number) => ({ id, name: `Rune ${id}`, icon: `r/${id}.png` });
@@ -616,6 +616,17 @@ describe("calculator", () => {
     expect(total(page)).toBeGreaterThan(before);
     set(page, '[data-when="Q:0"]', "attack"); ok(page);
     expect(total(page)).toBe(before);
+  });
+
+  it("counts stacks from the combo until they're set by hand", async () => {
+    const page = await open("#/calculator?c=Kalista&l=11");
+    const box = () => $(page, '[data-part="E:1"]');
+    expect([box().getAttribute("value"), box().getAttribute("placeholder")]).toEqual(["", "auto"]);
+    const auto = total(page);
+    set(page, '[data-part="E:1"]', 20); ok(page);
+    expect(total(page)).toBeGreaterThan(auto);
+    set(page, '[data-part="E:1"]', ""); ok(page);
+    expect(total(page)).toBe(auto);
   });
 
   it("adds stats and reductions by hand, and keeps them in the address", async () => {

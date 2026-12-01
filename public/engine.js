@@ -451,10 +451,33 @@ export function simulate(s) {
     charged.set(key, ok);
     return ok;
   };
+  // Parts whose count follows the combo (follow): stacks put on the target by attacks and abilities before this one.
+  const marks = new Map();
+  const marked = (key, f) => {
+    const m = marks.get(key);
+    return !m || (f.for && sim.t - m.at > f.for + 1e-9) ? 0 : m.n;
+  };
+  const mark = (from) => {
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
+      const add = p.follow && (from === "A" ? 1 : p.follow.abilities?.[from] ?? 0);
+      if (!add) continue;
+      const key = partKey(slot, p), n = marked(key, p.follow) + add;
+      marks.set(key, { n: p.follow.cycle ? n % p.follow.cycle : Math.min(p.follow.max ?? Infinity, n), at: sim.t });
+    }
+  };
+  /** A part as it counts now: { part, times }. */
+  const now = (slot, p) => {
+    const f = p.follow;
+    if (!f) return { part: p, times: p.times };
+    const n = Math.max(0, marked(partKey(slot, p), f) + (f.plus ?? 0));
+    if (f.term !== undefined) return { part: { ...p, terms: p.terms.map((t, i) => (i === f.term ? { ...t, scale: t.scale * n } : t)) }, times: p.times };
+    if (!f.keep) marks.delete(partKey(slot, p));
+    return { part: p, times: n };
+  };
   const charge = (from) => {
     charged.clear();
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
-      if (p.after && !p.once && (slot === from || slot === "P")) { const key = partKey(slot, p); charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after)); }
+      if (p.after && !p.once && (slot === from || slot === "P")) { const key = partKey(slot, p); charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after * (p.casts?.[from] ?? 1))); }
     }
   };
   const onHits = (share = 1) => {
@@ -462,7 +485,8 @@ export function simulate(s) {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
-      const amount = partAmount(p, sim.x(s.ranks?.[slot] ?? 1)) * p.times * share;
+      const c = now(slot, p);
+      const amount = partAmount(c.part, sim.x(s.ranks?.[slot] ?? 1)) * c.times * share;
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
       else sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
     }
@@ -501,6 +525,7 @@ export function simulate(s) {
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
     onHits();
+    mark("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += 1 / sim.me.as.total;
   };
@@ -517,8 +542,9 @@ export function simulate(s) {
     }
     let first = true;
     for (const p of s.parts?.[slot] ?? []) {
-      if (p.on !== "cast" || !p.times) continue;
-      const amount = partAmount(p, sim.x(rank)) * p.times;
+      const c = p.on === "cast" ? now(slot, p) : null;
+      if (!c?.times) continue;
+      const amount = partAmount(c.part, sim.x(rank)) * c.times;
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
@@ -528,6 +554,7 @@ export function simulate(s) {
     }
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first && s.onHit?.[slot]) onHits();
+    mark(slot);
     sim.t += 0.25;
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */

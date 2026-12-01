@@ -381,6 +381,23 @@ describe("the game data", () => {
     expect(play("Talon", ["A", "A"]).hits.length).toBe(3);
     expect(play("Lux", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.slot === "P").length).toBe(1);
     expect(play("Sylas", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.kind === "attack").map((h: any) => h.type)).toEqual(["physical", "magic", "physical"]);
+    // Stacks put on the target earlier in the combo.
+    const slot = (id: string, s: string, actions: string[], type?: string) => play(id, actions).hits.filter((h: any) => h.slot === s && (!type || h.type === type));
+    const sum = (...a: Parameters<typeof slot>) => slot(...a).reduce((n: number, h: any) => n + h.raw, 0);
+    const spear = 7 + 0.2 * ad("Kalista");
+    for (const [combo, n] of [["E", 0], ["AE", 0], ["AAAE", 2], ["AQAE", 2], ["AAAEE", 2]] as [string, number][]) {
+      const all = sum("Kalista", "E", [...combo]), casts = combo.split("E").length - 1;
+      expect(all - casts * (5 + 0.7 * ad("Kalista")), combo).toBeCloseTo(n * spear, 6);
+    }
+    expect(slot("Kalista", "E", ["A", "A", "wait5", "E"]).length).toBe(1); // the spears are gone
+    for (const [n, stacks] of [[0, 0], [2, 2], [9, 6]]) expect(sum("Twitch", "E", [..."A".repeat(n), "E"]), `${n}`).toBeCloseTo(20 + stacks * 15, 6);
+    expect(sum("Twitch", "E", ["A", "E", "E"])).toBeCloseTo(2 * 35, 6); // stays
+    for (const [n, snips] of [[0, 1], [2, 3], [7, 5]]) expect(sum("Gwen", "Q", [..."A".repeat(n), "Q"]), `${n}`).toBeCloseTo(60 + snips * 10, 6);
+    expect(sum("Gwen", "Q", ["A", "Q", "Q"])).toBeCloseTo(2 * 60 + 3 * 10, 6); // used up
+    const plasma = slot("Kaisa", "P", [..."AAAAAAA"], "magic").map((h: any) => h.raw).filter((v: number) => v < 100);
+    expect([0, 1, 2, 3, 4].map((i) => plasma[i])).toEqual([0, 1, 2, 3, 4].map((i) => expect.closeTo(30 + 8 * i, 6)));
+    expect(slot("Riven", "P", [..."QAAAA"]).length).toBe(3); // one charge for each of the three
+    expect(slot("Riven", "P", [..."WAAAA"]).length).toBe(1);
     expect(play("Khazix", ["W"]).hits.length).toBe(1); // the evolved form isn't a second hit
     expect(play("Khazix", ["E"]).hits.length).toBe(1);
     expect(play("Karma", ["Q"]).total).toBeGreaterThan(0);

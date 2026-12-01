@@ -3,6 +3,10 @@
 // on: "cast", "attack" or "instead" (of the normal attack damage), times: how often by default.
 // Which attacks: every (only every n-th), once (one attack per combo, for long cooldowns), after (so many attacks after a
 // cast, saved up to max).
+// follow: the count comes from the combo, until it's set by hand: attacks before it on the target (and abilities: { Q: 1 }), up to
+// max, gone after "for" seconds without another or when used (unless keep), plus a fixed number. term: the stacks multiply only that
+// piece of the sum, cycle: they start over after so many.
+// casts: how many charges a cast gives instead of one ("after").
 // In place of an attack: spell (counts as an ability: no critical strikes), critTimes and critMult (how often on a critical
 // strike, and the share of the bonus critical damage it gets).
 const off = { times: 0 };
@@ -55,14 +59,15 @@ export const LABELS = {
   Garen: { E: { 0: { times: 7 } } },
   Gnar: { W: { 0: nth(3) } },
   Graves: { P: { 0: { on: "instead", times: 1, critTimes: 1, critMult: 0.5 }, 1: { on: "instead", times: 3, critTimes: 5, critMult: 0.5 } } },
-  Gwen: { R: { 0: { times: 1 }, 1: off, 2: off } },
+  Gwen: { Q: { 0: { follow: { plus: 1, max: 4, for: 6 } } }, R: { 0: { times: 1 }, 1: off, 2: off } },
   Heimerdinger: { R: { 0: off, 1: off, 4: off } },
   Hwei: { Q: { 1: off, 3: off, 4: off }, E: { 1: off, 2: off } },
   JarvanIV: { P: { 0: once } },
   Jhin: { P: { 0: nth(4) }, R: { 0: { times: 5 } } }, // three shots and one that counts twice
   Jinx: { Q: { 0: { on: "instead", times: 0 } } },
-  Kaisa: { P: { 0: everyAttack, 1: nth(5) }, Q: { 0: { times: 6 } } },
+  Kaisa: { P: { 0: { ...everyAttack, follow: { term: 1, cycle: 5, for: 4 } }, 1: nth(5) }, Q: { 0: { times: 6 } } },
   Khazix: { W: { 2: off, 3: off }, E: { 1: off } }, // the evolved forms, with the same numbers
+  Kalista: { E: { 1: { follow: { abilities: { Q: 1 }, plus: -1, for: 4 } } } }, // spears beyond the first
   Karma: { R: { 2: off, 3: off, 4: off } },
   Kassadin: { R: { 1: off } },
   Katarina: { R: { 0: { times: 15 }, 1: { times: 15 } } },
@@ -84,7 +89,7 @@ export const LABELS = {
   Pyke: { Q: { 1: off } },
   RekSai: { Q: { 0: next(3) } },
   Renata: { P: { 0: once, 1: off }, Q: { 1: off } },
-  Riven: { P: { 0: next(1, 3) }, Q: { 0: { times: 2 } } },
+  Riven: { P: { 0: { ...next(1, 3), casts: { Q: 3 } } }, Q: { 0: { times: 2 } } },
   Samira: { Q: { 1: off } },
   Senna: { P: { 1: everyAttack } },
   Sett: { P: { 0: nth(2), 1: off }, Q: { 0: next(2) } },
@@ -102,6 +107,7 @@ export const LABELS = {
   Teemo: { E: { 1: once } },
   Thresh: { E: { 0: off, 1: { on: "attack", times: 0 } } },
   TwistedFate: { W: { 0: off, 1: off } }, // the gold card
+  Twitch: { E: { 1: { follow: { max: 6, for: 6, keep: 1 } }, 2: { follow: { max: 6, for: 6, keep: 1 } } } },
   Udyr: { Q: { 1: next(2) }, R: { 0: { times: 4 }, 1: next(2) } },
   Urgot: { W: { 0: { on: "cast", times: 12 } } }, // 3 a second for 4 seconds
   Varus: { W: { 0: everyAttack, 1: { on: "cast", times: 3 }, 3: off } },
