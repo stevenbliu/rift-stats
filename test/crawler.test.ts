@@ -260,6 +260,20 @@ describe("crawler", () => {
     for (const p of ["kr", "na1"]) expect((await saved(101, p, "CHALLENGER")).TOP.g).toBe(1);
   });
 
+  it("never counts a match twice when reloading after that fails too", async () => {
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" });
+    const { batch, prepare } = env.DB;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let down = false;
+    env.DB.batch = async (stmts: any) => { await batch(stmts); down = true; throw new Error("connection lost"); };
+    env.DB.prepare = (sql: string) => { if (down) throw new Error("D1 down"); return prepare.call(env.DB, sql); };
+    await expect(e.tick(T)).rejects.toThrow("D1 down");
+    down = false;
+    env.DB.batch = batch;
+    for (const at of [TICK, 3 * HOUR]) await e.tick(T + at);
+    for (const p of ["kr", "na1"]) expect((await saved(101, p, "CHALLENGER")).TOP.g).toBe(1);
+  });
+
   it("saves every server or none", async () => {
     const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" });
     const real = env.DB.batch;

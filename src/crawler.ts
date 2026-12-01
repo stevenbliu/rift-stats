@@ -205,7 +205,9 @@ export class CrawlEngine {
       // We can't tell whether the transaction went through, so go back to what D1 says.
       // Progress is part of the transaction: anything not saved will simply be fetched again.
       console.error("save failed", e);
+      this.loaded = false; // if reloading fails too, the next tick starts by loading everything
       for (const s of servers) Object.assign(s, await this.loadServer(s.platform), { retryAt: now + FLUSH_RETRY_MS });
+      this.loaded = true;
       return false;
     }
   }
