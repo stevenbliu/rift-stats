@@ -85,6 +85,15 @@ describe("a fight", () => {
     expect(fight(["A"], { parts }).byType.physical).toBeCloseTo(40, 6);
     expect(fight(["Q"], { parts, onHit: { Q: true } }).byType.physical).toBeCloseTo(10, 6);
   });
+  it("a part can take the place of the normal attack damage", () => {
+    const part = (o: object = {}) => ({ Q: [{ type: "physical", on: "instead", times: 1, terms: [{ e: ["stat", "ad", "total", 1.1], scale: 1, of: null }], ...o }] });
+    expect(fight(["A"], { parts: part() }).total).toBeCloseTo(33, 6); // 60 AD x 1.1, 100 armor
+    expect(fight(["A"], { parts: part({ times: 0 }) }).total).toBeCloseTo(30, 6);
+    expect(fight(["Q"], { parts: part() }).total).toBe(0);
+    expect(fight(["A"], { parts: part({ type: "magic" }) }).byType).toEqual({ physical: 0, magic: expect.closeTo(44, 6), true: 0 });
+    expect(fight(["A"], { parts: part(), crits: "always" }).total).toBeCloseTo(66, 6);
+    expect(fight(["A"], { parts: part({ type: "heal" }) }).total).toBeCloseTo(30, 6);
+  });
   it("stops at zero health", () => expect(fight(["A", "A"], { target: { hp: 40 } }).left).toBe(0));
   it("takes missing health as it is at the time", () => {
     const parts = { Q: [{ type: "true", terms: [{ e: 0.1, scale: 1, of: "missingHp" }], on: "cast", times: 1, dot: 0 }] };

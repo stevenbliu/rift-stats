@@ -227,7 +227,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const cd = a.cd?.length ? a.cd[Math.min(Math.max(rank, 1), a.cd.length) - 1] : 0;
       return `<div class="abil ${rank < 1 ? "off" : ""}"><div class="ah">${abilityIcon(champ, a, version)}<div><b>${a.key} · ${esc(a.name)}</b><small class="muted">${rank < 1 ? "Not learned" : `${a.slot === "P" ? "Passive" : `Rank ${rank}`}${cd ? ` · ${num(cooldown(cd, hasteFor(x.me, a.slot)))} s cooldown` : ""}${a.cost?.length ? ` · ${num(a.cost[Math.min(Math.max(rank, 1), a.cost.length) - 1])} ${esc((a.res ?? "").toLowerCase())}` : ""}`}</small></div></div>
         ${abilityText(a, ev, { melee: x.me.melee })}
-        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option><option value="attack" ${p.on === "attack" ? "selected" : ""}>per ${p.every ? `${p.every}${p.every === 3 ? "rd" : "th"} ` : ""}attack</option></select></div>`; }).join("")}
+        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option><option value="attack" ${p.on === "attack" ? "selected" : ""}>per ${p.every ? `${p.every}${p.every === 3 ? "rd" : "th"} ` : ""}attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage</option>`}</select></div>`; }).join("")}
         ${a.slot === "P" ? "" : `<label class="chk"><input type="checkbox" data-hit="${a.key}" ${x.onHit[a.key] ? "checked" : ""}> <span>Applies on-hit effects</span></label>`}</div>` : ""}</div>`;
     }).join("")}</div>`;
   }
@@ -335,7 +335,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     if (d.part || d.when) {
       const [key, i] = (d.part ?? d.when).split(":");
       ((S.parts[key] ??= {})[i] ??= {})[d.part ? "times" : "on"] = d.part ? clamp(Number(el.value), 0, 100) : el.value;
-      if (d.when && el.value === "attack" && !Number(S.parts[key][i].times ?? 1)) S.parts[key][i].times = 1;
+      if (d.when && el.value !== "cast" && !Number(setup().parts[key]?.[i]?.times)) S.parts[key][i].times = 1;
       return draw("results");
     }
     if (d.hit) { S.hit[d.hit] = el.checked; return draw("results"); }

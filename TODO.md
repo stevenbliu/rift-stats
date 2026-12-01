@@ -11,17 +11,18 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### Damage calculator
-Built on branch `todo/calculator` (on top of `todo/champion-page`), waiting for a deploy: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update.
+Built on branch `todo/calculator` (on top of `todo/champion-page`), live since 2026-11-30: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update.
 - [ ] **Check against the game.** None of it has been compared with the practice tool. Record numbers for a few champions, items and targets, and turn them into tests. First: monster armor and magic resist (dragons and Baron all say 34/32, which looks like a placeholder; monsters also grow during a game, and the page shows starting values), the attack speed cap (3), lethality as flat penetration at every level, and whether damage increases multiply or add up.
 - [ ] **Correct ability parts by hand.** How often a part hits, and whether per cast or per attack, is guessed from the wording; `public/labels.js` corrects about 15 champions. Most-played champions first.
-- [ ] **Attacks that deal different damage** (Jinx's rockets and similar) are off by default; turning one on adds it on top of the normal attack. It should replace it.
+- [x] **Attacks that deal different damage.** Any part can be set to "instead of attack damage"; Jinx's rockets are labelled so, off until you set the count to 1. Crits multiply it like a normal attack.
+- [ ] Label more of them (Ashe Q, Azir W, Graves): each needs its own rule for crits or on-hits.
 - [ ] **Stat changes from abilities** (attack speed, AD, armor, shreds such as Jinx's passive or Nasus E) aren't applied.
 - [ ] **Allies' and targets' effects.** A target's items count for stats only; no runes on the target, no buffs from an ally (Lulu, Nami, Ardent on someone else), no dragon or Baron buffs.
 - [ ] **Level 18+.** Formulas past level 18 aren't known, so levels stop there.
 - [ ] **Missing effects.** Guinsoo's third hit, Bastion-type repeated on-hits, Endless Hunger's haste, Stormrazor-type storms and the others the page lists under "What's not included".
 - [ ] **Compare two builds** side by side, and damage over time (per second against a target until it dies).
 
-### Waiting for a deploy (branch `todo/champion-page`)
+### Live since 2026-11-30 (branch `todo/champion-page`)
 - [x] Builds by keystone and secondary runes, with item order, components and boots.
 - [x] Player filter: 10, 25 or 50 games on the champion, and 55%+ wins, graded before each game. Records start empty: 10+ fills within days, 50+ takes weeks.
 - [x] Stricter first clears: no shopping, fights, lane experience or jumps in level on the way, and a lone fastest time is ignored. Clears saved before this were only checked for kills and CS.

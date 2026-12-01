@@ -428,14 +428,24 @@ export function simulate(s) {
       else sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
     }
   };
+  /** The part that takes the place of the normal attack damage, such as Jinx's rockets: [slot, part]. */
+  const instead = () => {
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) {
+      const p = (s.ranks?.[slot] ?? 1) < 1 ? null : parts.find((q) => q.on === "instead" && q.times && !["heal", "shield"].includes(q.type));
+      if (p) return [slot, p];
+    }
+    return null;
+  };
   const attack = () => {
     for (const f of effects) f.rule.beforeAttack?.(sim, f);
     const { ad, crit, critDamage } = sim.me;
     const chance = sim.crits === "always" ? 1 : sim.crits === "never" ? 0 : crit.total;
     const forced = sim.state.critNext;
-    const raw = forced ? ad.total * Math.max(1, critDamage.total * forced, 1 + chance * (critDamage.total - 1)) : ad.total * (1 + chance * (critDamage.total - 1));
+    const [slot, other] = instead() ?? [];
+    const base = other ? partAmount(other, sim.x(s.ranks?.[slot] ?? 1)) * other.times : ad.total;
+    const raw = base * (forced ? Math.max(1, critDamage.total * forced, 1 + chance * (critDamage.total - 1)) : 1 + chance * (critDamage.total - 1));
     sim.state.critNext = 0;
-    sim.deal("physical", raw, forced ? "Attack (critical)" : "Attack", "attack");
+    sim.deal(other?.type ?? "physical", raw, forced ? "Attack (critical)" : "Attack", "attack");
     onHits();
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += 1 / sim.me.as.total;
@@ -446,7 +456,7 @@ export function simulate(s) {
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     let first = true;
     for (const p of s.parts?.[slot] ?? []) {
-      if (p.on === "attack" || !p.times) continue;
+      if (p.on !== "cast" || !p.times) continue;
       const amount = partAmount(p, sim.x(rank)) * p.times;
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
