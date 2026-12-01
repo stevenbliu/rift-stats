@@ -2,19 +2,21 @@
 //   1. For each Riot region, spend that region's share of the rate limit: fetch queued matches (best player's
 //      first), or when none are queued, visit the highest-ranked ladder player due and queue their recent games.
 //   2. Add fetched matches to totals in memory.
-//   3. Every FLUSH_MINUTES per server, save its totals and its progress to D1 in one transaction.
+//   3. Every FLUSH_MINUTES, save all servers' totals and progress to D1 in one transaction.
 // Saving in batches is what keeps thousands of matches an hour inside D1's free write limit.
 
 import type { Env } from "./env";
 import { type ItemInfo, buildOf, itemInfo } from "./build";
 import { type TimelineDto, firstClear } from "./clear";
+import { Converter, savePacked } from "./convert";
 import { getMeta, setMeta } from "./db";
+import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked } from "./pack";
 import {
   PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost,
 } from "./riot";
 import {
   type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
-  extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf, trimCell,
+  extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
 } from "./stats";
 
 export const TICK_MS = 8_000; // under 10s, so the Durable Object isn't put to sleep (which would clear its memory)
@@ -37,7 +39,7 @@ const CLEARS_PER_CHAMP = 300; // per server and patch; champions with enough don
 const BUILDS_PER_CHAMP = 300;
 const ITEMS_RETRY_MS = 10 * 60_000;
 const DDRAGON = "https://ddragon.leagueoflegends.com";
-const CHUNK_CHARS = 700_000; // per SQL parameter, well under D1's 2 MB
+const READ_CHAMPS = 60; // champions read at once when saving
 const APEX = ["MASTER", "GRANDMASTER", "CHALLENGER"] as const; // index = tier rank
 const LEAGUES = ["masterleagues", "grandmasterleagues", "challengerleagues"];
 const DAY = 86_400_000;
@@ -75,13 +77,14 @@ type Outcome = "worked" | "idle" | "failed";
 
 export interface TickResult {
   skipped?: string;
+  converting?: boolean; // still moving to champ_packed; nothing is crawled meanwhile
   calls: number;
   queued: number;
   ingested: number;
   ignored: number;
   failed: number;
   clears: number;
-  saved?: string;
+  saved?: string; // the servers saved
   stopped: string[];
 }
 
@@ -101,11 +104,14 @@ export class CrawlEngine {
   private rejected = "";
   private backoffUntil = 0;
   private loaded = false;
+  private converter: Converter;
   private tickCalls = 0;
   private regionTurn = 0;
   private items: { patch: string; info: ItemInfo | null; at: number } = { patch: "", info: null, at: 0 };
 
-  constructor(private env: Env) {}
+  constructor(private env: Env) {
+    this.converter = new Converter(env.DB);
+  }
 
   /** A rejected key pauses the crawler, but only for that key: replacing the secret resumes it at once. */
   paused(now: number) {
@@ -115,7 +121,11 @@ export class CrawlEngine {
   async tick(now = Date.now()): Promise<TickResult> {
     const result: TickResult = { calls: 0, queued: 0, ingested: 0, ignored: 0, failed: 0, clears: 0, stopped: [] };
     if (!this.env.RIOT_API_KEY) return { ...result, skipped: "no RIOT_API_KEY (sample mode)" };
-    if (!this.loaded) await this.load();
+    if (!this.loaded) {
+      // Before reading any progress, so progress and totals belong together.
+      if (!(await this.converter.step())) return { ...result, converting: true };
+      await this.load();
+    }
     if (!this.servers.length) return { ...result, skipped: "no known server in CRAWL_PLATFORMS" };
 
     if (this.paused(now)) {
@@ -146,12 +156,12 @@ export class CrawlEngine {
       if (bug) throw bug;
     }
 
-    // At most one server per tick, the one waiting longest.
+    // All servers together: a champion's row holds every server, so a save costs the same for one as for all.
     const flushMs = (Number(this.env.FLUSH_MINUTES) || 30) * 60_000;
-    const due = this.servers
-      .filter((s) => s.dirty && now - s.savedAt >= flushMs && now >= s.retryAt)
-      .sort((a, b) => a.savedAt - b.savedAt)[0];
-    if (due && (await this.flush(due, now))) result.saved = due.platform;
+    const dirty = this.servers.filter((s) => s.dirty);
+    if (dirty.length && now - Math.max(...this.servers.map((s) => s.savedAt)) >= flushMs && (await this.flush(dirty, now))) {
+      result.saved = dirty.map((s) => s.platform).join(",");
+    }
     return result;
   }
 
@@ -186,86 +196,60 @@ export class CrawlEngine {
     };
   }
 
-  /** Save one server's totals and progress in a single D1 transaction. */
-  private async flush(s: Server, now: number): Promise<boolean> {
+  /** Save the servers' totals and progress in a single D1 transaction. */
+  private async flush(servers: Server[], now: number): Promise<boolean> {
     try {
-      await this.save(s, now);
+      await this.save(servers, now);
       return true;
     } catch (e) {
       // We can't tell whether the transaction went through, so go back to what D1 says.
       // Progress is part of the transaction: anything not saved will simply be fetched again.
-      console.error(`save ${s.platform} failed`, e);
-      Object.assign(s, await this.loadServer(s.platform), { retryAt: now + FLUSH_RETRY_MS });
+      console.error("save failed", e);
+      for (const s of servers) Object.assign(s, await this.loadServer(s.platform), { retryAt: now + FLUSH_RETRY_MS });
       return false;
     }
   }
 
-  private async save(s: Server, now: number) {
+  private async save(servers: Server[], now: number) {
     const db = this.env.DB;
     const stmts: D1PreparedStatement[] = [];
-    for (const [patch, buf] of s.buffer) {
-      const existing = await db
-        .prepare(
-          `SELECT champ, data FROM champ_data
-           WHERE patch = ? AND platform = ? AND champ IN (SELECT value FROM json_each(?))`,
-        )
-        .bind(patch, s.platform, JSON.stringify([...buf.champs.keys()]))
-        .all<{ champ: number; data: string }>();
-      const old = new Map(existing.results.map((r) => [r.champ, r.data]));
+    for (const patch of new Set(servers.flatMap((s) => [...s.buffer.keys()]))) {
+      const fresh = servers.flatMap((s) => (s.buffer.has(patch) ? [{ platform: s.platform, ...s.buffer.get(patch)! }] : []));
+      stmts.push(...savePacked(db, patch, await this.mergeChamps(patch, fresh)));
 
-      let chunk: [number, string][] = [];
-      let size = 0;
-      const push = () => {
-        if (!chunk.length) return;
+      const old = await db
+        .prepare("SELECT platform, data FROM summaries WHERE patch = ? AND platform IN (SELECT value FROM json_each(?))")
+        .bind(patch, JSON.stringify(fresh.map((f) => f.platform)))
+        .all<{ platform: string; data: string }>();
+      for (const f of fresh) {
+        const summary = addToSummary(parseSummary(old.results.find((r) => r.platform === f.platform)?.data), f.summary);
+        const matches = Object.values(summary.totals).reduce((n, t) => n + t.matches, 0);
         stmts.push(
           db.prepare(
-            `INSERT INTO champ_data (patch, champ, platform, data)
-             SELECT ?, json_extract(value, '$[0]'), ?, json_extract(value, '$[1]') FROM json_each(?) WHERE true
-             ON CONFLICT(patch, champ, platform) DO UPDATE SET data = excluded.data`,
-          ).bind(patch, s.platform, JSON.stringify(chunk)),
+            `INSERT INTO summaries (patch, platform, matches, data) VALUES (?, ?, ?, ?)
+             ON CONFLICT(patch, platform) DO UPDATE SET matches = excluded.matches, data = excluded.data`,
+          ).bind(patch, f.platform, matches, JSON.stringify(summary)),
         );
-        chunk = [];
-        size = 0;
-      };
-      for (const [champ, fresh] of buf.champs) {
-        const data: ChampData = JSON.parse(old.get(champ) ?? "{}");
-        for (const [key, cell] of Object.entries(fresh)) data[key] = trimCell(addCells(data[key], cell));
-        const text = JSON.stringify(data);
-        if (size + text.length > CHUNK_CHARS) push();
-        chunk.push([champ, text]);
-        size += text.length;
       }
-      push();
-
-      const row = await db
-        .prepare("SELECT data FROM summaries WHERE patch = ? AND platform = ?")
-        .bind(patch, s.platform)
-        .first<{ data: string }>();
-      const summary = addToSummary(parseSummary(row?.data), buf.summary);
-      const matches = Object.values(summary.totals).reduce((n, t) => n + t.matches, 0);
-      stmts.push(
-        db.prepare(
-          `INSERT INTO summaries (patch, platform, matches, data) VALUES (?, ?, ?, ?)
-           ON CONFLICT(patch, platform) DO UPDATE SET matches = excluded.matches, data = excluded.data`,
-        ).bind(patch, s.platform, matches, JSON.stringify(summary)),
-      );
     }
 
     const oldest = Math.floor(now / DAY) - SEEN_DAYS;
-    for (const day of Object.keys(s.seen)) {
-      if (Number(day) >= oldest) continue;
-      for (const id of s.seen[day]) s.seenSet.delete(id);
-      delete s.seen[day];
+    for (const s of servers) {
+      for (const day of Object.keys(s.seen)) {
+        if (Number(day) >= oldest) continue;
+        for (const id of s.seen[day]) s.seenSet.delete(id);
+        delete s.seen[day];
+      }
+      const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
+      stmts.push(
+        db.prepare(
+          `INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(platform) DO UPDATE SET data = excluded.data, players = excluded.players,
+             queued = excluded.queued, saved_at = excluded.saved_at, last_match_at = excluded.last_match_at`,
+        ).bind(s.platform, JSON.stringify(saved), s.ladder.length, s.queue.length, now, s.lastMatchAt),
+      );
     }
-    const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
-    stmts.push(
-      db.prepare(
-        `INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(platform) DO UPDATE SET data = excluded.data, players = excluded.players,
-           queued = excluded.queued, saved_at = excluded.saved_at, last_match_at = excluded.last_match_at`,
-      ).bind(s.platform, JSON.stringify(saved), s.ladder.length, s.queue.length, now, s.lastMatchAt),
-    );
-    if (this.latestPatch && s.buffer.has(this.latestPatch)) {
+    if (this.latestPatch && servers.some((s) => s.buffer.has(this.latestPatch!))) {
       stmts.push(
         db.prepare(
           `INSERT INTO meta (key, value) VALUES ('latest_patch', ?)
@@ -274,9 +258,32 @@ export class CrawlEngine {
       );
     }
     await db.batch(stmts);
-    s.buffer = new Map();
-    s.savedAt = now;
-    s.dirty = false;
+    for (const s of servers) {
+      s.buffer = new Map();
+      s.savedAt = now;
+      s.dirty = false;
+    }
+  }
+
+  /** Saved rows with every server's new games added, one champion at a time to keep memory low. */
+  private async mergeChamps(patch: string, fresh: { platform: string; champs: Map<number, ChampData> }[]) {
+    const champs = [...new Set(fresh.flatMap((f) => [...f.champs.keys()]))];
+    const rows: [champ: number, data: string][] = [];
+    for (let i = 0; i < champs.length; i += READ_CHAMPS) {
+      const some = champs.slice(i, i + READ_CHAMPS);
+      const { results } = await this.env.DB
+        .prepare("SELECT champ, data FROM champ_packed WHERE patch = ? AND champ IN (SELECT value FROM json_each(?))")
+        .bind(patch, JSON.stringify(some))
+        .all<{ champ: number; data: string }>();
+      const old = new Map(results.map((r) => [r.champ, r.data]));
+      for (const champ of some) {
+        const text = old.get(champ);
+        const packed = text ? await decodePacked(text) : emptyPacked();
+        for (const f of fresh) addToPacked(packed, f.platform, f.champs.get(champ) ?? {});
+        rows.push([champ, await encodePacked(trimPacked(packed))]);
+      }
+    }
+    return rows;
   }
 
   // ---------- crawling ----------

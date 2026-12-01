@@ -29,8 +29,8 @@ export class Crawler extends DurableObject<Env> {
     this.log.failed += r.failed;
     this.log.clears += r.clears;
     // One line a minute, or whenever something notable happens.
-    if (this.log.ticks % 8 === 1 || r.saved || r.stopped.length) {
-      console.log("crawl", JSON.stringify({ ...this.log, saved: r.saved, stopped: r.stopped, skipped: r.skipped }));
+    if (this.log.ticks % 8 === 1 || r.saved || r.converting || r.stopped.length) {
+      console.log("crawl", JSON.stringify({ ...this.log, saved: r.saved, stopped: r.stopped, skipped: r.skipped, converting: r.converting }));
     }
     if (r.skipped) await this.ctx.storage.setAlarm(now + 60_000);
   }

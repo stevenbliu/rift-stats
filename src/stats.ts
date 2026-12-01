@@ -293,7 +293,7 @@ export function mergeTotals(into: Totals, from: Totals): Totals {
   return into;
 }
 
-// ---------- saved form (see migrations/0002_metrics.sql) ----------
+// ---------- totals by role and tier, as collected; champ_packed stores them as in pack.ts ----------
 
 /** One champion + role + tier. m is METRICS in order; missing for games collected before metrics existed. */
 export interface Cell { g: number; w: number; m?: number[]; d: Partial<Detail> }
@@ -332,21 +332,10 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
   [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
 }
 
-/** Most entries a saved cell keeps for splits that would otherwise grow with every game. */
-const KEEP: Partial<Record<(typeof DETAIL_KEYS)[number], number>> = { path: 400, pg: 40, st: 20 };
-
-/** Drop the rarest entries. A path is never more common than its beginning, so ties go to the shorter one. */
-export function trimCell(cell: Cell) {
-  for (const [k, max] of Object.entries(KEEP) as ["path" | "pg" | "st", number][]) {
-    const rec = cell.d[k];
-    if (rec && Object.keys(rec).length > max) cell.d[k] = topEntries(rec, max);
-  }
-  return cell;
-}
-
+/** The most common entries. A path is never more common than its beginning, so ties go to the shorter one, then by name. */
 export function topEntries(rec: Record<string, Pair>, max: number): Record<string, Pair> {
   const depth = (key: string) => key.split(">").length;
-  return Object.fromEntries(Object.entries(rec).sort((a, b) => b[1][0] - a[1][0] || depth(a[0]) - depth(b[0])).slice(0, max));
+  return Object.fromEntries(Object.entries(rec).sort((a, b) => b[1][0] - a[1][0] || depth(a[0]) - depth(b[0]) || (a[0] < b[0] ? -1 : 1)).slice(0, max));
 }
 
 /** Count one clear for a champion in both saved forms. */

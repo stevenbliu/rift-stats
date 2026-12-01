@@ -1,8 +1,10 @@
 // Generates believable fake champion stats for local development (no Riot key needed).
 // Pulls the real champion/item/rune lists from Data Dragon, then writes sample-data.sql.
 // Usage: npm run sample   (generates the SQL and loads it into the local D1 database)
+// With --old it fills champ_data instead, to try the one-time move to champ_packed (README, "Run locally").
 
 import { writeFileSync } from "node:fs";
+import { addToPacked, emptyPacked, encodePacked } from "../src/pack.ts";
 
 const DD = "https://ddragon.leagueoflegends.com";
 const PLATFORMS = ["kr", "euw1", "na1", "eun1", "br1", "vn2"];
@@ -13,6 +15,7 @@ const JUNGLERS = new Set([
   "MasterYi", "Amumu", "Belveth", "Briar", "Diana", "Ekko", "Fiddlesticks", "Karthus", "Nunu", "Shyvana", "Skarner", "Talon",
 ]);
 
+const old = process.argv.includes("--old");
 let seed = 42;
 const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -75,13 +78,22 @@ for (const c of champs) {
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const lines = [
-  `DELETE FROM champ_data WHERE patch IN (${q(latest)}, ${q(previous)});`,
+  `DELETE FROM ${old ? "champ_data" : "champ_packed"} WHERE patch IN (${q(latest)}, ${q(previous)});`,
   `DELETE FROM summaries WHERE patch IN (${q(latest)}, ${q(previous)});`,
   `DELETE FROM lookup_cache;`,
+  old ? `DELETE FROM meta WHERE key = 'champ_layout';` : `INSERT INTO meta (key, value) VALUES ('champ_layout', 'packed') ON CONFLICT(key) DO NOTHING;`,
   `INSERT INTO meta (key, value) VALUES ('latest_patch', ${q(latest)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
 ];
 
-for (const patch of [latest, previous]) for (const platform of PLATFORMS) {
+const insert = (table, where, cols, text) => {
+  lines.push(`INSERT INTO ${table} (${cols.map((x) => x[0]).join(", ")}, data) VALUES (${cols.map((x) => x[1]).join(", ")}, '');`);
+  // SQL statements are limited to 100 KB, so long text goes in by appending pieces.
+  for (let i = 0; i < text.length; i += 50_000) lines.push(`UPDATE ${table} SET data = data || ${q(text.slice(i, i + 50_000))} WHERE ${where};`);
+};
+
+for (const patch of [latest, previous]) {
+ const packed = {};
+ for (const platform of PLATFORMS) {
  const champData = {}, summary = { cells: {}, totals: {} };
  for (const [tier, matches] of Object.entries(MATCHES_PER_TIER)) {
   const bans = Object.fromEntries(champs.map((c) => [c.key, Math.round(matches * c.ban * (0.9 + rand() * 0.2))]));
@@ -185,16 +197,16 @@ for (const patch of [latest, previous]) for (const platform of PLATFORMS) {
     }
   }
  }
- const insert = (table, where, cols, text) => {
-   lines.push(`INSERT INTO ${table} (${cols.map((x) => x[0]).join(", ")}, data) VALUES (${cols.map((x) => x[1]).join(", ")}, '');`);
-   // SQL statements are limited to 100 KB, so long JSON goes in by appending pieces.
-   for (let i = 0; i < text.length; i += 50_000) lines.push(`UPDATE ${table} SET data = data || ${q(text.slice(i, i + 50_000))} WHERE ${where};`);
- };
  const at = `patch = ${q(patch)} AND platform = ${q(platform)}`;
  for (const [key, data] of Object.entries(champData)) {
-   insert("champ_data", `${at} AND champ = ${key}`, [["patch", q(patch)], ["champ", key], ["platform", q(platform)]], JSON.stringify(data));
+   if (old) insert("champ_data", `${at} AND champ = ${key}`, [["patch", q(patch)], ["champ", key], ["platform", q(platform)]], JSON.stringify(data));
+   else addToPacked((packed[key] ??= emptyPacked()), platform, data);
  }
  insert("summaries", at, [["patch", q(patch)], ["platform", q(platform)], ["matches", Object.values(MATCHES_PER_TIER).reduce((a, b) => a + b)]], JSON.stringify(summary));
+ }
+ for (const [key, p] of Object.entries(packed)) {
+   insert("champ_packed", `patch = ${q(patch)} AND champ = ${key}`, [["patch", q(patch)], ["champ", key]], await encodePacked(p));
+ }
 }
 
 writeFileSync("sample-data.sql", lines.join("\n") + "\n");

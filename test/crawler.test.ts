@@ -4,8 +4,10 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CrawlEngine } from "../src/crawler";
 import { handleApi } from "../src/api";
+import { Converter } from "../src/convert";
 import type { Env } from "../src/env";
-import type { MatchDto, ParticipantDto } from "../src/stats";
+import { decodePacked, readPacked } from "../src/pack";
+import type { ChampData, MatchDto, ParticipantDto } from "../src/stats";
 
 // ---- minimal D1 shim over node:sqlite ----
 function d1(db: DatabaseSync): D1Database {
@@ -90,6 +92,11 @@ const q = (sql: string) => sqlite.prepare(sql).all() as any[];
 const meta = (key: string) => q(`SELECT value FROM meta WHERE key = '${key}'`)[0]?.value;
 const state = (p = "na1") => JSON.parse(q(`SELECT data FROM crawl_state WHERE platform = '${p}'`)[0].data);
 const summary = (p = "na1") => JSON.parse(q(`SELECT data FROM summaries WHERE platform = '${p}'`)[0].data);
+/** One champion's saved numbers by role, for one server and rank. */
+const saved = async (champ: number, platform: string, tier: string, patch = "16.22") => {
+  const row = q(`SELECT data FROM champ_packed WHERE patch = '${patch}' AND champ = ${champ}`)[0];
+  return row ? readPacked(await decodePacked(row.data), (p, t) => p === platform && t === tier) : {};
+};
 const visited = () => calls.filter((c) => c.includes("/ids")).map((c) => c.match(/by-puuid\/(\w+)/)![1]);
 const idle = (url: string) => (url.includes("/ids") ? (calls.push(url), new Response("[]")) : fakeRiot(url));
 
@@ -107,8 +114,7 @@ describe("crawler", () => {
     expect(state().ladder.map((p: any) => p[0])).toEqual(["c1", "c2", "g1", "m1"]);
     expect(meta("latest_patch")).toBe("16.22");
 
-    const top = JSON.parse(q("SELECT data FROM champ_data WHERE patch = '16.22' AND champ = 101 AND platform = 'na1'")[0].data);
-    expect(top["TOP|CHALLENGER"]).toEqual({
+    expect((await saved(101, "na1", "CHALLENGER")).TOP).toEqual({
       g: 1, w: 1,
       m: [1, 1700, 1, 1, 1, 100, 9000, 10000, 0, 10, 5, 50000, 0, 1, 0, ...Array(16).fill(0)],
       d: {
@@ -213,13 +219,14 @@ describe("crawler", () => {
 
   it("covers several servers and keeps their stats apart", async () => {
     const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr, euw1,na1,bogus" });
-    const saved = [];
-    for (let i = 0; i < 3; i++) saved.push((await e.tick(T + i * TICK)).saved);
-    expect(saved.sort()).toEqual(["euw1", "kr", "na1"]); // one save per tick
+    expect((await e.tick(T)).saved).toBe("kr,euw1,na1"); // all in one save
     expect(calls.some((c) => c.startsWith("https://kr.api"))).toBe(true);
     expect(calls.some((c) => c.startsWith("https://asia.api") && c.includes("/ids"))).toBe(true);
     expect(q("SELECT platform, matches FROM summaries ORDER BY platform")).toEqual(
       ["euw1", "kr", "na1"].map((platform) => ({ platform, matches: 3 })));
+    for (const p of ["kr", "euw1", "na1"]) expect((await saved(101, p, "CHALLENGER")).TOP).toMatchObject({ g: 1, w: 1 });
+    expect(await saved(101, "vn2", "CHALLENGER")).toEqual({});
+    expect((await e.tick(T + 30 * MIN)).saved).toBeUndefined(); // nothing new to save
   });
 
   it("never counts a match twice, even after a restart", async () => {
@@ -240,6 +247,31 @@ describe("crawler", () => {
     expect(summary().totals.CHALLENGER.matches).toBe(3);
   });
 
+  it("never counts a match twice when a save goes through but its answer is lost", async () => {
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" });
+    const real = env.DB.batch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    env.DB.batch = async (stmts: any) => { await real(stmts); throw new Error("connection lost"); };
+    expect((await e.tick(T)).ingested).toBe(6);
+    env.DB.batch = real;
+    for (const engine of [e, new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" })]) {
+      expect(await engine.tick(T + 3 * HOUR)).toMatchObject({ queued: 0, ingested: 0 });
+    }
+    for (const p of ["kr", "na1"]) expect((await saved(101, p, "CHALLENGER")).TOP.g).toBe(1);
+  });
+
+  it("saves every server or none", async () => {
+    const e = new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" });
+    const real = env.DB.batch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    (env.DB as any).batch = async (stmts: any[]) => real([...stmts.slice(0, -1), { _exec: () => { throw new Error("no such table"); } }] as any);
+    await e.tick(T);
+    env.DB.batch = real;
+    expect(q("SELECT COUNT(*) n FROM champ_packed")[0].n + q("SELECT COUNT(*) n FROM summaries")[0].n + q("SELECT COUNT(*) n FROM crawl_state")[0].n).toBe(0);
+    expect(await new CrawlEngine({ ...env, CRAWL_PLATFORMS: "kr,na1" }).tick(T + MIN)).toMatchObject({ ingested: 6, saved: "kr,na1" });
+    for (const p of ["kr", "na1"]) expect((await saved(101, p, "CHALLENGER")).TOP.g).toBe(1);
+  });
+
   it("goes back to the saved progress when a save fails", async () => {
     const e = new CrawlEngine(env);
     const real = env.DB.batch;
@@ -257,9 +289,9 @@ describe("crawler", () => {
     sqlite.prepare("INSERT INTO champ_data VALUES ('16.22', 101, 'na1', ?)").run(JSON.stringify({ "TOP|CHALLENGER": { g: 4, w: 1, d: { ks: { 8010: [4, 1] } } } }));
     sqlite.prepare("INSERT INTO summaries VALUES ('16.22', 'na1', 9, ?)").run(JSON.stringify({ cells: { "101|TOP|CHALLENGER": [4, 1] }, totals: { CHALLENGER: { matches: 9 } } }));
     await new CrawlEngine(env).tick(T);
-    const cell = JSON.parse(q("SELECT data FROM champ_data WHERE champ = 101")[0].data)["TOP|CHALLENGER"];
+    const cell = (await saved(101, "na1", "CHALLENGER")).TOP;
     expect(cell).toMatchObject({ g: 5, w: 2, d: { ks: { 8010: [5, 2] }, sp: { "4-14": [1, 1] } } });
-    expect(cell.m[0]).toBe(1); // metrics only for the new game
+    expect(cell.m![0]).toBe(1); // metrics only for the new game
     expect(summary().cells["101|TOP|CHALLENGER"].slice(0, 3)).toEqual([5, 2, 1]);
     expect(summary().totals.CHALLENGER).toEqual({ matches: 12, banMatches: 3, bans: { 7: 3 } });
   });
@@ -349,9 +381,9 @@ describe("crawler", () => {
 describe("patches", () => {
   it("adds up the selected ones", async () => {
     await new CrawlEngine(env).tick(T); // 16.22
-    const row = q("SELECT data FROM summaries")[0].data, champ = q("SELECT data FROM champ_data WHERE champ = 101")[0].data;
+    const row = q("SELECT data FROM summaries")[0].data, champ = q("SELECT data FROM champ_packed WHERE champ = 101")[0].data;
     sqlite.prepare("INSERT INTO summaries VALUES ('16.21', 'na1', 3, ?)").run(row);
-    sqlite.prepare("INSERT INTO champ_data VALUES ('16.21', 101, 'na1', ?)").run(champ);
+    sqlite.prepare("INSERT INTO champ_packed VALUES ('16.21', 101, ?)").run(champ);
     const get = async (p: string) => (await handleApi(new Request(`http://x/api/${p}`), env)).json() as any;
     expect(await get("champions?patch=")).toMatchObject({ patch: "16.22", totalMatches: 3 });
     expect(await get("champions?patch=16.21")).toMatchObject({ patch: "16.21", totalMatches: 3 });
@@ -401,11 +433,11 @@ describe("clear times", () => {
     expect(timelines() / (timelines() + matches())).toBeLessThanOrEqual(0.36);
     expect(clears).toBe(timelines()); // one of the two junglers each time
 
-    const cells = Object.entries(JSON.parse(q("SELECT data FROM champ_data WHERE champ = 101")[0].data) as Record<string, any>);
-    const clr = cells.filter(([k]) => k.startsWith("JUNGLE|")).flatMap(([, c]) => Object.entries(c.d.clr) as [string, number[]][]);
+    const cells = await Promise.all(["MASTER", "GRANDMASTER", "CHALLENGER"].map((t) => saved(101, "na1", t)));
+    const clr = cells.flatMap((c) => Object.entries(c.JUNGLE?.d.clr ?? {}));
     expect([...new Set(clr.map(([k]) => k))]).toEqual(["172|red|100"]);
     expect(clr.reduce((n, [, [g]]) => n + g, 0)).toBe(timelines());
-    expect(q("SELECT COUNT(*) n FROM champ_data WHERE champ = 106 AND data LIKE '%172|%'")[0].n).toBe(0);
+    for (const t of ["MASTER", "GRANDMASTER", "CHALLENGER"]) expect((await saved(106, "na1", t)).JUNGLE?.d.clr ?? {}).toEqual({});
     const list = (await (await handleApi(new Request("http://x/api/champions?tier=master_plus"), env)).json()) as any;
     expect(list.clears).toEqual({ 101: [timelines(), 172, 172 * timelines()] });
   });
@@ -463,6 +495,82 @@ describe("clear times", () => {
     for (let i = 0; i < 4; i++) ingested += (await e.tick(T + i * TICK)).ingested;
     expect(timelines()).toBeGreaterThan(0);
     expect(ingested).toBe(matches());
+  });
+});
+
+describe("moving to champ_packed", () => {
+  const one = (g: number): ChampData => ({ "TOP|MASTER": { g, w: 1, m: [g, 100], d: { ks: { 8010: [g, 1] }, path: { "8010|3031": [g, 1] } } } });
+  const oldRow = (champ: number, platform: string, g: number, patch = "16.22") =>
+    sqlite.prepare(`INSERT INTO champ_data VALUES (?, ?, ?, ?)
+      ON CONFLICT(patch, champ, platform) DO UPDATE SET data = excluded.data`).run(patch, champ, platform, JSON.stringify(one(g)));
+  /** What the previous version's save does, in short. */
+  const oldSave = (champ: number, platform: string, g: number, at: number) => {
+    sqlite.exec("BEGIN");
+    try {
+      oldRow(champ, platform, g);
+      sqlite.prepare("INSERT INTO crawl_state (platform, data, saved_at) VALUES (?, '{}', ?) ON CONFLICT(platform) DO UPDATE SET saved_at = excluded.saved_at").run(platform, at);
+      sqlite.exec("COMMIT");
+    } catch (e) {
+      sqlite.exec("ROLLBACK");
+      throw e;
+    }
+  };
+  const champion = async (id: number) => {
+    sqlite.exec("DELETE FROM lookup_cache");
+    return (await handleApi(new Request(`http://x/api/champion?id=${id}&patch=16.22,16.21`), env)).json() as any;
+  };
+
+  it("copies everything, keeps champ_data, and answers the same before, during and after", async () => {
+    for (let c = 1; c <= 40; c++) for (const p of ["kr", "na1"]) oldRow(c, p, c);
+    oldRow(1, "kr", 5, "16.21");
+    const before = await champion(1);
+    expect(before.roles[0]).toMatchObject({ games: 7, path: { "8010|3031": [7, 3] } });
+    const old = q("SELECT * FROM champ_data");
+    const c = new Converter(env.DB);
+    let steps = 1;
+    for (; !(await c.step()); steps++) expect(await champion(1)).toEqual(before);
+    expect(steps).toBeGreaterThan(1);
+    expect(await champion(1)).toEqual(before);
+    expect(q("SELECT COUNT(*) n FROM champ_packed")[0].n).toBe(41);
+    expect(q("SELECT * FROM champ_data")).toEqual(old);
+    expect((await saved(40, "na1", "MASTER")).TOP).toMatchObject({ g: 40, d: { ks: { 8010: [40, 1] } } });
+  });
+
+  it("doesn't crawl until it's done, then adds to it", async () => {
+    for (let c = 101; c <= 140; c++) oldRow(c, "na1", 4);
+    const e = new CrawlEngine(env);
+    expect(await e.tick(T)).toMatchObject({ converting: true, calls: 0 });
+    expect(await e.tick(T + TICK)).toMatchObject({ ingested: 3, saved: "na1" });
+    expect((await saved(101, "na1", "MASTER")).TOP.g).toBe(4);
+    expect((await saved(101, "na1", "CHALLENGER")).TOP.g).toBe(1);
+  });
+
+  it("starts over when the previous version saves meanwhile", async () => {
+    for (let c = 1; c <= 40; c++) oldSave(c, "na1", 1, T);
+    const c = new Converter(env.DB);
+    expect(await c.step()).toBe(false); // champion 1 is copied
+    oldSave(1, "na1", 2, T + MIN);
+    expect(await c.step()).toBe(false);
+    expect(meta("champ_layout")).toBeUndefined();
+    while (!(await c.step()));
+    expect((await saved(1, "na1", "MASTER")).TOP.g).toBe(2);
+  });
+
+  it("starts over after a restart without counting anything twice", async () => {
+    for (let c = 1; c <= 40; c++) oldRow(c, "na1", c);
+    await new Converter(env.DB).step();
+    const c = new Converter(env.DB);
+    while (!(await c.step()));
+    expect((await saved(1, "na1", "MASTER")).TOP.g).toBe(1);
+  });
+
+  it("refuses a late save by the previous version as a whole", async () => {
+    oldSave(1, "na1", 1, T);
+    const c = new Converter(env.DB);
+    while (!(await c.step()));
+    expect(() => oldSave(1, "na1", 2, T + MIN)).toThrow(/closed/);
+    expect(q("SELECT saved_at FROM crawl_state")).toEqual([{ saved_at: T }]);
+    expect(await new Converter(env.DB).step()).toBe(true); // and later starts change nothing
   });
 });
 

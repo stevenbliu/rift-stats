@@ -1,9 +1,11 @@
 import type { Env } from "./env";
+import { converted } from "./convert";
 import { crawlPlatforms } from "./crawler";
 import { cached, cachedText, getMeta } from "./db";
+import { decodePacked, readPacked } from "./pack";
 import { PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost } from "./riot";
 import {
-  type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals,
+  type Cell, type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals,
   mergeTotals, metricsFrom, parseSummary, tiersFor, topEntries, totalsOf,
 } from "./stats";
 import { sampleProfile } from "./sample";
@@ -191,19 +193,35 @@ async function championsData(db: D1Database, q: StatsQuery) {
   };
 }
 
-async function championData(db: D1Database, q: StatsQuery, id: number) {
-  const w = where(q);
-  const [rows, { totals }] = await Promise.all([
-    db.prepare(`SELECT data FROM champ_data WHERE champ = ? AND ${w.sql}`).bind(id, ...w.params).all<{ data: string }>(),
-    loadSummaries(db, q),
-  ]);
+/** One champion's totals by role over the chosen patches, servers and tiers. */
+async function loadChampion(db: D1Database, q: StatsQuery, id: number) {
   const byRole = new Map<string, ReturnType<typeof emptyTotals>>();
+  const add = (role: string, cell: Cell) => byRole.set(role, mergeTotals(byRole.get(role) ?? emptyTotals(), totalsOf(cell)));
+  const w = where(q);
+  if (await converted(db)) {
+    const wanted = (platform: string, tier: string) => (q.server === "all" || q.server === platform) && q.tiers.includes(tier);
+    const rows = await db
+      .prepare("SELECT data FROM champ_packed WHERE champ = ? AND patch IN (SELECT value FROM json_each(?))")
+      .bind(id, JSON.stringify(q.patches))
+      .all<{ data: string }>();
+    for (const r of rows.results) {
+      for (const [role, cell] of Object.entries(readPacked(await decodePacked(r.data), wanted))) add(role, cell);
+    }
+    return byRole;
+  }
+  // Not moved to champ_packed yet, see convert.ts.
+  const rows = await db.prepare(`SELECT data FROM champ_data WHERE champ = ? AND ${w.sql}`).bind(id, ...w.params).all<{ data: string }>();
   for (const r of rows.results) {
     for (const [key, cell] of Object.entries(JSON.parse(r.data) as ChampData)) {
       const [role, tier] = key.split("|");
-      if (q.tiers.includes(tier)) byRole.set(role, mergeTotals(byRole.get(role) ?? emptyTotals(), totalsOf(cell)));
+      if (q.tiers.includes(tier)) add(role, cell);
     }
   }
+  return byRole;
+}
+
+async function championData(db: D1Database, q: StatsQuery, id: number) {
+  const [byRole, { totals }] = await Promise.all([loadChampion(db, q, id), loadSummaries(db, q)]);
   return {
     patch: q.patches.join(", ") || null,
     tier: q.tier,

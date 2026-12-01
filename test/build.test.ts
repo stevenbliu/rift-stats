@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildOf, itemInfo, maxOrder } from "../src/build";
-import { type Cell, addBuild, trimCell } from "../src/stats";
+import { type Cell, addBuild } from "../src/stats";
 
 const item = (total: number, o: object = {}) => ({ gold: { total, purchasable: true }, maps: { 11: true }, ...o });
 const items = itemInfo({
@@ -61,15 +61,5 @@ describe("saved builds", () => {
     expect(cell.d.path).toEqual({ "8010|6": [1, 1], "8010|6>1": [1, 1], "8010|6>1>2": [1, 1], "8005|6": [1, 0], "8005|6>2": [1, 0] });
     expect(cell.d.lv).toEqual({ "1Q": [2, 1], "2W": [1, 1] });
     expect(cell.d.mx).toEqual({ QWE: [1, 1] });
-  });
-
-  it("trims rare paths without leaving gaps", () => {
-    const cell: Cell = { g: 1, w: 1, d: {} };
-    for (let i = 0; i < 300; i++) addBuild(cell, { path: [6, 1, 1000 + i, 3000 + i], start: [], levels: "", max: null }, 8010, true);
-    trimCell(cell);
-    const keys = Object.keys(cell.d.path!);
-    expect(keys).toHaveLength(400);
-    expect(cell.d.path!["8010|6>1"]).toEqual([300, 300]);
-    for (const k of keys) if (k.includes(">")) expect(keys).toContain(k.slice(0, k.lastIndexOf(">")));
   });
 });
