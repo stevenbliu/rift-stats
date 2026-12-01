@@ -344,6 +344,35 @@ export function heldFor(ability, held, rank) {
   return seconds > 0 ? { [how]: seconds } : undefined;
 }
 
+/**
+ * Stat changes from a champion's own abilities (BUFFS in labels.js). set: { "E0": how often } for what was changed by hand, x as
+ * for evaluate with the stats before these changes. Returns { list: [{ key, slot, name, max, n, give, take, always }], extra, reduce }
+ * where extra is added to computeStats' build.extra and reduce to simulate's. Values in the list are for one stack.
+ */
+export function abilityBuffs(abilities, buffs, ranks, set, x) {
+  const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {};
+  for (const [slot, all] of Object.entries(buffs ?? {})) {
+    const a = abilities.find((y) => y.slot === slot && !y.alt), rank = slot === "P" ? 1 : ranks[slot] ?? 0;
+    if (!a || rank < 1) continue;
+    all.forEach((b, i) => {
+      const value = (token) => { const v = a.nums[token]; return v ? evaluate(v.e, { ...x, rank }) * (b.frac ? 100 : v.pct ? 100 : v.x ?? 1) : 0; };
+      const less = b.less ? lessOf(a, b, x, rank) : 0;
+      const give = {}, take = {};
+      for (const [k, token] of Object.entries(b.give ?? {})) {
+        const v = value(token) - less;
+        give[k] = k === "as" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
+      }
+      for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
+      const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
+      list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always });
+      for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
+      for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
+    });
+  }
+  return { list, extra, reduce: { armor: 1 - keep.armor, mr: 1 - keep.mr, ...flat } };
+}
+const lessOf = (a, b, x, rank) => { const v = a.nums[b.less]; return v ? evaluate(v.e, { ...x, rank }) * (v.pct ? 100 : v.x ?? 1) : 0; };
+
 /** Seconds of cooldown with an ability's haste. */
 export const cooldown = (seconds, haste) => (seconds * 100) / (100 + haste);
 export const hasteFor = (me, slot) => me.haste.total + (slot[0] === "R" ? me.ultHaste.total : slot === "P" ? 0 : me.basicHaste.total);

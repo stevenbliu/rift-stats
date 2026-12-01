@@ -35,6 +35,97 @@ export const HELD = {
   Warwick: { R: { over: "rduration" } },
 };
 
+const pas = (b, o) => ({ ...b, always: 1, ...o });
+const as = (token, o) => ({ give: { as: token }, ...o });
+const armorMr = (armor, mr = armor, o) => ({ give: { armor, mr }, ...o });
+const shred = (armor, mr, o) => ({ take: { ...(armor && { armor }), ...(mr && { mr }) }, ...o });
+const shredFlat = (armor, mr, o) => ({ take: { armorFlat: armor, ...(mr && { mrFlat: mr }) }, ...o });
+
+/**
+ * Stat changes from a champion's own abilities, by ability. give: what the champion gets, take: what the target loses, as names
+ * of numbers in the ability's text. Attack speed and shares are percentages, as the text shows them (frac: 1 when it shows a share).
+ * always: permanent, so on by default. max: how many times it can stack. of: shares of the total stat rather than flat.
+ * less: a number to take off first, when the text gives the total including an always-on one.
+ */
+export const BUFFS = {
+  Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
+  Ambessa: { P: [as("calc_attack_speed")] },
+  Ashe: { Q: [as("bonusas")] },
+  Belveth: { P: [as("sheenspeedperstack")] },
+  Blitzcrank: { W: [as("attackspeedmod*100")] },
+  Braum: { W: [armorMr("grantedbraumarmor", "grantedbraummr")] },
+  Briar: { W: [as("berserkas*100")] },
+  Camille: { E: [as("asbuff*100")] },
+  Corki: { E: [shredFlat("shredmax*-1", "shredmax*-1")] },
+  Darius: { P: [{ give: { ad: "noxianmightbonusad" } }] },
+  Diana: { P: [pas(as("bonusas")), as("empoweredas", { frac: 1, less: "bonusas" })] },
+  Draven: { W: [as("temp_as")] },
+  Evelynn: { W: [shred(null, "mrshred*100")] },
+  Ezreal: { P: [as("attackspeedperstack.0*100", { max: 5 })] },
+  Fiora: { E: [as("aspercent*100")] },
+  Garen: { W: [pas(armorMr("resistsfortooltip"))], E: [shred("shredamount*100")] },
+  Gwen: { E: [as("bonusattackspeed")] },
+  Hecarim: { P: [pas({ give: { ad: "bonusad" } })] },
+  Irelia: { P: [as("singlestackas", { max: 4 })] },
+  JarvanIV: { Q: [shred("basearshred*100")], E: [pas(as("permanentattackspeed*100")), as("baseauraas*100")] },
+  Jax: { P: [as("attackspeedperstack", { max: 8 })], R: [armorMr("basearmor", "basemr")] },
+  Jinx: { P: [as("asbuff")], Q: [as("minigunattackspeedmax")] },
+  Kaisa: { E: [as("effect5amount*100")] },
+  Karthus: { W: [shred(null, "magicresistshred")] },
+  Kayle: { P: [as("enragetotalasperstack", { max: 5 })], Q: [shred("shredpercent", "shredpercent")] },
+  Kennen: { E: [as("totalas*100")], R: [armorMr("kennenrdefenses")] },
+  Kindred: { Q: [as("totalqattackspeed")] },
+  Kled: { W: [as("attackspeed*100")] },
+  KogMaw: { Q: [pas(as("attackspeed*100")), shred("shredamount", "shredamount")] },
+  LeeSin: { P: [as("passiveas")] },
+  Leona: { W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
+  Locke: { W: [as("attackspeed")] },
+  Lulu: { W: [as("asbonus*100")] },
+  Malphite: { W: [pas({ give: { armor: "bonusarmorpassive*100" }, of: 1 }), { give: { armor: "bonusarmorpassive*300" }, of: 1, less: "bonusarmorpassive*100" }] },
+  MasterYi: { R: [as("rasbonus")] },
+  MissFortune: { W: [as("activeas*100")] },
+  MonkeyKing: { P: [pas({ give: { armor: "bonusarmor" } })], Q: [shred("armorshredpercent*100")], E: [as("attackspeed*100")] },
+  Nasus: { E: [shred("armorshredpercent*-100")] },
+  Nidalee: { E: [as("bonusas*100")] },
+  Nilah: { Q: [as("bonusattackspeedcalc")] },
+  Nocturne: { W: [pas(as("activeas")), as("activeas*2", { less: "activeas" })] },
+  Olaf: { Q: [shred("shredamount*100")], W: [as("attackspeed*100")], R: [pas(armorMr("resists")), { give: { ad: "ad" } }] },
+  Pantheon: { E: [armorMr("resistscalc")] },
+  Poppy: { W: [pas(armorMr("bonusarmor", "bonusmr"))] },
+  Qiyana: { W: [as("attackspeed*100")] },
+  Quinn: { W: [as("attackspeedbonus*100")] },
+  Rammus: { P: [pas({ give: { ad: "totaldamage" } })], W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
+  RekSai: { Q: [as("attackspeed*100")] },
+  Renekton: { E: [shred("enragedarmorshred")] },
+  Rengar: { Q: [as("asbonus")], R: [shredFlat("armorshred")] },
+  Rumble: { P: [as("overheatas")] },
+  Samira: { E: [as("bonusattackspeed*100")] },
+  Sejuani: { P: [armorMr("totalarmortooltip", "totalmrtooltip")] },
+  Shen: { Q: [as("steroidas")] },
+  Shyvana: { P: [pas(armorMr("calc_bonus_armor", "calc_bonus_mr"))] },
+  Sion: { E: [shred("armorshred")] },
+  Sivir: { W: [as("ricochetattackspeed*100")] },
+  Skarner: { Q: [as("attackspeed*100")] },
+  Sylas: { P: [as("passiveattackspeed*100")] },
+  Syndra: { P: [{ give: { ap: "capstoneapperc*100" }, of: 1 }] },
+  Taric: { W: [pas({ give: { armor: "bonusarmor" } })] },
+  Teemo: { P: [as("bonusattackspeed")] },
+  Thresh: { P: [{ give: { armor: "statvaluepersoul", ap: "statvaluepersoul" }, max: 1000 }] },
+  Tristana: { Q: [as("attackspeedmod*100")] },
+  Trundle: { W: [as("asbonus*100")], R: [shred("armormrshred*100", "armormrshred*100")] },
+  Tryndamere: { Q: [{ give: { ad: "maximumbonusad" } }] },
+  TwistedFate: { E: [pas(as("attackspeedbonus"))] },
+  Twitch: { Q: [as("attackspeedmod*100")], R: [{ give: { ad: "bonusad" } }] },
+  Udyr: { Q: [as("attackspeedbase*100")] },
+  Veigar: { P: [{ give: { ap: "apperstack" }, max: 3000 }] },
+  Vi: { W: [{ ...shred("shredamount"), ...as("attackspeed") }] },
+  Viego: { E: [as("attackspeed*100")] },
+  Xayah: { W: [as("wattackspeedamount")] },
+  Yorick: { E: [shred("armorshred*100")] },
+  Yunara: { Q: [as("calc_attack_speed")] },
+  Zeri: { R: [as("baseaspercent*100")] },
+};
+
 export const LABELS = {
   Aatrox: { P: { 0: once } },
   Ahri: { R: { 0: { times: 1 } }, W: { 1: { times: 2 } } },

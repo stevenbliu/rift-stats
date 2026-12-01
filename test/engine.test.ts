@@ -6,7 +6,7 @@ import * as E from "../public/engine.js";
 // @ts-ignore plain JavaScript
 import * as F from "../public/effects.js";
 // @ts-ignore plain JavaScript
-import { HELD, LABELS } from "../public/labels.js";
+import { BUFFS, HELD, LABELS } from "../public/labels.js";
 // @ts-ignore plain JavaScript
 import { abilityText, keyed } from "../public/abilities.js";
 // @ts-ignore plain JavaScript
@@ -435,6 +435,37 @@ describe("the game data", () => {
     expect(at("Graves", "P", 1)("singlebulletdamage")).toBeCloseTo(70, 0);
     expect(at("Graves", "P", 18)("singlebulletdamage")).toBeCloseTo(100, 0);
     for (const c of champs) expect(JSON.stringify(c), c.id).not.toMatch(/\["levels",0,/);
+  });
+  describe("stat changes from abilities", () => {
+    const own = (id: string, set: object, o: any = {}) => {
+      const c = champs.find((y) => y.id === id), me = E.computeStats({ champ: c, level: o.level ?? 18, items: o.items ?? [], runes: [], shards: [], opt: {} }, data);
+      return E.abilityBuffs(keyed(c), BUFFS[id], { Q: 5, W: 5, E: 5, R: 3, ...o.ranks }, set, { level: o.level ?? 18, me, target: {}, melee: true, stacks: {}, epics: 0 });
+    };
+    it("names numbers that exist, with sensible sizes", () => {
+      for (const [id, slots] of Object.entries(BUFFS as Record<string, any>)) {
+        const c = champs.find((y) => y.id === id);
+        for (const [slot, l] of Object.entries<any>(slots)) for (const b of l) {
+          const a = keyed(c).find((y: any) => y.slot === slot && !y.alt);
+          for (const token of [...Object.values(b.give ?? {}), ...Object.values(b.take ?? {}), ...(b.less ? [b.less] : [])]) expect(a.nums[token as string], `${id} ${slot} ${token}`).toBeTruthy();
+        }
+        for (const level of [1, 18]) for (const { key, give, take } of own(id, {}, { level }).list) {
+          for (const [k, v] of Object.entries<number>(give)) { if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
+          for (const [k, v] of Object.entries<number>(take)) { expect(v, `${id} ${key} ${k}`).toBeGreaterThan(0.05); expect(v, `${id} ${key} ${k}`).toBeLessThan(k.endsWith("Flat") ? 100 : 0.6); }
+        }
+      }
+    });
+    it("are off until ticked, except permanent ones, and need the ability", () => {
+      expect(own("Nasus", {}).reduce.armor).toBe(0);
+      expect(own("Nasus", { E0: 1 }).reduce.armor).toBeCloseTo(0.5, 6);
+      expect(own("Nasus", { E0: 1 }, { ranks: { E: 0 } }).list).toEqual([]);
+      expect(own("Nocturne", {}).extra.as).toBeCloseTo(0.5, 6);
+      expect(own("Nocturne", { W1: 1 }).extra.as).toBeCloseTo(1, 6); // twice as much, not three times
+      expect(own("Diana", { P1: 1 }).extra.as).toBeCloseTo(3 * 0.35, 6);
+      expect(own("Ezreal", { P0: 9 }).extra.as).toBeCloseTo(0.5, 6);
+      expect(own("Corki", { E0: 1 }).reduce).toMatchObject({ armorFlat: 20, mrFlat: 20 });
+      const me = E.computeStats({ champ: champs.find((y) => y.id === "Aatrox"), level: 18, items: [], runes: [], shards: [], opt: {} }, data);
+      expect(own("Aatrox", { R0: 1 }).extra.ad).toBeCloseTo(me.ad.total * 0.4, 6);
+    });
   });
   it("has the labelled parts", () => {
     for (const [id, slots] of Object.entries(LABELS as Record<string, any>)) for (const [slot, l] of Object.entries<any>(slots)) {

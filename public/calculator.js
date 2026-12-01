@@ -1,8 +1,8 @@
 // The build and damage calculator page. Everything is worked out in the browser; the build lives in the address.
 
-import { SHARDS, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, heldFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
+import { SHARDS, abilityBuffs, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, heldFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
 import { controlsOf, gapsOf } from "./effects.js";
-import { HELD, LABELS } from "./labels.js";
+import { BUFFS, HELD, LABELS } from "./labels.js";
 import { abilityFacts, abilityIcon, abilityText, gameData, keyed } from "./abilities.js";
 
 const SHARD_ROWS = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
@@ -80,7 +80,7 @@ function sane(raw, data, champs) {
     m: n(raw.m, 20, 0, 60), hp: n(raw.hp, 100, 1, 100), crit: ["average", "never", "always"].includes(raw.crit) ? raw.crit : "average",
     t: { k: ["champion", "dummy", "monster", "ally"].includes(t.k) ? t.k : "champion", c: champs.includes(t.c) ? t.c : "Garen", l: Math.round(n(t.l, n(raw.l, 11, 1, 18), 1, 18)), i: items(t.i), id: String(t.id ?? "SRU_Baron"),
       hp: n(t.hp, DUMMY.hp, 1, 100000), armor: n(t.armor, DUMMY.armor, -200, 2000), mr: n(t.mr, DUMMY.mr, -200, 2000), p: n(t.p, 100, 1, 100), own: !!t.own },
-    d: byHand(REDUCE, raw.d),
+    d: byHand(REDUCE, raw.d), u: Object.fromEntries(Object.entries(raw.u ?? {}).filter(([, v]) => Number.isFinite(v))), // the champion's own ability buffs
     f: Object.fromEntries(Object.entries(raw.f ?? {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, clamp(v, 0, 300)])), // seconds between casts in a fight
     a: Array.isArray(raw.a) ? raw.a.map(String).slice(0, 40) : null, parts: raw.parts && typeof raw.parts === "object" ? raw.parts : {}, hit: raw.hit && typeof raw.hit === "object" ? raw.hit : {},
   };
@@ -120,6 +120,10 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id]).map((p, i) => changed(p, S.parts[a.key]?.[i]))]));
     const onHit = Object.fromEntries(abilities.map((a) => [a.key, S.hit[a.key] ?? appliesOnHit(a)]));
     const b = build(own);
+    const bare = computeStats(b, data);
+    const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, S.u, { level: S.l, me: bare, target: {}, melee: bare.melee, stacks: S.stacks, epics: bare.epics });
+    b.extra = { ...b.extra };
+    for (const [k, v] of Object.entries(buffs.extra)) b.extra[k] = (b.extra[k] ?? 0) + v;
     const me = computeStats(b, data);
     let target;
     if (S.t.k === "champion") {
@@ -131,6 +135,10 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const aoe = Object.fromEntries(abilities.map((a) => [a.key, a.aoe]));
     const stacks = S.stacks;
     const { dealt = 0, ...reduce } = shares(REDUCE, S.d);
+    for (const k of ["armor", "mr"]) {
+      reduce[k] = 1 - (1 - (reduce[k] ?? 0)) * (1 - buffs.reduce[k]);
+      reduce[`${k}Flat`] = (reduce[`${k}Flat`] ?? 0) + (buffs.reduce[`${k}Flat`] ?? 0);
+    }
     const run = (actions, fight) => simulate({ build: b, data, target, actions, fight, ranks, crits: S.crit, parts, onHit, stacks, aoe, reduce, amps: [dealt] });
     /** Every ability in the combo and how often it's cast: its cooldown before haste, or the seconds set by hand; 0 is never. */
     const casts = [...new Set(S.a)].filter((k) => k !== "A" && ranks[k] > 0).map((key) => {
@@ -143,7 +151,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const r = run([], { seconds: FIGHT_SECONDS, attack: S.a.includes("A"), casts: casts.filter((c) => c.cd > 0) });
       return { died: r.died, left: r.left, perSecond: Math.min(r.total, target.currentHp) / Math.max(1, r.died ?? FIGHT_SECONDS) };
     };
-    return { b, me, ranks, parts, onHit, target, run, fight, casts, stacks, reduce, dealt };
+    return { b, me, ranks, parts, onHit, target, run, fight, casts, stacks, reduce, dealt, buffs: buffs.list };
   }
 
   const save = () => history.replaceState(null, "", `#/calculator?b=${pack(S)}`);
@@ -204,10 +212,13 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
 
   /** What this page can't work out by itself, set by hand. */
   function extras() {
-    const n = Object.keys(S.x).length + Object.keys(S.d).length;
+    const own = setup().buffs, n = Object.keys(S.x).length + Object.keys(S.d).length + own.filter((b) => S.u[b.key] !== undefined).length;
+    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? `${num(v * 100)}% attack speed` : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
+    const buff = (b) => `<label class="chk"><input type="${b.max > 1 ? "number" : "checkbox"}" data-buff="${b.key}" ${b.max > 1 ? `min="0" max="${b.max}" value="${b.n}"` : b.n ? "checked" : ""}> <span><b>${esc(b.name)}</b> ${says(b)}${b.max > 1 ? ` per stack` : b.always ? " (always on)" : ""}</span></label>`;
     const field = (kind, set) => ([k, label, , max = 10000]) => `<label class="chk"><input type="number" min="${k === "dealt" ? -100 : 0}" max="${max}" step="any" data-${kind}="${k}" value="${set[k] ?? ""}" placeholder="0"> <span>${label}</span></label>`;
     return `<details class="fold" ${open === "extra" ? "open" : ""}><summary>Extra buffs and debuffs${n ? ` <span class="muted">${n} set</span>` : ""}</summary>
-      <p class="muted">Stat changes from abilities, allies, dragons and Baron aren't worked out. Add them here.</p>
+      ${own.length ? `<h3>From ${esc(champ.name)}'s abilities</h3><p class="muted">Counted for the whole combo while ticked. Not every ability is covered, and they aren't checked in the game.</p><div class="sit">${own.map(buff).join("")}</div>` : `<p class="muted">No stat changes from ${esc(champ.name)}'s abilities are worked out.</p>`}
+      <p class="muted">Other abilities', allies', dragons' and Baron's stat changes aren't worked out. Add them here.</p><h3>On ${esc(champ.name)}</h3>
       <div class="sit two">${EXTRA.map(field("extra", S.x)).join("")}</div><h3>On the target</h3><div class="sit two">${REDUCE.map(field("reduce", S.d)).join("")}</div></details>`;
   }
 
@@ -409,7 +420,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   };
   const change = (e, live) => {
     const el = e.target, d = el.dataset ?? {};
-    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; S.f = {}; });
+    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; S.f = {}; S.u = {}; });
     if (el.id === "foe" && !live) return swap(() => { S.t.c = el.value; });
     if (d.target) {
       if (d.target === "k") return live ? null : swap(() => { S.t.k = el.value; S.t.own = false; pick = null; });
@@ -434,6 +445,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     if (live) return null;
     if (d.rank) { S.r = { ...baseRanks(), [d.rank]: Number(el.value) }; return draw(); }
     for (const [key, kind, fields] of [["x", "extra", EXTRA], ["d", "reduce", REDUCE]]) if (d[kind]) { open = "extra"; S[key] = byHand(fields, { ...S[key], [d[kind]]: el.value }); return draw(); }
+    if (d.buff) { open = "extra"; S.u[d.buff] = el.type === "checkbox" ? (el.checked ? 1 : 0) : clamp(Math.floor(Number(el.value)), 0, Number(el.max)); return draw(); }
     if (d.fight) { open = "fight"; if (el.value === "") delete S.f[d.fight]; else S.f[d.fight] = clamp(Number(el.value), 0, 300); return draw("results"); }
     if (d.opt) { open = "sit"; if (el.type === "checkbox") S.opt[d.opt] = el.checked ? 1 : 0; else if (el.value === "") delete S.opt[d.opt]; else S.opt[d.opt] = clamp(Number(el.value), 0, Number(el.max) || 1e6); return draw(); }
     if (d.stack !== undefined) { open = "sit"; S.stacks[d.stack] = Math.max(0, Number(el.value) || 0); return draw(); }

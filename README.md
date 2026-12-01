@@ -50,7 +50,7 @@ Pages can be limited to players with 10, 25 or 50 games on the champion, and to 
 | --- | --- |
 | `public/engine.js` | Formulas, champion stats, resistances, and playing a combo on a target. No page code. |
 | `public/effects.js` | What items and runes do beyond their stats. Numbers come from the data; only the logic is written here. |
-| `public/labels.js` | Corrections to what's read from ability wording (hits, per cast or per attack). |
+| `public/labels.js` | Corrections to what's read from ability wording (hits, per cast or per attack, stacks from the combo), abilities held for a while, and stat changes abilities give. |
 | `public/abilities.js`, `public/calculator.js` | Ability texts, and the `#/calculator` page. Loaded only when needed. |
 | `test/rule-texts.txt` | The wording every item and rune rule was written for. When a patch changes one, the tests fail: check the rule, then `npx vitest run test/engine.test.ts -u`. |
 

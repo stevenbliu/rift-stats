@@ -618,6 +618,22 @@ describe("calculator", () => {
     expect(total(page)).toBe(before);
   });
 
+  it("turns the champion's own ability buffs on and off, and keeps them in the address", async () => {
+    const page = await open("#/calculator?c=Aatrox&l=11");
+    const tick = (on: boolean) => { const el = $(page, '[data-buff="R0"]'); el.checked = on; el.fire("change"); ok(page); };
+    const before = total(page);
+    expect(text(page)).toContain("From Aatrox's abilities");
+    tick(true);
+    const more = total(page);
+    expect(more).toBeGreaterThan(before);
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(total(again)).toBe(more);
+    tick(false);
+    expect(total(page)).toBe(before);
+    ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Aatrox", u: { R0: 1e9, P9: "x", zz: -4 } }))}`));
+  });
+
   it("counts stacks from the combo until they're set by hand", async () => {
     const page = await open("#/calculator?c=Kalista&l=11");
     const box = () => $(page, '[data-part="E:1"]');
