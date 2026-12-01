@@ -112,6 +112,37 @@ describe("crawler", () => {
     expect(await get("/api/status")).toMatchObject({ matches: 3, matchesByServer: { na1: 3 }, players: 4, crawler: { lastMatchAt: T } });
   });
 
+  it("grades players on their record before each game", async () => {
+    // Riot's ladder is x0, who always plays the same champion and wins.
+    let n = 0;
+    const riot = (perVisit: number) => async (url: string) => {
+      if (url.includes("leagues/")) return new Response(JSON.stringify({ entries: url.includes("challenger") ? [{ puuid: "x0", leaguePoints: 900 }] : [] }));
+      if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: perVisit }, () => `NA1_${++n}`)));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
+    };
+    vi.stubGlobal("fetch", riot(12));
+    const e = new CrawlEngine(env);
+    for (let i = 0; i < 3; i++) await e.tick(T + i * TICK);
+    await e.tick(T + 31 * MIN);
+    const games = async (champ: number, tier: string) => (await saved(champ, "na1", tier)).TOP?.g ?? 0;
+    expect([await games(100, "CHALLENGER"), await games(100, "CHALLENGER:2")]).toEqual([10, 2]); // the first ten had no record
+    expect(await saved(106, "na1", "CHALLENGER:2")).toEqual({}); // not on the ladder, so no record
+    const get = async (p: string) => (await handleApi(new Request(`http://x/api/${p}`), env)).json() as any;
+    expect((await get("champion?id=100")).roles[0].games).toBe(12);
+    expect((await get("champion?id=100&players=g10w")).roles[0].games).toBe(2);
+    expect((await get("champion?id=100&players=g25")).roles).toEqual([]);
+    expect(await get("champions?players=g10")).toMatchObject({ totalMatches: 0.2, banMatches: 12, champions: [{ champ: 100, games: 2 }] });
+    expect((await get("champions?players=nope")).error).toMatch(/player/);
+    // Another start carries on from the saved record.
+    vi.stubGlobal("fetch", riot(1));
+    const again = new CrawlEngine(env);
+    await again.tick(T + 3 * HOUR);
+    await again.tick(T + 4 * HOUR);
+    expect(await games(100, "CHALLENGER:2")).toBeGreaterThan(2);
+    expect(await games(100, "CHALLENGER")).toBe(10);
+  });
+
   it("batches many matches into few writes", async () => {
     // Every visit finds 20 new games; all ten champions are the same each time.
     let n = 0;
@@ -129,7 +160,7 @@ describe("crawler", () => {
     expect(writes()).toBe(before); // nothing written between saves
     expect(ingested).toBeGreaterThan(50);
     ingested += (await e.tick(T + 31 * MIN)).ingested;
-    expect(writes() - before).toBeLessThanOrEqual(13); // 10 champions, summary, progress
+    expect(writes() - before).toBeLessThanOrEqual(14); // 10 champions, summary, progress, player records
     expect(q("SELECT matches FROM summaries")[0].matches).toBe(ingested + firstSave);
   });
 

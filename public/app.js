@@ -8,6 +8,10 @@ const ROLE_NAME = Object.fromEntries(ROLES);
 const TIER_GROUPS = [
   ["master_plus", "Master+"], ["grandmaster_plus", "Grandmaster+"], ["challenger", "Challenger"],
 ];
+const PLAYERS = [
+  ["all", "All players"], ["g10", "10+ games on champion"], ["g25", "25+ games"], ["g50", "50+ games"],
+  ["g10w", "10+ games, 55%+ wins"], ["g25w", "25+ games, 55%+ wins"], ["g50w", "50+ games, 55%+ wins"],
+];
 const QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 400: "Normal Draft", 430: "Normal Blind", 490: "Quickplay", 450: "ARAM", 1700: "Arena", 1900: "URF" };
 
 const MAX_PATCHES = 6;
@@ -23,6 +27,7 @@ const store = {
 const state = {
   tier: TIER_GROUPS.some(([k]) => k === store.get("tier")) ? store.get("tier") : "master_plus",
   server: store.get("server") || "all",
+  players: PLAYERS.some(([k]) => k === store.get("players")) ? store.get("players") : "all",
   patches: [], // none = latest
   platform: store.get("platform") || "",
   role: "ALL",
@@ -92,14 +97,16 @@ const avgClear = (n, sum) => (n ? sum / n + 0.5 : null);
 
 /** Fastest, average and count from { "seconds|start|team": [games, wins] }, for the keys that match. */
 function clearStats(rec, match = () => true) {
-  const c = { n: 0, w: 0, sum: 0, fastest: null };
+  const c = { n: 0, w: 0, sum: 0 }, times = {};
   for (const [key, [g, w]] of Object.entries(rec || {})) {
     const [sec, start, team] = key.split("|");
     if (!match(start, team)) continue;
     c.n += g; c.w += w; c.sum += g * sec;
-    if (c.fastest === null || +sec < c.fastest) c.fastest = +sec;
+    times[sec] = (times[sec] || 0) + g;
   }
-  return { ...c, avg: avgClear(c.n, c.sum) };
+  // The fastest someone else came within 4 seconds of, as in stats.ts: one far ahead is more likely mismeasured.
+  const best = Object.entries(times).flatMap(([sec, g]) => Array(Math.min(3, g)).fill(Number(sec))).sort((a, b) => a - b).slice(0, 3);
+  return { ...c, fastest: best.find((x, i) => i + 1 === best.length || best[i + 1] - x <= 4) ?? null, avg: avgClear(c.n, c.sum) };
 }
 
 const statTile = (k, v, sub = "", place = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ""}${place}</div>`;
@@ -196,6 +203,7 @@ function controls({ roles = true } = {}) {
     ${roles ? `<div class="tabs" id="roles">${ROLES.map(([k, l]) => `<button data-role="${k}" aria-pressed="${state.role === k}">${l}</button>`).join("")}</div>` : ""}
     <select id="server" aria-label="Server for stats"><option value="all">All servers</option>${status.servers.map((p) => `<option value="${p}" ${p === state.server ? "selected" : ""}>${esc(status.platforms[p] || p)}</option>`).join("")}</select>
     <select id="tier" aria-label="Rank">${TIER_GROUPS.map(([k, l]) => `<option value="${k}" ${k === state.tier ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <select id="players" aria-label="Players" title="Their games and win rate on the champion before the game">${PLAYERS.map(([k, l]) => `<option value="${k}" ${k === state.players ? "selected" : ""}>${l}</option>`).join("")}</select>
     <details id="patch" class="multi"><summary>${patchLabel()}</summary><div>${status.patches.map((p, i) => `
       <label><input type="checkbox" value="${p}" ${(state.patches.length ? state.patches.includes(p) : i === 0) ? "checked" : ""}> ${p}${i === 0 ? " (latest)" : ""}</label>`).join("")}
     </div></details>`;
@@ -203,6 +211,7 @@ function controls({ roles = true } = {}) {
 
 function bindControls(onChange) {
   $("#tier")?.addEventListener("change", (e) => { state.tier = e.target.value; store.set("tier", state.tier); onChange("tier"); });
+  $("#players")?.addEventListener("change", (e) => { state.players = e.target.value; store.set("players", state.players); onChange("players"); });
   $("#server")?.addEventListener("change", (e) => { state.server = e.target.value; store.set("server", state.server); onChange("server"); });
   $("#patch")?.addEventListener("change", (e) => {
     const boxes = [...$("#patch").querySelectorAll("input")];
@@ -229,6 +238,9 @@ const patchLabel = () => {
   return !p.length ? "No data yet" : p.length === 1 ? `Patch ${p[0]}` : p.length <= 3 ? `Patches ${p.join(", ")}` : `${p.length} patches`;
 };
 
+/** What the player filter means, when it's on. */
+const playersNote = () => (state.players === "all" ? "" : " Players are graded by their record on the champion before each game, counting the games seen from each server's top players since the filter was added.");
+
 const freshness = () => (status.crawler?.lastMatchAt ? ` Last match collected ${ago(status.crawler.lastMatchAt)}.` : "");
 
 // ---------- tier list ----------
@@ -241,7 +253,7 @@ async function viewTierList() {
   let data, all;
   const load = async () => {
     $("#tl").innerHTML = `<p class="empty">Loading…</p>`;
-    data = await api(`/api/champions?tier=${state.tier}&patch=${patchParam()}&server=${state.server}`);
+    data = await api(`/api/champions?tier=${state.tier}&patch=${patchParam()}&server=${state.server}&players=${state.players}`);
     const total = data.totalMatches || 1;
     all = addGrades(data.champions.map((c) => ({
       ...c, ...derive(c), wr: c.wins / c.games, pr: c.games / total, br: ratio(data.bans[c.champ] || 0, data.banMatches),
@@ -263,7 +275,7 @@ async function viewTierList() {
   const draw = () => {
     const el = $("#tl");
     if (!data.champions.length) {
-      el.innerHTML = `<p class="empty">No games collected for this server, patch and rank yet.</p>`;
+      el.innerHTML = `<p class="empty">No games collected for this server, patch${state.players === "all" ? " and rank" : ", rank and players"} yet.${playersNote()}</p>`;
       return;
     }
     let rows = state.role === "ALL" ? [...all] : all.filter((r) => r.role === state.role);
@@ -274,7 +286,7 @@ async function viewTierList() {
     const body = { table: drawTable, map: drawMap }[state.layout](rows, jungle);
     el.innerHTML = `${body}
       <p class="muted note">
-        ${num(data.totalMatches)} matches · patch ${esc(data.patch)}.${freshness()}
+        ${state.players === "all" ? `${num(data.totalMatches)} matches` : `${num(Math.round(data.totalMatches * 10))} games`} · patch ${esc(data.patch)}.${freshness()}${playersNote()}
         Grades rank champions inside their role by win rate (top 10% S, next 20% A, middle 40% B, next 20% C, rest D); small samples count for less.
         ${state.layout === "table" ? `± is the 95% margin of error. ${rare ? `<a href="#" id="rare" class="link">${state.showRare ? "Hide" : `Show ${rare}`} rare picks (under 0.5%)</a>` : ""}` : ""}
       </p>`;
@@ -673,7 +685,7 @@ async function viewChampion(slug, params) {
   };
   const load = async () => {
     $("#cbody").innerHTML = `<p class="empty">Loading…</p>`;
-    const q = `tier=${state.tier}&patch=${patchParam()}&server=${state.server}`;
+    const q = `tier=${state.tier}&patch=${patchParam()}&server=${state.server}&players=${state.players}`;
     // The champion list only adds grades and comparisons, so the page works without it.
     let list;
     [data, list] = await Promise.all([api(`/api/champion?id=${id}&${q}`), api(`/api/champions?${q}`).catch(() => null)]);
@@ -694,7 +706,7 @@ async function viewChampion(slug, params) {
     if (!roles.length) {
       $("#sub").textContent = `Patch ${data.patch ?? "–"}`;
       $("#croles").innerHTML = $("#headline").innerHTML = $("#sections").innerHTML = "";
-      $("#cbody").innerHTML = `<p class="empty">No games for ${esc(c.name)} on this server, patch and rank yet.</p>`;
+      $("#cbody").innerHTML = `<p class="empty">No games for ${esc(c.name)} on this server, patch${state.players === "all" ? " and rank" : ", rank and players"} yet.${playersNote()}</p>`;
       return;
     }
     if (!roles.some((r) => r.role === role)) role = roles[0].role;
@@ -707,7 +719,7 @@ async function viewChampion(slug, params) {
     $("#croles").innerHTML = roles
       .map((x) => `<button data-r="${x.role}" aria-pressed="${x.role === role}">${ROLE_NAME[x.role] || x.role} <span class="muted">${pct(x.games / all, 0)}</span></button>`)
       .join("");
-    $("#sub").textContent = `${roleName} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]} · ${state.server === "all" ? "All servers" : status.platforms[state.server] || state.server}`;
+    $("#sub").textContent = `${roleName} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]} · ${state.server === "all" ? "All servers" : status.platforms[state.server] || state.server}${state.players === "all" ? "" : ` · ${PLAYERS.find(([k]) => k === state.players)[1]}`}`;
 
     const total = data.totalMatches || 1;
     const d = derive(r.m);

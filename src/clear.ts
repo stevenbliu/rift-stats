@@ -1,7 +1,8 @@
 // Jungle first-clear times and first paths from match timelines. Pure functions, no I/O.
 //
 // Riot doesn't record when a camp dies. It does timestamp level-ups to the millisecond, and a full clear ends at
-// level 4. The once-a-minute snapshot after that has to confirm it was a full clear and nothing else.
+// level 4. Events have to show nothing else happened by then, and the once-a-minute snapshots have to confirm that the
+// level came from camps.
 
 export interface TimelineDto {
   info: {
@@ -13,6 +14,8 @@ export interface TimelineDto {
         jungleMinionsKilled: number;
         minionsKilled: number;
         position?: { x: number; y: number };
+        xp?: number;
+        damageStats?: { totalDamageDoneToChampions?: number };
       }>;
       events: {
         type: string;
@@ -36,8 +39,12 @@ export type Start = "red" | "blue" | "other";
 export interface Clear { sec: number; start: Start }
 
 const FULL_CLEAR_CS = 24; // six camps, 4 CS each
+const SHOP_FROM_MS = 90_000; // earlier purchases are from before leaving base
 const LATEST_MS = 240_000;
 const EARLIEST_MS = 100_000; // sooner than any real clear
+const MIN_LEVEL_GAP_MS = 15_000; // level 3 to 4 takes three camps
+const MAX_CHAMP_DAMAGE = 150; // a stray hit while walking past is fine, a fight isn't
+const MAX_XP_PER_CS = 65; // six camps are just enough for level 4: about 48 XP per CS. More came from somewhere else.
 const NEAR = 2_200; // map units from a camp; the map is about 14,800 wide
 
 // Approximate camp positions on Summoner's Rift: [team whose jungle it is, buff side, x, y].
@@ -74,15 +81,30 @@ export function firstClear(t: TimelineDto, puuid: string, team: number): Clear |
   const at = events.find((e) => e.type === "LEVEL_UP" && e.participantId === id && e.level === 4)?.timestamp;
   if (at === undefined || at < EARLIEST_MS || at > LATEST_MS) return null;
 
-  // A kill, assist or death before level 4 means XP from elsewhere or an interrupted clear.
-  const fought = events.some(
-    (e) => e.type === "CHAMPION_KILL" && e.timestamp <= at &&
+  // A kill, assist or death means XP from elsewhere or an interrupted clear.
+  const fought = (from: number, to: number) => events.some(
+    (e) => e.type === "CHAMPION_KILL" && e.timestamp > from && e.timestamp <= to &&
       (e.killerId === id || e.victimId === id || e.assistingParticipantIds?.includes(id)),
   );
-  if (fought) return null;
+  if (fought(-1, at)) return null;
+  // So does shopping after leaving base, or two levels in quick succession.
+  if (events.some((e) => e.type === "ITEM_PURCHASED" && e.participantId === id && e.timestamp >= SHOP_FROM_MS && e.timestamp <= at)) return null;
+  const level3 = events.find((e) => e.type === "LEVEL_UP" && e.participantId === id && e.level === 3)?.timestamp;
+  if (level3 !== undefined && at - level3 < MIN_LEVEL_GAP_MS) return null;
 
-  const next = t.info.frames.find((f) => f.timestamp >= at)?.participantFrames[String(id)];
+  // On the way: among the camps at every minute mark, without hitting champions.
+  for (const f of t.info.frames) {
+    if (f.timestamp < SHOP_FROM_MS || f.timestamp >= at) continue;
+    const me = f.participantFrames[String(id)];
+    if (!me || (me.position && !jungleAt(me.position))) return null;
+    if ((me.damageStats?.totalDamageDoneToChampions ?? 0) > MAX_CHAMP_DAMAGE) return null;
+  }
+
+  const frame = t.info.frames.find((f) => f.timestamp >= at);
+  const next = frame?.participantFrames[String(id)];
   if (!next || next.jungleMinionsKilled < FULL_CLEAR_CS || next.minionsKilled > 0) return null;
+  // Also catches experience from standing in a lane without taking minions.
+  if (next.xp !== undefined && next.xp > next.jungleMinionsKilled * MAX_XP_PER_CS && !fought(at, frame!.timestamp)) return null;
 
   const minute = t.info.frames.find((f) => f.timestamp >= 59_000 && f.timestamp < 90_000)?.participantFrames[String(id)];
   return { sec: Math.floor(at / 1000), start: startSide(minute?.position, team) };
@@ -92,7 +114,6 @@ export function firstClear(t: TimelineDto, puuid: string, team: number): Clear |
 export type PathEnd = "full" | "recall3" | "recall6" | "fight3" | "fight6" | "invade" | "other";
 export type PathStart = Start | "enemy";
 
-const SHOP_FROM_MS = 90_000; // earlier purchases are from before leaving base
 const PATH_MS = 270_000; // recalls and fights up to 4:30 count
 
 /**

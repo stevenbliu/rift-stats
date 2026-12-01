@@ -10,7 +10,8 @@ import { type ItemInfo, buildOf, itemInfo } from "./build";
 import { type TimelineDto, firstClear, firstPath } from "./clear";
 import { Converter, savePacked } from "./convert";
 import { getMeta, setMeta } from "./db";
-import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked } from "./pack";
+import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked, unzip, zip } from "./pack";
+import { type Records, addGame, forget, groupOf, tierKey } from "./players";
 import {
   PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost,
 } from "./riot";
@@ -36,7 +37,7 @@ const MATCH_RETRY_MS = 5 * 60_000; // times the number of tries so far
 const MAX_FAILURES_PER_TICK = 3; // per region; more than this and Riot is probably having trouble
 const MAX_MASTERS = 1000; // per server, highest LP first
 const CLEARS_PER_CHAMP = 300; // per server and patch; champions with enough don't need more timelines
-const BUILDS_PER_CHAMP = 300;
+const BUILDS_PER_CHAMP = 300; // and as many again from experienced players
 const ITEMS_RETRY_MS = 10 * 60_000;
 const DDRAGON = "https://ddragon.leagueoflegends.com";
 const READ_CHAMPS = 60; // champions read at once when saving
@@ -57,7 +58,7 @@ interface Saved {
   queue: Queued[];
   seen: Record<string, string[]>; // day number -> ids of matches already handled
   clears: PerChamp; // clear times measured
-  builds: PerChamp; // builds recorded
+  builds: PerChamp; // builds recorded; "x" + champion: those of experienced players
 }
 
 /** A server's progress plus everything not saved yet. */
@@ -65,6 +66,7 @@ interface Server extends Saved {
   platform: string;
   region: string;
   seenSet: Set<string>;
+  records: Records;
   savedAt: number;
   lastMatchAt: number | null;
   dirty: boolean;
@@ -187,10 +189,12 @@ export class CrawlEngine {
       .prepare("SELECT data, saved_at, last_match_at FROM crawl_state WHERE platform = ?")
       .bind(platform)
       .first<{ data: string; saved_at: number; last_match_at: number | null }>();
+    const records = await this.env.DB.prepare("SELECT data FROM player_records WHERE platform = ?").bind(platform).first<{ data: string }>();
     const saved: Saved = { ladder: [], apexAt: 0, masterAt: 0, queue: [], seen: {}, clears: { patch: "", n: {} }, builds: { patch: "", n: {} }, ...JSON.parse(row?.data ?? "{}") };
     return {
       ...saved, platform, region: PLATFORMS[platform].match,
       seenSet: new Set(Object.values(saved.seen).flat()),
+      records: records ? await unzip<Records>(records.data) : {},
       savedAt: row?.saved_at ?? 0, lastMatchAt: row?.last_match_at ?? null,
       dirty: false, retryAt: 0, buffer: new Map(),
     };
@@ -237,6 +241,11 @@ export class CrawlEngine {
 
     const oldest = Math.floor(now / DAY) - SEEN_DAYS;
     for (const s of servers) {
+      forget(s.records, Math.floor(now / DAY));
+      stmts.push(
+        db.prepare("INSERT INTO player_records (platform, data) VALUES (?, ?) ON CONFLICT(platform) DO UPDATE SET data = excluded.data")
+          .bind(s.platform, await zip(JSON.stringify(s.records))),
+      );
       for (const day of Object.keys(s.seen)) {
         if (Number(day) >= oldest) continue;
         for (const id of s.seen[day]) s.seenSet.delete(id);
@@ -365,10 +374,14 @@ export class CrawlEngine {
     const tier = APEX[item.rank];
     let buf = s.buffer.get(patch);
     if (!buf) s.buffer.set(patch, (buf = { champs: new Map(), summary: { cells: {}, totals: {} } }));
+    // Everyone is graded on their record before this game, so the record is only updated afterwards.
+    const ladder = new Set(s.ladder.map((p) => p[0]));
+    const groups = new Map(rows.map((r) => [r.puuid, groupOf(s.records, r.puuid, r.champ)]));
+    for (const r of rows) if (ladder.has(r.puuid)) addGame(s.records, r.puuid, r.champ, r.win, Math.floor(now / DAY));
     for (const row of rows) {
       let data = buf.champs.get(row.champ);
       if (!data) buf.champs.set(row.champ, (data = {}));
-      const key = `${row.role}|${tier}`;
+      const key = `${row.role}|${tierKey(tier, groups.get(row.puuid)!)}`;
       const one = applyRow(emptyTotals(), row);
       data[key] = addCells(data[key], toCell(one));
       addToSummary(buf.summary, { cells: { [`${row.champ}|${key}`]: cellOf(one) }, totals: {} });
@@ -379,13 +392,13 @@ export class CrawlEngine {
     });
     s.lastMatchAt = now;
     result.ingested++;
-    await this.fetchTimeline(get, s, match!, patch, tier, buf, now, result, room);
+    await this.fetchTimeline(get, s, match!, patch, tier, groups, buf, now, result, room);
     return "worked";
   }
 
   /** Record builds, skill orders and jungle clears, if there's budget for a timeline and a champion needs more. */
   private async fetchTimeline(
-    get: Getter, s: Server, match: MatchDto, patch: string, tier: string,
+    get: Getter, s: Server, match: MatchDto, patch: string, tier: string, groups: Map<string, number>,
     buf: { champs: Map<number, ChampData>; summary: Summary }, now: number, result: TickResult, room: () => boolean,
   ) {
     const share = Math.min(0.9, Math.max(0, Number(this.env.TIMELINE_SHARE ?? 0.35) || 0));
@@ -396,9 +409,12 @@ export class CrawlEngine {
     if (s.builds.patch !== patch) s.builds = { patch, n: {} };
     const parts = match.info.participants;
     const junglers = parts.filter((p) => p.teamPosition === "JUNGLE");
+    const experienced = (puuid: string) => (groups.get(puuid) ?? 0) > 0;
+    const keyOf = (p: { puuid: string }) => tierKey(tier, groups.get(p.puuid) ?? 0);
     const wanted =
       junglers.some((p) => (s.clears.n[p.championId] ?? 0) < CLEARS_PER_CHAMP) ||
-      parts.some((p) => (s.builds.n[p.championId] ?? 0) < BUILDS_PER_CHAMP);
+      parts.some((p) => (s.builds.n[p.championId] ?? 0) < BUILDS_PER_CHAMP ||
+        (experienced(p.puuid) && (s.builds.n[`x${p.championId}`] ?? 0) < BUILDS_PER_CHAMP));
     if (!wanted || region.timelineCredit < 1 || !room()) return;
 
     region.timelineCredit--;
@@ -415,19 +431,19 @@ export class CrawlEngine {
     if (!timeline) return;
     const items = await this.itemsFor(patch, now);
     for (const p of items ? parts : []) {
-      const cell = buf.champs.get(p.championId)?.[`${p.teamPosition}|${tier}`];
+      const cell = buf.champs.get(p.championId)?.[`${p.teamPosition}|${keyOf(p)}`];
       const id = timeline.info.participants?.find((x) => x.puuid === p.puuid)?.participantId;
       if (!cell || !id) continue;
       addBuild(cell, buildOf(timeline, id, items!), keystoneOf(p), p.win);
-      s.builds.n[p.championId] = (s.builds.n[p.championId] ?? 0) + 1;
+      for (const k of [p.championId, ...(experienced(p.puuid) ? [`x${p.championId}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }
     for (const p of junglers) {
-      const cell = buf.champs.get(p.championId)![`JUNGLE|${tier}`];
+      const cell = buf.champs.get(p.championId)![`JUNGLE|${keyOf(p)}`];
       const path = firstPath(timeline, p.puuid, p.teamId);
       if (path) addPath(cell, path, p.win);
       const clear = firstClear(timeline, p.puuid, p.teamId);
       if (!clear) continue;
-      addClear(cell, buf.summary, p.championId, tier, p.teamId, p.win, clear);
+      addClear(cell, buf.summary, p.championId, keyOf(p), p.teamId, p.win, clear);
       s.clears.n[p.championId] = (s.clears.n[p.championId] ?? 0) + 1;
       result.clears++;
     }

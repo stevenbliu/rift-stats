@@ -20,6 +20,12 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Daily update.** GitHub Action: rebuild when the game version changes, list changed numbers and the rules they touch, open a pull request.
 - [ ] **Check against the game.** Practice-tool numbers for a set of champions, items and monsters; monster values first (Baron's armor looks like a placeholder).
 
+### Waiting for a deploy (branch `todo/champion-page`)
+- [x] Builds by keystone and secondary runes, with item order, components and boots.
+- [x] Player filter: 10, 25 or 50 games on the champion, and 55%+ wins, graded before each game. Records start empty: 10+ fills within days, 50+ takes weeks.
+- [x] Stricter first clears: no shopping, fights, lane experience or jumps in level on the way, and a lone fastest time is ignored. Clears saved before this were only checked for kills and CS.
+- [ ] After a day live: compare how many clears per match pass the new checks with before. If it drops a lot, the experience limit or the camp positions are too strict; they couldn't be tested on real timelines.
+
 ## Needs Steven
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).

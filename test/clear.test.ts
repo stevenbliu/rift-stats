@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type TimelineDto, firstClear, firstPath, startSide } from "../src/clear";
+import { type Clears, addClears, fastestClear } from "../src/stats";
 
 /** One jungler (participant 2, blue team): snapshots each minute plus events. */
 function timeline(o: {
   level4?: number; cs?: number[]; lane?: number[]; pos?: { x: number; y: number };
+  xp?: number[]; champDamage?: number[]; later?: { x: number; y: number }; level3?: number; buys?: number[];
   kills?: { timestamp: number; killerId?: number; victimId?: number; assistingParticipantIds?: number[] }[];
 } = {}): TimelineDto {
   const cs = o.cs ?? [0, 4, 14, 26, 32];
@@ -13,9 +15,12 @@ function timeline(o: {
       participants: [{ participantId: 2, puuid: "me" }],
       frames: cs.map((n, i) => ({
         timestamp: i * 60_020,
-        participantFrames: { 2: { participantId: 2, jungleMinionsKilled: n, minionsKilled: o.lane?.[i] ?? 0, position: i === 1 ? o.pos ?? { x: 7800, y: 4100 } : { x: 500, y: 500 } } },
+        participantFrames: { 2: { participantId: 2, jungleMinionsKilled: n, minionsKilled: o.lane?.[i] ?? 0, position: i === 1 ? o.pos ?? { x: 7800, y: 4100 } : i ? o.later ?? { x: 3820, y: 7900 } : { x: 500, y: 500 },
+          xp: o.xp?.[i], damageStats: { totalDamageDoneToChampions: o.champDamage?.[i] ?? 0 } } },
         events: i === 4 ? [] : [
           ...(Math.floor(at / 60_020) === i ? [{ type: "LEVEL_UP", timestamp: at, participantId: 2, level: 4 }] : []),
+          ...(o.level3 && Math.floor(o.level3 / 60_020) === i ? [{ type: "LEVEL_UP", timestamp: o.level3, participantId: 2, level: 3 }] : []),
+          ...(o.buys ?? []).filter((t) => Math.floor(t / 60_020) === i).map((timestamp) => ({ type: "ITEM_PURCHASED", participantId: 2, timestamp })),
           ...(o.kills ?? []).filter((k) => Math.floor(k.timestamp / 60_020) === i).map((k) => ({ type: "CHAMPION_KILL", ...k })),
         ],
       })),
@@ -51,6 +56,43 @@ describe("firstClear", () => {
     expect(clear({ kills: [{ timestamp: at, killerId: 3, victimId: 9, assistingParticipantIds: [2] }] })).toBeNull();
     expect(clear({ kills: [{ timestamp: at, killerId: 3, victimId: 9 }] })).not.toBeNull();
     expect(clear({ kills: [{ timestamp: 176_000, killerId: 2, victimId: 9 }] })).not.toBeNull();
+  });
+});
+
+describe("firstClear's other checks", () => {
+  it("rejects a recall on the way, but not shopping before or after", () => {
+    expect(clear({ buys: [150_000] })).toBeNull();
+    expect(clear({ buys: [20_000, 178_000] })).not.toBeNull();
+  });
+  it("rejects two levels in quick succession", () => {
+    expect(clear({ level3: 165_000 })).toBeNull();
+    expect(clear({ level3: 120_000 })).not.toBeNull();
+  });
+  it("rejects fights without a kill, and being away from the camps", () => {
+    expect(clear({ champDamage: [0, 0, 400, 400, 400] })).toBeNull();
+    expect(clear({ champDamage: [0, 0, 80, 400, 400] })).not.toBeNull(); // fought after the clear
+    expect(clear({ later: { x: 1800, y: 13000 } })).toBeNull(); // in top lane at 2:00
+  });
+  it("rejects experience that six camps can't give", () => {
+    expect(clear({ xp: [0, 200, 600, 1250, 2000] })).not.toBeNull();
+    expect(clear({ xp: [0, 200, 600, 1800, 2000] })).toBeNull();
+    expect(clear({ xp: [0, 200, 600, 1800, 2000], kills: [{ timestamp: 176_000, killerId: 2, victimId: 9 }] })).not.toBeNull(); // that's the kill
+  });
+});
+
+describe("fastestClear", () => {
+  it("is the fastest one someone else came close to", () => {
+    expect(fastestClear([5, 170, 900, 172, 173])).toBe(170);
+    expect(fastestClear([5, 150, 900, 172, 173])).toBe(172);
+    expect(fastestClear([3, 150, 480, 160, 170])).toBe(170);
+    expect(fastestClear([1, 170, 170])).toBe(170);
+  });
+  it("keeps three through any merging", () => {
+    const one = (s: number): Clears => [1, s, s];
+    const all = [180, 175, 171, 190, 171, 160].map(one);
+    expect(all.reduce((a, b) => addClears(a, b))).toEqual([6, 160, 1047, 171, 171]);
+    expect(addClears(addClears(all[0], all[1]), addClears(addClears(all[2], all[3]), addClears(all[4], all[5])))).toEqual([6, 160, 1047, 171, 171]);
+    expect(addClears(undefined, one(170))).toEqual([1, 170, 170]);
   });
 });
 

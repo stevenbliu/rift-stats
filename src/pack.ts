@@ -1,8 +1,9 @@
 // How a champion's numbers are stored: one row per patch and champion, covering every server and rank.
 // Each role lists its detail keys (items, runes, matchups...) once, with games and wins per cell, where a cell is
-// one server and rank. So pages can still be filtered by either, and no key is stored 18 times.
-// Type-only imports, so scripts/sample-data.mjs can run this file as it is.
+// one server, rank and player group (players.ts). So pages can still be filtered by either, and no key is stored 18 times.
+// Only imports that run without a build, so scripts/sample-data.mjs can run this file as it is.
 
+import { tierParts } from "./players.ts";
 import type { Cell, ChampData, Detail, Pair } from "./stats";
 
 /** [cell, games, wins, cell, games, wins, ...] */
@@ -12,7 +13,7 @@ interface Role {
   d: Record<string, Record<string, Flat>>; // by split, then key
 }
 export interface Packed {
-  cells: string[]; // "platform|TIER"; a cell is its position in this list
+  cells: string[]; // "platform|TIER" or "platform|TIER:group"; a cell is its position in this list
   roles: Record<string, Role>;
 }
 
@@ -83,24 +84,35 @@ export function readPacked(p: Packed, wanted: (platform: string, tier: string) =
 const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20 };
 
 /**
- * Drop the rarest entries. An entry stays while it is among the most common in any one server and rank, and then
- * keeps its numbers for all of them, so a small server's builds are never crowded out by a big server's.
+ * Drop the rarest entries. An entry stays while it is among the most common in any one server and rank, among
+ * experienced players, or among winning ones, and then keeps its numbers for all of them. So a small server's builds
+ * are never crowded out by a big server's, nor good players' builds by everyone else's.
  * A path is never more common than its beginning, and ties go to the shorter one, so a kept path's beginning is kept too.
  */
 export function trimPacked(p: Packed): Packed {
+  const lists: string[] = [];
+  const listsOf = p.cells.map((name) => {
+    const [platform, tier] = name.split("|"), [rank, group] = tierParts(tier);
+    return [`${platform}|${rank}`, ...(group ? ["experienced"] : []), ...(group && group % 2 === 0 ? ["winning"] : [])].map((x) => {
+      const i = lists.indexOf(x);
+      return i >= 0 ? i : lists.push(x) - 1;
+    });
+  });
   for (const role of Object.values(p.roles)) {
     for (const [split, max] of Object.entries(KEEP)) {
       const rec = role.d[split];
       if (!rec || Object.keys(rec).length <= max) continue;
-      const byCell: { key: string; games: number; depth: number }[][] = [];
+      const byList: { key: string; games: number; depth: number }[][] = lists.map(() => []);
       for (const [key, flat] of Object.entries(rec)) {
         const depth = key.split(">").length;
-        for (let i = 0; i < flat.length; i += 3) (byCell[flat[i]] ??= []).push({ key, games: flat[i + 1], depth });
+        const games: number[] = [];
+        for (let i = 0; i < flat.length; i += 3) for (const l of listsOf[flat[i]]) games[l] = (games[l] ?? 0) + flat[i + 1];
+        games.forEach((g, l) => byList[l].push({ key, games: g, depth }));
       }
       const kept = new Set<string>();
-      for (const list of byCell) {
-        if (list && list.length > max) list.sort((a, b) => b.games - a.games || a.depth - b.depth);
-        for (const x of list?.slice(0, max) ?? []) kept.add(x.key);
+      for (const list of byList) {
+        if (list.length > max) list.sort((a, b) => b.games - a.games || a.depth - b.depth);
+        for (const x of list.slice(0, max)) kept.add(x.key);
       }
       role.d[split] = Object.fromEntries(Object.entries(rec).filter(([key]) => kept.has(key)));
     }
@@ -149,10 +161,7 @@ function fromTrees(roots: Record<string, Tree>): Record<string, Flat> {
   return out;
 }
 
-export async function encodePacked(p: Packed): Promise<string> {
-  const roles = Object.fromEntries(Object.entries(p.roles).map(([name, r]) =>
-    [name, { c: r.cells, d: { ...r.d, ...(r.d.path && { path: toTrees(r.d.path) }) } }]));
-  const json = JSON.stringify({ cells: p.cells, roles });
+export async function zip(json: string): Promise<string> {
   const gz = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
   const bytes = new Uint8Array(await new Response(gz).arrayBuffer());
   let binary = "";
@@ -160,13 +169,19 @@ export async function encodePacked(p: Packed): Promise<string> {
   return btoa(binary);
 }
 
-export async function decodePacked(text: string): Promise<Packed> {
+export async function unzip<T>(text: string): Promise<T> {
   const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-  const json = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const saved = (await new Response(json).json()) as {
-    cells: string[];
-    roles: Record<string, { c: number[][]; d: Record<string, unknown> }>;
-  };
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+
+export function encodePacked(p: Packed): Promise<string> {
+  const roles = Object.fromEntries(Object.entries(p.roles).map(([name, r]) =>
+    [name, { c: r.cells, d: { ...r.d, ...(r.d.path && { path: toTrees(r.d.path) }) } }]));
+  return zip(JSON.stringify({ cells: p.cells, roles }));
+}
+
+export async function decodePacked(text: string): Promise<Packed> {
+  const saved = await unzip<{ cells: string[]; roles: Record<string, { c: number[][]; d: Record<string, unknown> }> }>(text);
   return {
     cells: saved.cells,
     roles: Object.fromEntries(Object.entries(saved.roles).map(([name, r]) => {

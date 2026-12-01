@@ -4,6 +4,7 @@
 // With --old it fills champ_data instead, to try the one-time move to champ_packed (README, "Run locally").
 
 import { writeFileSync } from "node:fs";
+import { tierKey } from "../src/players.ts";
 import { addToPacked, emptyPacked, encodePacked } from "../src/pack.ts";
 
 const DD = "https://ddragon.leagueoflegends.com";
@@ -95,16 +96,17 @@ for (const patch of [latest, previous]) {
  const packed = {};
  for (const platform of PLATFORMS) {
  const champData = {}, summary = { cells: {}, totals: {} };
- for (const [tier, matches] of Object.entries(MATCHES_PER_TIER)) {
+ for (const [rank, rankMatches] of Object.entries(MATCHES_PER_TIER)) for (const group of [0, 1, 2, 3, 4, 5, 6]) {
+  const tier = tierKey(rank, group), matches = Math.round(rankMatches * [0.55, 0.15, 0.08, 0.08, 0.06, 0.04, 0.04][group]);
   const bans = Object.fromEntries(champs.map((c) => [c.key, Math.round(matches * c.ban * (0.9 + rand() * 0.2))]));
-  summary.totals[tier] = { matches, banMatches: matches, bans };
+  if (!group) summary.totals[rank] = { matches: rankMatches, banMatches: matches, bans };
   for (const [role, list] of Object.entries(byRole)) {
     const weight = list.reduce((s, c) => s + c.pop + 0.02, 0);
     for (const c of list) {
       const games = Math.round((matches * 2 * (c.pop + 0.02)) / weight);
       if (games < 1) continue;
-      const wr = c.power + (rand() - 0.5) * 0.03;
-      const wins = Math.round(games * wr);
+      const wr = c.power + (rand() - 0.5) * 0.03 + (group && group % 2 === 0 ? 0.03 : 0);
+      const wins = Math.min(games, Math.floor(games * wr + rand()));
       const ks = {}, it = {}, vs = {};
       c.ks.forEach((k, i) => {
         const g = Math.round(games * [0.62, 0.28, 0.1][i]);
@@ -150,7 +152,7 @@ for (const patch of [latest, previous]) {
       const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, bt = {}, mx = {}, lv = {};
       const add = (rec, k, win) => { const p = (rec[k] ??= [0, 0]); p[0]++; if (win) p[1]++; };
       const lean = (list) => list[Math.floor(rand() ** 2.2 * list.length)];
-      for (let i = 0; i < Math.min(150, Math.round(games * 0.4)); i++) {
+      for (let i = 0; i < Math.min(150, Math.ceil(games * 0.4)); i++) {
         const win = rand() < wr;
         const prefix = [];
         const len = 2 + Math.floor(rand() * 5);
@@ -187,7 +189,7 @@ for (const patch of [latest, previous]) {
       }
       const jp = {};
       if (role === "JUNGLE") {
-        for (let i = 0; i < Math.min(150, Math.round(games * 0.4)); i++) {
+        for (let i = 0; i < Math.min(150, Math.ceil(games * 0.4)); i++) {
           const x = rand(), start = x < 0.62 ? "red" : x < 0.94 ? "blue" : x < 0.97 ? "enemy" : "other";
           const y = rand();
           add(jp, `${start}|${y < 0.55 ? "full" : y < 0.67 ? "recall3" : y < 0.74 ? "recall6" : y < 0.84 ? "fight3" : y < 0.93 ? "fight6" : y < 0.97 && start !== "enemy" ? "invade" : "other"}`, rand() < wr);

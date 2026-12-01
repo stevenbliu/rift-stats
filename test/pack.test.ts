@@ -116,4 +116,13 @@ describe("trimming", () => {
     const size = (k: string) => Object.keys(p.roles.TOP.d[k]).length;
     expect([size("pg"), size("st"), size("vs")]).toEqual([40, 20, 100]);
   });
+
+  it("keeps good players' builds when there are too many", () => {
+    const pages = (from: number, n: number, games: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${from + i}`, [games, 0] as [number, number]]));
+    const p = emptyPacked();
+    addToPacked(p, "kr", { "TOP|MASTER": { g: 1, w: 0, d: { pg: pages(0, 50, 20) } }, "TOP|MASTER:4": { g: 1, w: 0, d: { pg: pages(100, 2, 1) } } });
+    const kept = Object.keys(trimPacked(p).roles.TOP.d.pg);
+    expect(kept).toHaveLength(42); // 40 in all of Master, and these two
+    expect(kept).toEqual(expect.arrayContaining(["p100", "p101"]));
+  });
 });

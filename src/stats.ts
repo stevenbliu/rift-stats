@@ -51,6 +51,7 @@ export interface Row {
   runes?: { primary: number[]; secondary: number[]; shards: number[] };
   spells: [number, number]; // sorted, so Flash+Ignite and Ignite+Flash are one pair
   side: number; // 100 blue, 200 red
+  puuid: string;
   m: Metrics;
 }
 
@@ -184,6 +185,7 @@ export function extractMatch(m: MatchDto): Extracted {
       runes: runesOf(p),
       spells: [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b) as [number, number],
       side: p.teamId,
+      puuid: p.puuid,
       m: {
         m_games: 1,
         secs: info.gameDuration,
@@ -320,11 +322,21 @@ export interface Summary {
   totals: Record<string, TierTotals>; // by tier
   clears?: Record<string, Clears>; // by "champ|TIER"
 }
-/** First jungle clears in whole seconds. */
-export type Clears = [n: number, fastest: number, sum: number];
+/** First jungle clears in whole seconds. The runners-up are missing for clears from before they were kept. */
+export type Clears = [n: number, fastest: number, sum: number, second?: number, third?: number];
 
 export function addClears(a: Clears | undefined, b: Clears): Clears {
-  return a ? [a[0] + b[0], Math.min(a[1], b[1]), a[2] + b[2]] : b;
+  if (!a) return b;
+  const best = [a[1], a[3], a[4], b[1], b[3], b[4]].filter((x) => x !== undefined).sort((x, y) => x - y);
+  return [a[0] + b[0], best[0], a[2] + b[2], ...best.slice(1, 3)] as Clears;
+}
+
+const LONE_CLEAR_SEC = 4;
+/** The fastest clear someone else came close to: one far ahead of the rest is more likely mismeasured than a record. */
+export function fastestClear(c: Clears): number {
+  const times = [c[1], c[3], c[4]].filter((x) => x !== undefined);
+  const i = times.findIndex((x, n) => n + 1 === times.length || times[n + 1] - x <= LONE_CLEAR_SEC);
+  return times[i];
 }
 
 /** Add one game's build and skill order to a saved cell. */
