@@ -204,7 +204,7 @@ class Scope {
       case "ByCharLevelBreakpointsCalculationPart":
         return ["level", round(p.mLevel1Value ?? 0), round(p.mInitialBonusPerLevel ?? 0),
           ...(p.mBreakpoints ?? []).filter((b) => (b.mLevel ?? 1) <= 30).map((b) => [b.mLevel ?? 1, b.mBonusPerLevelAtAndAfter === undefined ? null : round(b.mBonusPerLevelAtAndAfter), round(b.mAdditionalBonusAtThisLevel ?? 0)])];
-      case "ByCharLevelFormulaCalculationPart": return ["levels", ...(p.values ?? p.mValues).slice(0, 20).map(round)];
+      case "ByCharLevelFormulaCalculationPart": return ["levels", ...(p.values ?? p.mValues).slice(1, 21).map(round)]; // the first is level 0
       case "{f3cbe7b2}": return this.named(p.mSpellCalculationKey, depth + 1)?.e ?? note("missing formula");
       case "BuffCounterByCoefficientCalculationPart": return ["stacks", p.mBuffName, round(p.mCoefficient ?? 1)];
       case "BuffCounterByNamedDataValueCalculationPart": { const v = this.values(p.mDataValue); return v === null ? note("stack value") : ["stacks", p.mBuffName, v]; }

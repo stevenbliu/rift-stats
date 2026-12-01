@@ -28,6 +28,17 @@ const pack = (s) => btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replac
 const unpack = (t) => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return null; } };
 const ids = (t) => (t || "").split(/[,-]/).map(Number).filter(Boolean);
 
+/** A part as the page's controls have it. "all" is every attack, without the part's own rule for which attacks count. */
+export const changed = (part, set = {}) => {
+  const rule = part.every || part.once || part.after ? part.on : null;
+  const p = { ...part, ...set, base: part, rule, all: set.on === "all" };
+  if (p.all) p.on = "attack";
+  return p.on === part.on && !p.all ? p : { ...p, every: 0, once: 0, after: 0, spell: 0 };
+};
+/** Which attacks a part counts on, in words. */
+export const attackRule = (p) => `${p.after ? `${p.after > 1 ? `${p.after} attacks after each` : "attack after a"} cast${p.every ? `, ${nth(p.every)} one` : ""}` : p.every ? `per ${nth(p.every)} attack` : "per attack"}${p.once ? ", once" : ""}`;
+const nth = (n) => `${n}${n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+
 /** A link with a build: { c, i, k, s, o } */
 export const calculatorLink = (b) => `#/calculator?c=${b.c}${b.i?.length ? `&i=${b.i.join(",")}` : ""}${b.k?.length ? `&k=${b.k.join(",")}` : ""}${b.s?.length ? `&s=${b.s.join(",")}` : ""}${b.o ? `&o=${b.o}` : ""}${b.l ? `&l=${b.l}` : ""}`;
 
@@ -86,7 +97,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   function setup() {
     const base = baseRanks();
     const ranks = Object.fromEntries(abilities.map((a) => [a.key, a.slot === "P" ? 1 : base[a.slot] ?? 0]));
-    const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, a.alt ? {} : LABELS[champ.id]).map((p, i) => ({ ...p, ...(S.parts[a.key]?.[i] ?? {}) }))]));
+    const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id]).map((p, i) => changed(p, S.parts[a.key]?.[i]))]));
     const onHit = Object.fromEntries(abilities.map((a) => [a.key, S.hit[a.key] ?? appliesOnHit(a)]));
     const b = build();
     const me = computeStats(b, data);
@@ -227,7 +238,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const cd = a.cd?.length ? a.cd[Math.min(Math.max(rank, 1), a.cd.length) - 1] : 0;
       return `<div class="abil ${rank < 1 ? "off" : ""}"><div class="ah">${abilityIcon(champ, a, version)}<div><b>${a.key} · ${esc(a.name)}</b><small class="muted">${rank < 1 ? "Not learned" : `${a.slot === "P" ? "Passive" : `Rank ${rank}`}${cd ? ` · ${num(cooldown(cd, hasteFor(x.me, a.slot)))} s cooldown` : ""}${a.cost?.length ? ` · ${num(a.cost[Math.min(Math.max(rank, 1), a.cost.length) - 1])} ${esc((a.res ?? "").toLowerCase())}` : ""}`}</small></div></div>
         ${abilityText(a, ev, { melee: x.me.melee })}
-        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option><option value="attack" ${p.on === "attack" ? "selected" : ""}>per ${p.every ? `${p.every}${p.every === 3 ? "rd" : "th"} ` : ""}attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage</option>`}</select></div>`; }).join("")}
+        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option>${p.rule === "attack" ? `<option value="attack" ${p.on === "attack" && !p.all ? "selected" : ""}>${attackRule(p.base)}</option>` : ""}<option value="${p.rule === "attack" ? "all" : "attack"}" ${p.on === "attack" && (p.rule !== "attack" || p.all) ? "selected" : ""}>per attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage${p.on === "instead" && p.rule ? ` (${p.once ? "once" : "after a cast"})` : ""}</option>`}</select></div>`; }).join("")}
         ${a.slot === "P" ? "" : `<label class="chk"><input type="checkbox" data-hit="${a.key}" ${x.onHit[a.key] ? "checked" : ""}> <span>Applies on-hit effects</span></label>`}</div>` : ""}</div>`;
     }).join("")}</div>`;
   }
