@@ -330,6 +330,10 @@ describe("the game data", () => {
       }
     }
   });
+  it("has numbers for every ability that mentions damage it deals", () => {
+    // Texts without any number come from Data Dragon, when the game's own text couldn't be read.
+    expect(champs.flatMap((c: any) => c.abilities.filter((a: any) => a.slot !== "P" && !Object.keys(a.nums).length && /damage|shield|heal/i.test(a.text)).map((a: any) => `${c.id} ${a.slot}`))).toEqual([]);
+  });
   it("plays well-known attacks and combos as labelled", () => {
     const play = (id: string, actions: string[], o: any = {}) => {
       const c = champs.find((y) => y.id === id), abilities = keyed(c);
@@ -344,6 +348,10 @@ describe("the game data", () => {
     expect(play("Talon", ["A", "A"]).hits.length).toBe(3);
     expect(play("Lux", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.slot === "P").length).toBe(1);
     expect(play("Sylas", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.kind === "attack").map((h: any) => h.type)).toEqual(["physical", "magic", "physical"]);
+    expect(play("Khazix", ["W"]).hits.length).toBe(1); // the evolved form isn't a second hit
+    expect(play("Khazix", ["E"]).hits.length).toBe(1);
+    expect(play("Karma", ["Q"]).total).toBeGreaterThan(0);
+    expect(play("Karma", ["W"]).hits.length).toBe(2);
     expect(play("Ezreal", ["R"]).total).toBeCloseTo(350, 6);
     expect(play("Warwick", ["R"]).byType.magic).toBeCloseTo(175, 0);
   });

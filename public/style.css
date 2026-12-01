@@ -515,6 +515,7 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .abil .ah { display: flex; gap: 10px; align-items: center; padding: 8px 16px 6px; }
 .abil .ah small { display: block; }
 .abil .atext { padding-bottom: 8px; }
+.nocount { margin: 0; padding: 0 16px 8px; font-size: 13px; }
 .parts { display: grid; gap: 5px; padding: 0 16px 8px; font-size: 13px; }
 .parts > div { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .parts > div > i { width: 10px; height: 10px; border-radius: 3px; }

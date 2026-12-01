@@ -261,6 +261,8 @@ function reference(key, depth) {
     return melee === ranged ? melee : `${melee} (melee) / ${ranged} (ranged)`;
   }
   if (/@f\d+@/i.test(key)) return [0, 1, 2, 3, 4, 5].map((n) => clean(str(key.replace(/@f\d+@/i, n)) ?? "", depth + 1)).filter(Boolean).join("<br>");
+  // "..._@IsEvolved@": the plain one, then the evolved one. A state another ability's text already describes (Karma's Mantra): the plain one.
+  if (/@[^@]*@/.test(key)) return (/evolved/i.test(key) ? [0, 1] : [0]).map((n) => clean(str(key.replace(/@[^@]*@/, n)) ?? "", depth + 1)).filter(Boolean).join("<br>");
   return clean(str(key) ?? "", depth + 1);
 }
 
@@ -272,7 +274,7 @@ export function token(raw) {
 }
 
 const NUMBER_TAGS = /<(physicalDamage|magicDamage|trueDamage|healing|shield)>(.*?)<\/\1>/gi;
-const coverage = { total: 0, found: 0, missing: [] };
+const coverage = { total: 0, found: 0, missing: [], noText: [] };
 
 /** Every number a text uses, by token. Tokens that can't be resolved are left out, and shown as "?". */
 function numbersIn(text, scope, where, count) {
@@ -363,7 +365,11 @@ async function champion(id) {
       cd: sp.cooldown.every((x) => x === sp.cooldown[0]) ? [sp.cooldown[0]] : sp.cooldown,
       cost: sp.cost.some(Boolean) ? (sp.cost.every((x) => x === sp.cost[0]) ? [sp.cost[0]] : sp.cost) : [], res: dd.partype,
     });
-    if (!a.text) a.text = clean(sp.description);
+    if (!a.text) {
+      // Data Dragon's text has no numbers: one that mentions damage or a shield would silently count as nothing.
+      a.text = clean(sp.description);
+      if (/damage|shield|heal/i.test(a.text)) { coverage.total++; coverage.noText.push(`${id} ${a.slot}`); }
+    }
     usedText.add(a.text);
     abilities.push(a);
   });
@@ -526,8 +532,9 @@ const share = coverage.found / coverage.total;
 console.log(`${champs.length} champions, ${champs.reduce((n, c) => n + c.abilities.length, 0)} abilities, ${coverage.found}/${coverage.total} numbers (${(share * 100).toFixed(1)}%)`);
 console.log(`${Object.keys(itemData).length} items, ${runeData.trees.length} rune trees, ${monsterData.length} monsters`);
 console.log("missing:", coverage.missing.join(" "));
+if (coverage.noText.length) console.log("no text with numbers:", coverage.noText.join(", "));
 console.log("not understood:", [...unknown].map(([k, n]) => `${k} ×${n}`).join(", "));
-if (champs.length < 165 || Object.keys(itemData).length < 180 || monsterData.length < 15 || runeData.trees.length < 5 || share < MIN_COVERAGE) {
+if (champs.length < 165 || Object.keys(itemData).length < 180 || monsterData.length < 15 || runeData.trees.length < 5 || share < MIN_COVERAGE || coverage.noText.length) {
   console.error("Too much is missing; nothing was written.");
   process.exit(1);
 }

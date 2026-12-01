@@ -42,6 +42,7 @@ export const LABELS = {
   Jhin: { P: { 0: nth(4) }, R: { 0: { times: 5 } } }, // three shots and one that counts twice
   Jinx: { Q: { 0: { on: "instead", times: 0 } } },
   Kaisa: { P: { 0: everyAttack, 1: nth(5) }, Q: { 0: { times: 6 } } },
+  Khazix: { W: { 2: off, 3: off }, E: { 1: off } }, // the evolved forms, with the same numbers
   Karma: { R: { 2: off, 3: off, 4: off } },
   Kassadin: { R: { 1: off } },
   Katarina: { R: { 0: { times: 15 }, 1: { times: 15 } } },
