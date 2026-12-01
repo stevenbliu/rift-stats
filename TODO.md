@@ -3,7 +3,6 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
-- [ ] **Page tests.** Render home (table and map), a champion page (jungle and non-jungle, with data, with no data, and with old data that lacks runes, paths and clears) and a player page in the test run, and fail on any error. Also run a syntax check of `public/app.js` in `npm run check`. (Branch: `todo/page-tests`)
 - [ ] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
 - [ ] **Show sample sizes in builds.** Show game counts on item tree branches, rune rows and skill orders, and mark results from fewer than about 20 games as early data instead of showing bold 100% win rates. (Branch: `todo/build-samples`)
 - [ ] **Section links on champion pages.** A sticky menu (Build, Matchups, Jungle, Performance, Damage) that highlights the current section; works on phones; Jungle only for junglers. (Branch: `todo/section-links`)

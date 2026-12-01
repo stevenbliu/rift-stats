@@ -10,7 +10,7 @@
     "sample": "node --experimental-strip-types scripts/sample-data.mjs && wrangler d1 execute rift-stats --local --file=sample-data.sql",
     "sample:old": "node --experimental-strip-types scripts/sample-data.mjs --old && wrangler d1 execute rift-stats --local --file=sample-data.sql",
     "deploy": "wrangler deploy",
-    "check": "tsc --noEmit && vitest run",
+    "check": "node --check public/app.js && tsc --noEmit && vitest run",
     "deploy:ci": "wrangler d1 migrations apply rift-stats --remote && wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

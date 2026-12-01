@@ -1,0 +1,449 @@
+// Renders the pages with public/app.js against the real API code, and fails on any error or broken HTML.
+import { readFileSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { beforeEach, describe, expect, it } from "vitest";
+import { handleApi } from "../src/api";
+import type { Env } from "../src/env";
+import { addToPacked, emptyPacked, encodePacked } from "../src/pack";
+import { type ChampData, type Pair, METRICS, SUMMARY_METRICS } from "../src/stats";
+import { type El, Page } from "./dom";
+import { d1 } from "./d1";
+
+const INDEX = readFileSync("public/index.html", "utf8");
+const APP = readFileSync("public/app.js", "utf8");
+const PATCH = "16.23";
+
+// ---- Data Dragon ----
+const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa" };
+const slug = (id: number | string) => NAMES[id].replace(/[^a-zA-Z]/g, "");
+const item = (name: string, o: object = {}) => ({ name, gold: { total: 3000, purchasable: true }, maps: { 11: true }, ...o });
+const rune = (id: number) => ({ id, name: `Rune ${id}`, icon: `r/${id}.png` });
+const tree = (id: number, name: string) => ({
+  id, name, icon: `t/${id}.png`, slots: [0, 1, 2, 3].map((s) => ({ runes: [1, 2, 3].map((n) => rune(id + s * 10 + n)) })),
+});
+const DDRAGON: Record<string, unknown> = {
+  "versions.json": ["16.23.1"],
+  "champion.json": { data: Object.fromEntries(Object.entries(NAMES).map(([key, name]) => [slug(key), { key, id: slug(key), name, tags: ["Mage"] }])) },
+  "item.json": { data: { 3031: item('Edge & "Blade" <1>'), 3006: item("Boots", { gold: { total: 1100, purchasable: true }, tags: ["Boots"] }), 3072: item("Thirster"), 1055: item("Doran", { gold: { total: 450, purchasable: true } }) } },
+  "runesReforged.json": [tree(8000, "Precision"), tree(8100, "Domination")],
+  "summoner.json": { data: { SummonerFlash: { key: "4", id: "SummonerFlash" }, SummonerSmite: { key: "11", id: "SummonerSmite" } } },
+};
+
+// ---- stored data ----
+const m = (games: number, per = 7) => METRICS.map((k) => (k === "m_games" || /games/.test(k) ? games : k === "secs" ? games * 1800 : games * per));
+const pair = (g: number): Pair => [g, Math.round(g * 0.53)];
+/** A champion with everything recorded. */
+const full = (games: number, clears: boolean, per = 7) => ({
+  g: games, w: Math.round(games * 0.53), m: m(games, per),
+  d: {
+    ks: { 8001: pair(games - 10), 8102: pair(10) }, it: { 3031: pair(games), 3006: pair(games), 1055: pair(games) },
+    vs: { 103: pair(30), 238: [40, 10] as Pair, 64: pair(2), 9999: pair(20) }, sp: { "4-11": pair(games) }, sub: { 8100: pair(games) },
+    len: { 0: pair(20), 25: pair(40), 30: pair(30), 35: pair(1) }, side: { 100: pair(games / 2), 200: pair(games / 2) },
+    pg: { "8001-8011-8021-8031|8111-8121": pair(40), "8102-8111-8121-8131|8011-8021": pair(5) },
+    rn: { 8001: pair(games), 8011: pair(50), 8111: pair(40), 8121: pair(40) }, sh: { "0:5008": pair(games), "1:5008": pair(50), "2:5011": pair(50) },
+    st: { "1055-2003": pair(40) }, mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
+    path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
+    ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair> }),
+  },
+});
+/** Like games collected before metrics, runes, item orders and clears were recorded. */
+const old = (games: number) => ({ g: games, w: Math.round(games * 0.49), d: { ks: { 8001: pair(games) }, it: { 3031: pair(games) }, vs: { 64: pair(30) } } });
+
+type Stored = Record<number, ChampData>;
+async function store(db: DatabaseSync, data: Stored, platform = "kr") {
+  const cells: Record<string, number[]> = {}, clears: Record<string, number[]> = {};
+  for (const [id, champ] of Object.entries(data)) {
+    db.prepare("INSERT INTO champ_packed VALUES (?, ?, ?)").run(PATCH, Number(id), await encodePacked(addToPacked(emptyPacked(), platform, champ)));
+    for (const [key, c] of Object.entries(champ)) {
+      cells[`${id}|${key}`] = [c.g, c.w, ...(c.m ?? []).slice(0, SUMMARY_METRICS)];
+      if (c.d.clr) clears[`${id}|${key.split("|")[1]}`] = [43, 172, 43 * 180];
+    }
+  }
+  const totals = { MASTER: { matches: 400, banMatches: 400, bans: { 64: 90, 103: 12 } } };
+  db.prepare("INSERT INTO summaries VALUES (?, ?, 400, ?)").run(PATCH, platform, JSON.stringify({ cells, totals, clears }));
+  db.exec(`INSERT OR REPLACE INTO meta VALUES ('latest_patch', '${PATCH}'), ('champ_layout', 'packed')`);
+}
+const DATA: Stored = {
+  64: { "JUNGLE|MASTER": full(120, true), "TOP|MASTER": full(60, false) },
+  5: { "JUNGLE|MASTER": full(90, true, 5) },
+  238: { "JUNGLE|MASTER": full(80, false, 9) },
+  103: { "MIDDLE|MASTER": full(100, false) },
+  222: { "BOTTOM|MASTER": old(100) },
+  145: { "JUNGLE|MASTER": old(50) },
+  412: { "UTILITY|MASTER": full(12, false) },
+  266: { "TOP|MASTER": { g: 1, w: 1, m: m(1), d: {} } }, // a rare pick
+  9999: { "TOP|MASTER": full(50, false) }, // newer than Data Dragon
+};
+
+// ---- opening pages ----
+let db: DatabaseSync;
+let env: Env;
+let override: (url: string) => Response | undefined;
+
+beforeEach(() => {
+  db = new DatabaseSync(":memory:");
+  for (const f of readdirSync("migrations").sort()) db.exec(readFileSync(`migrations/${f}`, "utf8"));
+  db.exec("INSERT INTO meta VALUES ('champ_layout', 'packed')");
+  env = { DB: d1(db), PLATFORM: "na1", CRAWL_PLATFORMS: "kr,euw1,na1" } as unknown as Env;
+  override = () => undefined;
+});
+
+async function open(hash: string, o: { layout?: string; width?: number } = {}) {
+  const page = new Page(INDEX, async (url) => {
+    const mine = override(url);
+    if (mine) return mine;
+    if (url.startsWith("/api/")) return handleApi(new Request(`http://x${url}`), env);
+    const data = DDRAGON[url.split("/").pop()!];
+    if (!url.startsWith("https://ddragon.leagueoflegends.com/") || !data) throw new Error(`Unexpected request: ${url}`);
+    return Response.json(data);
+  });
+  page.location.hash = hash;
+  page.innerWidth = o.width ?? 1280;
+  if (o.layout) page.storage.set("layout", o.layout);
+  await page.run(APP);
+  return page;
+}
+const $ = (page: Page, sel: string): El => {
+  const el = page.querySelector(sel);
+  if (!el) throw new Error(`No ${sel} on the page:\n${text(page).slice(0, 500)}`);
+  return el;
+};
+const text = (page: Page) => $(page, "#view").textContent.replace(/\s+/g, " ").trim();
+const heads = (page: Page) => page.querySelectorAll("h2").map((h) => h.textContent);
+
+/** Nothing failed, nothing is still loading, and no missing value leaked into the page. */
+function ok(page: Page) {
+  expect(page.querySelectorAll(".error").map((e) => e.textContent)).toEqual([]);
+  expect(text(page)).not.toMatch(/Loading…/);
+  expect(text(page).length).toBeGreaterThan(20);
+  const bad = /\b(NaN|undefined|null|Infinity)\b|\[object|function ?\(|\$\{/;
+  const ids: string[] = [];
+  for (const el of page.root.all()) {
+    for (const [k, v] of Object.entries(el.attrs)) if (bad.test(v)) throw new Error(`<${el.tag} ${k}="${v}">`);
+    for (const n of el.nodes) if (typeof n === "string" && el.tag !== "script" && bad.test(n)) throw new Error(`<${el.tag}> says ${JSON.stringify(n)}`);
+    for (const n of el.nodes) if (typeof n === "string" && /\d\.\d{4}/.test(n)) throw new Error(`<${el.tag}> has an unrounded number: ${JSON.stringify(n)}`);
+    if (el.id) ids.push(el.id);
+  }
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+}
+
+describe("home", () => {
+  beforeEach(() => store(db, DATA));
+
+  for (const width of [1280, 375]) for (const layout of ["table", "map"]) {
+    it(`shows the ${layout} at ${width} px, for every role`, async () => {
+      const page = await open("", { layout, width });
+      ok(page);
+      expect(page.querySelectorAll(".poster").length).toBe(5);
+      expect($(page, "#layout").children.map((b) => b.getAttribute("aria-pressed"))).toEqual([String(layout === "table"), String(layout === "map")]);
+      for (const b of $(page, "#roles").children) {
+        b.click();
+        ok(page);
+        expect(page.querySelectorAll(layout === "table" ? "#tl tbody tr" : "#tl a.dot").length).toBeGreaterThan(0);
+      }
+    });
+  }
+
+  it("switches layout, sorts every column, and shows rare picks", async () => {
+    const page = await open("");
+    $(page, "#layout").children[1].click();
+    ok(page);
+    expect(page.querySelectorAll("#tl svg").length).toBe(1);
+    $(page, "#layout").children[0].click();
+    for (const role of [0, 2]) {
+      $(page, "#roles").children[role].click();
+      for (const key of page.querySelectorAll("th[data-sort]").map((th) => th.dataset.sort)) for (let i = 0; i < 2; i++) {
+        $(page, `th[data-sort="${key}"]`).click();
+        ok(page);
+        expect($(page, "th.sorted").dataset.sort).toBe(key);
+      }
+    }
+    $(page, "#roles").children[0].click();
+    const before = page.querySelectorAll("#tl tbody tr").length;
+    $(page, "#rare").click();
+    ok(page);
+    expect(page.querySelectorAll("#tl tbody tr").length).toBe(before + 1);
+    expect(text(page)).toContain("Aatrox");
+  });
+
+  it("shows clear times only for junglers", async () => {
+    const page = await open("");
+    expect(text(page)).not.toContain("Fastest clear");
+    $(page, "#roles").children[2].click();
+    expect(text(page)).toContain("Fastest clear");
+    expect(text(page)).toContain("2:52");
+  });
+
+  it("reloads for another rank, server and patch", async () => {
+    const page = await open("");
+    for (const [sel, value] of [["#tier", "challenger"], ["#server", "euw1"]]) {
+      const el = $(page, sel);
+      el.value = value;
+      el.fire("change");
+      await page.settle();
+      ok(page);
+      expect(text(page)).toContain("No games collected");
+      el.value = sel === "#tier" ? "master_plus" : "all";
+      el.fire("change");
+      await page.settle();
+      expect(text(page)).toContain("Lee Sin");
+    }
+    $(page, "#patch input").checked = false; // the only one, so it stays on
+    $(page, "#patch").fire("change");
+    await page.settle();
+    ok(page);
+    expect($(page, "#patch input").checked).toBe(true);
+  });
+});
+
+describe("home without data", () => {
+  it("says so", async () => {
+    const page = await open("");
+    ok(page);
+    expect(text(page)).toContain("No games collected");
+  });
+
+  for (const layout of ["table", "map"]) it(`shows a single champion in the ${layout}`, async () => {
+    await store(db, { 103: { "MIDDLE|MASTER": full(20, false) } });
+    const page = await open("", { layout });
+    for (const b of $(page, "#roles").children) {
+      b.click();
+      ok(page);
+      expect(text(page).includes("No champions to plot")).toBe(layout === "map" && !["ALL", "MIDDLE"].includes(b.dataset.role));
+    }
+  });
+
+  it("shows the API's error", async () => {
+    override = (url) => (url.startsWith("/api/champions") ? Response.json({ error: "Busy right now" }, { status: 503 }) : undefined);
+    expect($(await open(""), ".error").textContent).toBe("Busy right now");
+  });
+});
+
+describe("champion page", () => {
+  beforeEach(() => store(db, DATA));
+
+  for (const width of [1280, 375]) it(`shows a jungler at ${width} px`, async () => {
+    const page = await open("#/champion/LeeSin?role=JUNGLE", { width });
+    ok(page);
+    expect(page.title).toBe("Lee Sin · Rift Stats");
+    expect(heads(page)).toEqual(expect.arrayContaining(["Build", "Runes", "Skill order", "Jungle", "First clear times", "Performance", "Damage"]));
+    expect(text(page)).toContain("2:52"); // fastest clear
+    for (const sel of [".runegrid .rune", ".buildrow .tree .node", ".skills td.on", ".maxes .seq", ".hrow", ".pos", "#headline .grade"]) $(page, sel);
+    expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
+    expect(page.querySelectorAll(".stat .v").map((v) => v.textContent)).not.toContain("–");
+  });
+
+  it("shows a laner without the jungle part, and switches role", async () => {
+    const page = await open("#/champion/leesin?role=TOP");
+    ok(page);
+    expect(heads(page)).not.toContain("Jungle");
+    $(page, 'button[data-r="JUNGLE"]').click();
+    ok(page);
+    expect(heads(page)).toContain("Jungle");
+    expect(page.location.hash).toBe("#/champion/LeeSin?role=JUNGLE");
+  });
+
+  it("adds and removes build rows", async () => {
+    const page = await open("#/champion/Ahri");
+    const rows = () => page.querySelectorAll(".buildrow").length;
+    expect(rows()).toBe(2);
+    $(page, 'button[data-ks="8001"]').click();
+    ok(page);
+    expect(rows()).toBe(1);
+    $(page, 'button[data-ks="8102"]').click();
+    ok(page);
+    expect(text(page)).toContain("Pick a keystone above");
+  });
+
+  it("escapes names from Data Dragon", async () => {
+    const page = await open("#/champion/Ahri");
+    expect(text(page)).toContain('Edge & "Blade" <1>');
+    expect(page.querySelectorAll("img").some((i) => i.getAttribute("alt") === 'Edge & "Blade" <1>')).toBe(true);
+  });
+
+  for (const [name, hash] of [["laner", "Jinx"], ["jungler", "KaiSa"]]) it(`shows a ${name} whose games are from before runes, item orders and clears`, async () => {
+    const page = await open(`#/champion/${hash}`);
+    ok(page);
+    expect(text(page)).toContain("No runes recorded yet.");
+    expect(text(page)).toContain("No item orders recorded yet.");
+    expect(text(page)).toContain("No skill orders recorded yet.");
+    expect(text(page)).toContain("No damage recorded yet.");
+    expect(page.querySelectorAll(".card").find((c) => c.textContent.includes("Win rate by game length"))!.textContent).toContain("Not enough games yet.");
+    if (name === "jungler") expect(text(page)).toContain("No clears measured yet.");
+  });
+
+  it("shows a champion with a single game and nothing recorded for it", async () => {
+    ok(await open("#/champion/Aatrox"));
+  });
+
+  it("says when there is no data", async () => {
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    const page = await open("#/champion/Ahri");
+    ok(page);
+    expect(text(page)).toContain("No games for Ahri");
+    expect(text(page)).not.toContain("Win rate");
+  });
+
+  it("works without the champion list", async () => {
+    override = (url) => (url.startsWith("/api/champions") ? Response.json({}, { status: 500 }) : undefined);
+    const page = await open("#/champion/Ahri");
+    ok(page);
+    expect(heads(page)).toContain("Performance");
+  });
+
+  it("reloads for another rank", async () => {
+    const page = await open("#/champion/Ahri");
+    const tier = $(page, "#tier");
+    tier.value = "challenger";
+    tier.fire("change");
+    await page.settle();
+    ok(page);
+    expect(text(page)).toContain("No games for Ahri");
+  });
+
+  it("says when the champion or page doesn't exist", async () => {
+    const page = await open("#/champion/%3Cb%3Enobody");
+    ok(page);
+    expect(text(page)).toContain("No champion called “<b>nobody”");
+    await page.go("#/nowhere");
+    expect(text(page)).toContain("Page not found.");
+    await page.go("");
+    ok(page);
+    expect(page.querySelectorAll("#tl tbody tr").length).toBeGreaterThan(0);
+  });
+});
+
+describe("player page", () => {
+  const profile = async () => (await (await handleApi(new Request("http://x/api/player?platform=na1&name=Some One&tag=NA1"), env)).json()) as any;
+  const answer = (p: unknown) => { override = (url) => (url.startsWith("/api/player") ? Response.json(p) : undefined); };
+  const HASH = "#/player/na1/Some%20One/NA1";
+
+  for (const width of [1280, 375]) it(`shows a player at ${width} px, and opens and closes a match`, async () => {
+    const page = await open(HASH, { width });
+    ok(page);
+    expect(page.title).toBe("Some One#NA1 · Rift Stats");
+    expect(page.querySelectorAll(".match").length).toBe(10);
+    expect(page.querySelectorAll(".form i").length).toBe(10);
+    for (const row of page.querySelectorAll(".match")) {
+      row.click();
+      ok(page);
+      expect(page.querySelectorAll(".details tr").length).toBe(10);
+      row.click();
+      expect(page.querySelectorAll(".details").length).toBe(0);
+    }
+  });
+
+  it("shows an unranked player with no matches", async () => {
+    answer({ ...(await profile()), ranks: [], matches: [] });
+    const page = await open(HASH);
+    ok(page);
+    expect(text(page)).toContain("Unranked");
+    expect(text(page)).toContain("No recent matches.");
+  });
+
+  it("shows remakes, unknown queues, missing roles and champions, and players without names", async () => {
+    const p = await profile();
+    for (const x of p.matches[0].parts) Object.assign(x, { k: 0, d: 0, a: 0, cs: 0, gold: 500, dmg: 0, vision: 0, items: [0, 0, 0, 0, 0, 0, 0] });
+    p.matches[0].duration = 100;
+    p.matches[1].queue = 12345;
+    for (const x of p.matches[1].parts) Object.assign(x, { role: "", champ: 99999, name: "", keystone: null, sub: null, spells: [0, 0] });
+    const page = await open(HASH);
+    answer(p);
+    await page.go(`${HASH}?again`);
+    ok(page);
+    expect(text(page)).toContain("Other");
+    for (const row of page.querySelectorAll(".match").slice(0, 2)) row.click();
+    ok(page);
+    expect(page.querySelectorAll("a").map((a) => a.getAttribute("href")!).filter((h) => h.includes("//"))).toEqual([]);
+    expect(page.querySelectorAll(".details .team").length).toBe(4);
+  });
+
+  it("shows averages, also for a player who never died", async () => {
+    const p = await profile();
+    for (const x of p.matches) for (const y of x.parts) if (y.puuid === p.account.puuid) Object.assign(y, { k: 2, d: 0, a: 1 });
+    answer(p);
+    const page = await open(HASH);
+    ok(page);
+    const tile = (label: string) => page.querySelectorAll(".stat").find((t) => t.textContent.startsWith(label))!.querySelector(".v")!.textContent;
+    expect(tile("KDA")).toBe("30.00");
+    for (const label of ["Kill participation", "CS per minute", "Gold per minute", "Damage per minute", "Vision per minute"]) expect(tile(label)).toMatch(/\d/);
+  });
+
+  it("shows only remakes", async () => {
+    const p = await profile();
+    for (const x of p.matches) x.duration = 100;
+    answer(p);
+    ok(await open(HASH));
+  });
+
+  it("escapes names", async () => {
+    const p = await profile();
+    const name = `<img src=x onerror="1">`;
+    p.account.name = name;
+    for (const x of p.matches) for (const y of x.parts) y.name = name;
+    answer(p);
+    const page = await open(HASH);
+    $(page, ".match").click();
+    ok(page);
+    expect($(page, "h1").textContent).toContain(name);
+    expect(page.querySelectorAll(`img[src="x"]`).length).toBe(0);
+  });
+
+  it("shows the API's error", async () => {
+    override = (url) => (url.startsWith("/api/player") ? Response.json({ error: "No player with that Riot ID" }, { status: 404 }) : undefined);
+    expect($(await open(HASH), ".error").textContent).toBe("No player with that Riot ID");
+  });
+});
+
+describe("header", () => {
+  beforeEach(() => store(db, DATA));
+
+  it("suggests champions and players", async () => {
+    const page = await open("");
+    const q = $(page, "#q"), list = $(page, "#suggest");
+    const type = (s: string) => { q.value = s; q.fire("input"); };
+    type("sin");
+    expect(list.hidden).toBe(false);
+    expect(list.children.map((li) => li.textContent)).toEqual(["Lee Sin"]);
+    type("A<b>#EU");
+    expect(list.textContent).toContain("A<b>#EU");
+    ok(page);
+    q.fire("keydown", { key: "Enter" });
+    expect(page.location.hash).toBe("#/player/na1/A%3Cb%3E/EU");
+    expect(list.hidden).toBe(true);
+  });
+
+  it("shows tooltips", async () => {
+    const page = await open("#/champion/Ahri");
+    $(page, "[data-tip]").fire("pointermove", { clientX: 5, clientY: 5 });
+    expect($(page, "#tip").hidden).toBe(false);
+    ok(page);
+  });
+
+  it("shows the banner that fits", async () => {
+    expect($(await open(""), "#banner").textContent).toContain("Sample mode");
+    (env as any).RIOT_API_KEY = "test";
+    expect($(await open(""), "#banner").hidden).toBe(true);
+    db.exec("INSERT INTO meta VALUES ('rejected_key', 'x')");
+    const page = await open("");
+    expect($(page, "#banner").textContent).toContain("Riot rejected the API key");
+    ok(page);
+  });
+
+  it("keeps the Riot disclaimer", async () => {
+    expect($(await open(""), "footer").textContent).toContain("isn't endorsed by Riot Games");
+  });
+});
+
+describe("the test page itself", () => {
+  const page = () => new Page(INDEX, async () => new Response(""));
+  for (const html of ["<div>", "<b></i>", "a < b", "<p><div></div></p>", "<a><a></a></a>", '<i class="a" class="b"></i>']) it(`rejects ${html}`, () => {
+    expect(() => { page().querySelector("#view")!.innerHTML = html; }).toThrow(/Broken HTML/);
+  });
+  it("accepts normal HTML", () => {
+    const v = page().querySelector("#view")!;
+    v.innerHTML = '<ul class="a b"><li data-i="1">x &amp; y</li><li><img src="z"></li></ul><svg><line x1="0"/></svg>';
+    expect(v.querySelector("ul.a li[data-i]")!.textContent).toBe("x & y");
+    expect(v.querySelectorAll("svg line").length).toBe(1);
+  });
+});

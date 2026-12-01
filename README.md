@@ -69,6 +69,8 @@ npm test          # unit tests plus a crawler test against in-memory SQLite and 
 npm run typecheck
 ```
 
+`test/pages.test.ts` runs `public/app.js` against the real API code in a small test browser (`test/dom.ts`), which fails on broken HTML instead of repairing it. It checks errors, text and structure, not how pages look.
+
 ## Deploy (free)
 
 ```bash
