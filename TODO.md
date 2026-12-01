@@ -24,7 +24,8 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), first versio
 - [ ] **Missing effects.** Guinsoo's third hit, Bastion-type repeated on-hits, Endless Hunger's haste, Stormrazor-type storms and the others the page lists under "What's not included".
 - [x] **Compare two builds** side by side, and damage over time until the target dies (attacks and the combo's abilities on cooldown, up to 60 s; abilities with charges need their seconds typed in). Not checked visually.
 - [x] Karma's and Kha'Zix's Q, W and E had no numbers and counted as nothing. The generator now stops when an ability's text has none, and the page says when an ability adds nothing.
-- [ ] **Abilities held or channelled in a fight** (Lucian R, Miss Fortune R, Katarina R) land at once, so "until it dies" is too short for those. Give them a duration.
+- [x] **Abilities held or channelled in a fight** take their time in "until it dies": 13 champions, listed in `HELD` in `public/labels.js`, lengths from the ability texts. Not checked in the game or visually.
+- [ ] Not held yet: Aurelion Sol Q, Jhin R and Xerath R (spacing of shots unknown), charge-up abilities, and damage over time that lets you act (Rumble Q, Fiddlesticks R after its channel). Combos still take every ability at once.
 
 ### Live since 2026-11-30 (branch `todo/champion-page`)
 - [x] Builds by keystone and secondary runes, with item order, components and boots.

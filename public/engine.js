@@ -335,6 +335,15 @@ function softCap(v) {
   return v > 490 ? v * 0.5 + 230 : v > 415 ? v * 0.8 + 83 : v;
 }
 
+/** How long an ability is held (labels.js) at a rank: { over } or { before } in seconds, or undefined. */
+export function heldFor(ability, held, rank) {
+  const [how, v] = Object.entries(held?.[ability.slot] ?? {})[0] ?? [];
+  if (!how || ability.alt) return undefined;
+  const e = typeof v === "string" ? ability.nums?.[v]?.e : v;
+  const seconds = Array.isArray(e) && e[0] === "rank" ? e[Math.min(Math.max(rank, 1), e.length - 1)] : e;
+  return seconds > 0 ? { [how]: seconds } : undefined;
+}
+
 /** Seconds of cooldown with an ability's haste. */
 export const cooldown = (seconds, haste) => (seconds * 100) / (100 + haste);
 export const hasteFor = (me, slot) => me.haste.total + (slot[0] === "R" ? me.ultHaste.total : slot === "P" ? 0 : me.basicHaste.total);
@@ -365,7 +374,7 @@ export function plainTarget(t, hpPct = 100) {
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
- *   fight: { seconds, attack, casts: [{ key, cd, fixed }] } instead of actions: attack and cast whatever is ready until the
+ *   fight: { seconds, attack, casts: [{ key, cd, fixed, held }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, left, time, died, notes }
  */
@@ -495,11 +504,17 @@ export function simulate(s) {
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += 1 / sim.me.as.total;
   };
-  const cast = (slot) => {
+  const cast = (slot, held, until = Infinity) => {
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot);
+    if (held?.over) return during(slot, rank, held.over, until);
+    if (held?.before) {
+      sim.t = Math.min(sim.t + held.before, until);
+      for (const f of effects) f.rule.tick?.(sim, f);
+      if (sim.died !== undefined || sim.t >= until - 1e-9) return;
+    }
     let first = true;
     for (const p of s.parts?.[slot] ?? []) {
       if (p.on !== "cast" || !p.times) continue;
@@ -515,6 +530,30 @@ export function simulate(s) {
     if (!first && s.onHit?.[slot]) onHits();
     sim.t += 0.25;
   };
+  /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
+  const during = (slot, rank, seconds, until) => {
+    const parts = (s.parts?.[slot] ?? []).filter((p) => p.on === "cast" && p.times);
+    const n = Math.max(1, Math.round(seconds / 0.25)), start = sim.t;
+    for (let i = 0; i < n; i++) {
+      sim.t = Math.min(start + (i * seconds) / n, until);
+      if (i) for (const f of effects) f.rule.tick?.(sim, f);
+      if (sim.died !== undefined || sim.t >= until - 1e-9) return;
+      let dealt = false;
+      for (const p of parts) {
+        const amount = partAmount(p, sim.x(rank)) * p.times, power = slot[0] === "R" ? ultAmp(effects, sim) : 1;
+        if (p.type === "heal") sim.heal((amount * power) / n, slot);
+        else if (p.type === "shield") { if (!i) sim.shield(amount * power, slot); } else {
+          sim.deal(p.type, amount / n, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first: !i && !dealt, aoe: s.aoe?.[slot] });
+          dealt = true;
+        }
+      }
+      if (dealt && !i) {
+        for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
+        if (s.onHit?.[slot]) onHits();
+      }
+    }
+    sim.t = Math.min(start + seconds, until);
+  };
   /** Attack and cast on a clock. Attacks wait for attack speed, but only the first fifth of that time is spent standing still. */
   const onClock = ({ seconds, attack: attacks, casts }) => {
     const last = {};
@@ -525,7 +564,7 @@ export function simulate(s) {
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
       const t = sim.t, ready = casts.find((c) => at(c) <= t + 1e-9);
-      if (ready) { sim.action = ready.key; last[ready.key] = t; cast(ready.key); }
+      if (ready) { sim.action = ready.key; last[ready.key] = t; cast(ready.key, ready.held, seconds); }
       else if (attacks && next <= t + 1e-9) {
         sim.action = "A";
         attack();

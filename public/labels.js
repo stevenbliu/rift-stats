@@ -11,6 +11,26 @@ const once = { on: "attack", times: 1, once: 1 };
 const nth = (every) => ({ on: "attack", times: 1, every });
 const next = (after = 1, max = after) => ({ on: "attack", times: 1, after, max });
 
+/**
+ * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
+ * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
+ */
+export const HELD = {
+  Akshan: { R: { before: "channelduration" } },
+  Belveth: { E: { over: "totalduration" } },
+  Fiddlesticks: { W: { over: 2 }, R: { before: "channeltime" } },
+  Garen: { E: { over: "duration" } },
+  Katarina: { R: { over: "duration" } },
+  Lucian: { R: { over: "duration" } },
+  Malzahar: { R: { over: "ccduration" } },
+  MissFortune: { R: { over: "basechannelduration" } },
+  Nunu: { R: { before: "channelduration" } },
+  Pantheon: { E: { over: "shieldduration" } },
+  Samira: { R: { over: 2 } },
+  Velkoz: { R: { over: 2.5 } },
+  Warwick: { R: { over: "rduration" } },
+};
+
 export const LABELS = {
   Aatrox: { P: { 0: once } },
   Ahri: { R: { 0: { times: 1 } }, W: { 1: { times: 2 } } },

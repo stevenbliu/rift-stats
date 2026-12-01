@@ -6,7 +6,7 @@ import * as E from "../public/engine.js";
 // @ts-ignore plain JavaScript
 import * as F from "../public/effects.js";
 // @ts-ignore plain JavaScript
-import { LABELS } from "../public/labels.js";
+import { HELD, LABELS } from "../public/labels.js";
 // @ts-ignore plain JavaScript
 import { abilityText, keyed } from "../public/abilities.js";
 // @ts-ignore plain JavaScript
@@ -162,6 +162,39 @@ describe("a fight on a clock", () => {
     const r = clock({ target: { hp: 1e6 }, parts: Q, fight: { casts: [{ key: "Q", cd: 10 }] } });
     expect(r.hits.filter((h: any) => h.kind === "attack").length).toBeGreaterThanOrEqual(35);
     expect(r.hits.filter((h: any) => h.kind === "ability").length).toBe(6);
+  });
+  it("spreads a held ability's damage, without attacks meanwhile", () => {
+    const r = clock({ target: { hp: 1e6 }, parts: Q, fight: { seconds: 6, casts: [{ key: "Q", cd: 100, held: { over: 2 } }] } });
+    const q = r.hits.filter((h: any) => h.kind === "ability"), a = r.hits.filter((h: any) => h.kind === "attack");
+    expect(q.length).toBe(8);
+    expect(q.reduce((n: number, h: any) => n + h.raw, 0)).toBeCloseTo(100, 6);
+    expect(q[7].t).toBeCloseTo(1.75, 6);
+    expect(a[0].t).toBeCloseTo(2, 6);
+    expect(q.filter((h: any) => h.first).length).toBe(1);
+  });
+  it("ends a held ability when the target dies or the time is up", () => {
+    const go = (hp: number, seconds: number) => clock({ target: { hp }, parts: Q, fight: { seconds, attack: false, casts: [{ key: "Q", cd: 100, held: { over: 2 } }] } });
+    expect(go(50, 60).died).toBeCloseTo(0.75, 6); // the fourth of eight
+    expect(go(1e6, 1).total).toBeCloseTo(50, 6);
+  });
+  it("waits for an ability that is channelled first", () => {
+    const go = (seconds: number) => clock({ target: { hp: 1e6 }, parts: Q, fight: { seconds, attack: false, casts: [{ key: "Q", cd: 100, held: { before: 3 } }] } }).hits;
+    expect(go(60).map((h: any) => h.t)).toEqual([3]);
+    expect(go(2)).toEqual([]);
+  });
+  it("knows how long each held ability takes", () => {
+    for (const [id, slots] of Object.entries(HELD as Record<string, any>)) {
+      const c = JSON.parse(readFileSync(new URL(`../public/data/champions/${id}.json`, import.meta.url), "utf8"));
+      for (const slot of Object.keys(slots)) {
+        const a = c.abilities.find((x: any) => x.slot === slot && !x.alt), v: any = Object.values(slots[slot])[0];
+        const seconds = Object.values(E.heldFor(a, slots, 1) ?? {})[0] as number;
+        expect(seconds, `${id} ${slot}`).toBeGreaterThan(0);
+        expect(seconds, `${id} ${slot}`).toBeLessThan(6);
+        if (typeof v === "number") expect(a.text, `${id} ${slot}`).toContain(`${v} seconds`);
+      }
+    }
+    expect(E.heldFor({ slot: "R", nums: { d: { e: ["rank", 1, 2, 3] } } }, { R: { over: "d" } }, 2)).toEqual({ over: 2 });
+    expect(E.heldFor({ slot: "Q" }, { R: { over: 1 } }, 2)).toBe(undefined);
   });
   it("does nothing without attacks or abilities", () => expect(clock({ fight: { attack: false } }).total).toBe(0));
   const real = (items: number[], o: any = {}) => clock({ data, build: { items }, target: { hp: 1e6, ...o.target }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 20 }], seconds: 20, ...o.fight } });

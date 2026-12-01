@@ -1,8 +1,8 @@
 // The build and damage calculator page. Everything is worked out in the browser; the build lives in the address.
 
-import { SHARDS, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
+import { SHARDS, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, heldFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
 import { controlsOf, gapsOf } from "./effects.js";
-import { LABELS } from "./labels.js";
+import { HELD, LABELS } from "./labels.js";
 import { abilityFacts, abilityIcon, abilityText, gameData, keyed } from "./abilities.js";
 
 const SHARD_ROWS = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
@@ -136,7 +136,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const a = abilities.find((y) => y.key === key);
       const cd = a.cd?.length ? a.cd[Math.min(ranks[key], a.cd.length) - 1] : 0;
       const auto = a.slot === "P" || (cd < 1 && !REAL_SHORT.has(`${champ.id}:${key}`)) ? 0 : cd;
-      return { key, name: a.name, auto: auto && cooldown(auto, hasteFor(me, key)), cd: S.f[key] ?? auto, fixed: S.f[key] !== undefined };
+      return { key, name: a.name, held: heldFor(a, HELD[champ.id], ranks[key]), auto: auto && cooldown(auto, hasteFor(me, key)), cd: S.f[key] ?? auto, fixed: S.f[key] !== undefined };
     });
     const fight = () => {
       const r = run([], { seconds: FIGHT_SECONDS, attack: S.a.includes("A"), casts: casts.filter((c) => c.cd > 0) });
@@ -265,8 +265,8 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       <p class="muted">At the end: ${num(r.resists.armor)} armor and ${num(r.resists.mr)} magic resist count.</p>`}
       ${ally ? "" : `<h3>Attacking until it dies</h3><p>${fightText(f)}</p>
       <details class="fold" ${open === "fight" ? "open" : ""}><summary>How often each ability is used</summary><p class="muted">${S.a.includes("A") ? "Attacks" : "Doesn't attack (add an attack to the combo)"}, and the abilities in the combo above whenever they're ready. Empty: its cooldown. 0: never.</p>
-        <div class="sit">${x.casts.map((c) => `<label class="chk"><input type="number" min="0" max="300" step="any" data-fight="${c.key}" value="${c.fixed ? c.cd : ""}" placeholder="${c.auto ? num(c.auto) : 0}"> <span><b>${c.key}</b> ${esc(c.name)}, seconds between casts${!c.auto && !c.fixed ? " (no cooldown to go by: set it to include it)" : ""}</span></label>`).join("")}</div>
-        <p class="muted">Mana, the target's healing and travel times aren't counted. An attack's first fifth is spent standing still. An ability's damage over time, and what it does while held (Lucian R), lands at once; burns from items and runes tick. What happens once per combo (energized attacks, Electrocute, Press the Attack) happens once.</p></details>`}
+        <div class="sit">${x.casts.map((c) => `<label class="chk"><input type="number" min="0" max="300" step="any" data-fight="${c.key}" value="${c.fixed ? c.cd : ""}" placeholder="${c.auto ? num(c.auto) : 0}"> <span><b>${c.key}</b> ${esc(c.name)}, seconds between casts${c.held ? `, held for ${num(c.held.over ?? c.held.before)} s` : ""}${!c.auto && !c.fixed ? " (no cooldown to go by: set it to include it)" : ""}</span></label>`).join("")}</div>
+        <p class="muted">Mana, the target's healing and travel times aren't counted. An attack's first fifth is spent standing still. While an ability marked "held for" lasts, you don't attack or cast; its damage comes evenly or at the end, and on-hits from it count once per cast. Other charged or repeated abilities, and an ability's damage over time, land at once; burns from items and runes tick. What happens once per combo (energized attacks, Electrocute, Press the Attack) happens once.</p></details>`}
       ${list("Healing", r.heals)}${list("Shields", r.shields)}${ally && !r.heals.length && !r.shields.length ? `<p class="muted">Nothing in this combo heals or shields.</p>` : ""}</div>`;
   }
 
