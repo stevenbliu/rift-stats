@@ -1,4 +1,4 @@
-// Jungle first-clear times from match timelines. Pure functions, no I/O.
+// Jungle first-clear times and first paths from match timelines. Pure functions, no I/O.
 //
 // Riot doesn't record when a camp dies. It does timestamp level-ups to the millisecond, and a full clear ends at
 // level 4. The once-a-minute snapshot after that has to confirm it was a full clear and nothing else.
@@ -48,16 +48,22 @@ const CAMPS: [number, "red" | "blue", number, number][] = [
   [200, "red", 7070, 10840], [200, "red", 7990, 9470], [200, "red", 6320, 12150],
 ];
 
-/** Which half of their own jungle a player was in at the one-minute snapshot. */
-export function startSide(pos: { x: number; y: number } | undefined, team: number): Start {
-  if (!pos) return "other";
+/** The half of a jungle a position is in, or null when it isn't near a camp. */
+function jungleAt(pos: { x: number; y: number } | undefined): { team: number; side: "red" | "blue" } | null {
+  if (!pos) return null;
   let best: (typeof CAMPS)[number] | null = null;
   let bestDist = NEAR;
   for (const c of CAMPS) {
     const d = Math.hypot(pos.x - c[2], pos.y - c[3]);
     if (d < bestDist) { best = c; bestDist = d; }
   }
-  return best && best[0] === team ? best[1] : "other"; // in the enemy jungle, or not near a camp
+  return best && { team: best[0], side: best[1] };
+}
+
+/** Which half of their own jungle a player was in at the one-minute snapshot. */
+export function startSide(pos: { x: number; y: number } | undefined, team: number): Start {
+  const at = jungleAt(pos);
+  return at?.team === team ? at.side : "other"; // in the enemy jungle, or not near a camp
 }
 
 /** A jungler's clean full clear, or null if they didn't do one. sec is whole seconds on the game clock. */
@@ -80,4 +86,55 @@ export function firstClear(t: TimelineDto, puuid: string, team: number): Clear |
 
   const minute = t.info.frames.find((f) => f.timestamp >= 59_000 && f.timestamp < 90_000)?.participantFrames[String(id)];
   return { sec: Math.floor(at / 1000), start: startSide(minute?.position, team) };
+}
+
+/** What ended the first clear, whichever came first. The number is camps cleared by then: up to 3 (one side), or more. */
+export type PathEnd = "full" | "recall3" | "recall6" | "fight3" | "fight6" | "invade" | "other";
+export type PathStart = Start | "enemy";
+
+const SHOP_FROM_MS = 90_000; // earlier purchases are from before leaving base
+const PATH_MS = 270_000; // recalls and fights up to 4:30 count
+
+/**
+ * A jungler's first path as "start|end", or null when they can't be followed. Recalls (the first purchase) and fights
+ * have exact times. Invades only show if the player is in the enemy jungle at a minute mark, so they are undercounted.
+ * Camps come from the minute marks too, and can be off by one.
+ */
+export function firstPath(t: TimelineDto, puuid: string, team: number): `${PathStart}|${PathEnd}` | null {
+  const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
+  if (!id) return null;
+  const frames = t.info.frames.map((f) => ({ at: f.timestamp, me: f.participantFrames[String(id)] })).filter((f) => f.me);
+  const minute = frames.find((f) => f.at >= 59_000 && f.at < 90_000);
+  if (!minute) return null;
+  const begin = jungleAt(minute.me.position);
+  const start: PathStart = !begin ? "other" : begin.team === team ? begin.side : "enemy";
+
+  const camps = (at: number) => {
+    const before = frames.filter((f) => f.at <= at).pop(), after = frames.find((f) => f.at >= at);
+    // Shortly before a minute mark, the mark is right. Earlier than that, camps taken since would count too.
+    const f = after && (after.at - at <= 30_000 || !before) ? after : before;
+    return Math.floor((f?.me.jungleMinionsKilled ?? 0) / 4);
+  };
+  const size = (at: number) => (camps(at) <= 3 ? 3 : 6);
+
+  const ends: [at: number, end: PathEnd][] = [];
+  const clear = firstClear(t, puuid, team);
+  const cleared = clear ? clear.sec * 1000 : frames.find((f) => f.at <= LATEST_MS + 1_000 && f.me.jungleMinionsKilled >= FULL_CLEAR_CS)?.at;
+  if (cleared !== undefined) ends.push([cleared, "full"]);
+  for (const e of t.info.frames.flatMap((f) => f.events ?? [])) {
+    if (e.timestamp > PATH_MS) continue;
+    if (e.type === "ITEM_PURCHASED" && e.participantId === id && e.timestamp >= SHOP_FROM_MS) {
+      ends.push([e.timestamp, size(e.timestamp) === 3 ? "recall3" : "recall6"]);
+    } else if (e.type === "CHAMPION_KILL" && (e.killerId === id || e.victimId === id || e.assistingParticipantIds?.includes(id))) {
+      ends.push([e.timestamp, size(e.timestamp) === 3 ? "fight3" : "fight6"]);
+    }
+  }
+  for (const f of frames) {
+    if (f.at <= minute.at || f.at > 185_000) continue;
+    const at = jungleAt(f.me.position);
+    // For someone who started over there it says nothing new.
+    if (at && at.team !== team && start !== "enemy") ends.push([f.at, "invade"]);
+  }
+  ends.sort((a, b) => a[0] - b[0]);
+  return `${start}|${ends[0]?.[1] ?? "other"}`;
 }

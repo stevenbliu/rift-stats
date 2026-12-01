@@ -13,6 +13,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 ## Needs Steven
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).
+- Compare a few first paths and component orders with replays once they're live: they have only been tested on made-up timelines.
 - Compare a few first-clear times with replays: blue-buff starts measure about 9 seconds faster than red, which may be a measuring error.
 - Save interval: the storage change went live on 2026-11-30 (saves still every 30 minutes). A live save used at most 1.4 s of CPU. Every 5 minutes would be about 53k row writes a day; decide after a day of live running, and then also whether to raise the 400-path limit.
 - Decide whether to delete the unused tables (champ_stats, patch_totals, players, pending_matches, matches, and champ_data once the new storage has run for a few days).

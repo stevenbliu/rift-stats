@@ -553,6 +553,35 @@ function lengthChart(rec) {
   </svg></div>`;
 }
 
+const PATH_START = { red: "Red buff", blue: "Blue buff", enemy: "Enemy jungle", other: "Unclear" };
+const PATH_END = {
+  full: ["Full clear", "Six camps before any recall or fight"],
+  recall3: ["One side, then recall", "Back at the shop after up to 3 camps"],
+  recall6: ["4+ camps, then recall", "Back at the shop after 4 or more camps, before finishing a full clear"],
+  fight3: ["One side, then fight", "A kill, assist or death after up to 3 camps"],
+  fight6: ["4+ camps, then fight", "A kill, assist or death after 4 or more camps"],
+  invade: ["Invade", "In the enemy jungle at 2:00 or 3:00"],
+  other: ["Something else", "No full clear by 4:00, and no recall, fight or invade seen"],
+};
+
+/** How junglers begin: the start, then what came first. */
+function pathCard(r) {
+  const all = byGames(r.jp).map((x) => ({ ...x, start: x.k.split("|")[0], end: x.k.split("|")[1] }));
+  const games = all.reduce((n, x) => n + x.g, 0);
+  if (!games) return `<h2>First path</h2><p class="empty">No jungle paths recorded yet.</p>`;
+  const starts = Object.keys(PATH_START).map((k) => {
+    const list = all.filter((x) => x.start === k);
+    return { k, g: list.reduce((n, x) => n + x.g, 0), w: list.reduce((n, x) => n + x.w, 0) };
+  }).filter((x) => x.g);
+  const rows = common(all, games).slice(0, 10), rest = all.slice(rows.length).reduce((n, x) => n + x.g, 0);
+  return `<h2>First path <span class="muted">${num(games)} games</span></h2>
+    <div class="starts">${starts.map((x) => `<span data-tip="${num(x.g)} games">${PATH_START[x.k]} start <b>${share(x.g, games)}</b>${wrPill(x.w, x.g)}</span>`).join("")}</div>
+    <div class="hlist"><div class="hrow jrow colhead"><span>Start</span><span>Then</span><span></span><span>Pick</span><span>Win</span></div>${rows.map((x) => `
+      <div class="hrow jrow" data-tip="${PATH_END[x.end]?.[1] ?? ""}\n${num(x.g)} games"><span>${PATH_START[x.start] ?? esc(x.start)}</span><b>${PATH_END[x.end]?.[0] ?? esc(x.end)}</b>
+        <span class="track"><i style="width:${(x.g / games) * 100}%"></i></span><b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>
+    <p class="muted note">What came first after the start.${rest ? ` Rarer paths: ${num(rest)} games.` : ""} Recalls and fights have exact times. Camps and invades come from once-a-minute positions, so camps can be off by one and short invades are missed.</p>`;
+}
+
 /** How long first clears take, in columns of 2 to 5 seconds. */
 function clearChart(clr, stats) {
   const secs = Object.keys(clr || {}).map((k) => parseInt(k));
@@ -562,7 +591,7 @@ function clearChart(clr, stats) {
   for (const [key, [g]] of Object.entries(clr)) { const b = Math.floor(parseInt(key) / size) * size; bins[b] = (bins[b] || 0) + g; }
   const keys = Object.keys(bins).map(Number);
   const lo = Math.min(...keys), hi = Math.max(...keys) + size, n = (hi - lo) / size, max = Math.max(...Object.values(bins));
-  const W = chartWidth(), H = 240, L = 16, R = 16, T = 34, B = 28;
+  const W = chartWidth(), H = 200, L = 16, R = 16, T = 34, B = 28;
   const X = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R), bw = Math.min(24, (W - L - R) / n - 2);
   const h = (c) => (c / max) * (H - T - B);
   return `<div class="body"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="First clears by time, fastest ${clock(stats.fastest)}, average ${clock(stats.avg)}">
@@ -712,11 +741,13 @@ async function viewChampion(slug, params) {
       </div>
 
       ${role === "JUNGLE" ? `<div data-panel="jungle">
-        <div class="card gap"><h2>First clear times</h2>${clearAll.n ? `<div class="split">${clearChart(r.clr, clearAll)}<div class="scroll"><table>
+        ${legend()}
+        <div class="grid2"><div class="card">${pathCard(r)}</div>
+        <div class="card"><h2>First clear times</h2>${clearAll.n ? `<div>${clearChart(r.clr, clearAll)}<div class="scroll"><table>
           <thead><tr><th class="l">Start</th><th>Fastest</th><th>Average</th><th>Clears</th><th>Win rate</th></tr></thead>
           <tbody>${clears.map(([label, x]) => `<tr class="${x.n < 30 ? "low" : ""}"><td class="l">${label}</td><td>${clock(x.fastest)}</td><td>${clock(x.avg)}</td><td class="muted">${num(x.n)}</td><td>${x.n ? wrFull(x.w, x.n) : "–"}</td></tr>`).join("")}</tbody></table></div></div>`
           : `<p class="empty">No clears measured yet.</p>`}
-        <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div>
+        <p class="muted note">A clear is the moment of reaching level 4 by 4:00, with 24+ jungle CS and no lane CS at the next minute mark, and no kill, assist or death before it. Start is where the jungler stood at 1:00. Dimmed rows have under 30 clears.</p></div></div>
         <div class="stats">
           ${statTile("Jungle CS by 10 min", fix(d.jg10), Number.isFinite(d.jg10) ? `≈${fix(d.jg10 / 4)} camps` : "")}
           ${statTile("Own jungle CS", fix(d.ownJg), "per minute")}

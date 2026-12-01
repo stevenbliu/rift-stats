@@ -227,11 +227,12 @@ export type Pair = [games: number, wins: number];
 
 /** Cell.d: games and wins split by keystone, item, lane opponent, summoner spells ("4-14"),
  *  secondary rune tree, game length bucket and side. clr is first clears by "seconds|starting buff|team", see clear.ts.
+ *  jp is a jungler's first path as "start|end", see clear.ts.
  *  Runes: pg whole pages ("primary runes|secondary runes"), rn single runes, sh stat shards ("slot:shard").
  *  From timelines, see build.ts: st starting items, path item order prefixes per keystone ("ks|a", "ks|a>b", ... up to six),
  *  cmp components held when an item was finished, in the order bought ("item|part>part", "item|" when bought at once),
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
-export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr",
+export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
   "pg", "rn", "sh", "st", "path", "cmp", "mx", "lv"] as const;
 export type Detail = Record<(typeof DETAIL_KEYS)[number], Record<string, Pair>>;
 export interface Totals {
@@ -338,6 +339,11 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
 export function topEntries(rec: Record<string, Pair>, max: number): Record<string, Pair> {
   const depth = (key: string) => key.split(">").length;
   return Object.fromEntries(Object.entries(rec).sort((a, b) => b[1][0] - a[1][0] || depth(a[0]) - depth(b[0]) || (a[0] < b[0] ? -1 : 1)).slice(0, max));
+}
+
+/** Count one jungler's first path. */
+export function addPath(cell: Cell, path: string, win: boolean) {
+  bump((cell.d.jp ??= {}), path, win);
 }
 
 /** Count one clear for a champion in both saved forms. */

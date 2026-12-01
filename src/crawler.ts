@@ -7,7 +7,7 @@
 
 import type { Env } from "./env";
 import { type ItemInfo, buildOf, itemInfo } from "./build";
-import { type TimelineDto, firstClear } from "./clear";
+import { type TimelineDto, firstClear, firstPath } from "./clear";
 import { Converter, savePacked } from "./convert";
 import { getMeta, setMeta } from "./db";
 import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked } from "./pack";
@@ -15,7 +15,7 @@ import {
   PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost,
 } from "./riot";
 import {
-  type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
+  type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addPath, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
   extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
 } from "./stats";
 
@@ -422,9 +422,11 @@ export class CrawlEngine {
       s.builds.n[p.championId] = (s.builds.n[p.championId] ?? 0) + 1;
     }
     for (const p of junglers) {
+      const cell = buf.champs.get(p.championId)![`JUNGLE|${tier}`];
+      const path = firstPath(timeline, p.puuid, p.teamId);
+      if (path) addPath(cell, path, p.win);
       const clear = firstClear(timeline, p.puuid, p.teamId);
       if (!clear) continue;
-      const cell = buf.champs.get(p.championId)![`JUNGLE|${tier}`];
       addClear(cell, buf.summary, p.championId, tier, p.teamId, p.win, clear);
       s.clears.n[p.championId] = (s.clears.n[p.championId] ?? 0) + 1;
       result.clears++;

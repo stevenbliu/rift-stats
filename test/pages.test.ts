@@ -44,7 +44,7 @@ const full = (games: number, clears: boolean, per = 7) => ({
     st: { "1055-2003": pair(40) }, mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
     cmp: { "3006|1001": pair(30), "3031|1038>1037": pair(20), "3031|1037>1038": pair(6), "3031|": pair(4), "3072|9998": pair(1) },
-    ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair> }),
+    ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair>, jp: { "red|full": pair(60), "blue|full": pair(25), "red|recall3": pair(10), "red|invade": pair(4), "enemy|other": pair(1) } as Record<string, Pair> }),
   },
 });
 /** Like games collected before metrics, runes, item orders and clears were recorded. */
@@ -302,6 +302,14 @@ describe("champion page", () => {
     expect($(page, "#items .node").dataset.tip).toContain("Edge");
   });
 
+  it("shows jungle paths", async () => {
+    const page = await open("#/champion/LeeSin?role=JUNGLE&tab=jungle");
+    ok(page);
+    const rows = page.querySelectorAll(".jrow").slice(1).map((x) => x.textContent.replace(/\s+/g, " ").trim());
+    expect(rows).toEqual(["Red buffFull clear 60%53%", "Blue buffFull clear 25%52%", "Red buffOne side, then recall 10%50%", "Red buffInvade 4%50%", "Enemy jungleSomething else 1%100%"]);
+    expect($(page, ".starts").textContent).toContain("Red buff start 74%");
+  });
+
   it("shows component orders, and every order of a chosen item", async () => {
     const page = await open("#/champion/Ahri");
     const rows = () => page.querySelectorAll("#parts .prow").slice(1).map((x) =>
@@ -366,7 +374,7 @@ describe("champion page", () => {
     expect(text(page)).toContain("No skill orders recorded yet.");
     expect(text(page)).toContain("No damage recorded yet.");
     expect(page.querySelectorAll(".card").find((c) => c.textContent.includes("Win rate by game length"))!.textContent).toContain("Not enough games yet.");
-    if (name === "jungler") expect(text(page)).toContain("No clears measured yet.");
+    if (name === "jungler") expect(text(page)).toMatch(/No jungle paths recorded yet.*No clears measured yet./);
   });
 
   it("shows a champion with a single game and nothing recorded for it", async () => {

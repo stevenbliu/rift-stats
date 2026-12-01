@@ -313,6 +313,13 @@ button.rune:hover, button.rune[aria-pressed="true"] { background: var(--panel-2)
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; align-items: start; }
 .grid3 .stack { align-content: start; }
 
+.jrow { grid-template-columns: 92px minmax(130px, 1.4fr) minmax(40px, 1fr) 40px 48px; padding-top: 6px; padding-bottom: 6px; }
+.jrow .track { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.jrow .track i { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.jrow .val { text-align: center; }
+.starts { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 8px 16px 6px; color: var(--muted); }
+.starts > span { display: inline-flex; gap: 6px; align-items: center; }
+.starts b { color: var(--text); }
 .prow { grid-template-columns: 32px minmax(0, 1fr) 40px 48px; padding-top: 5px; padding-bottom: 5px; }
 .prow .seq { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .prow .seq i { color: var(--muted); font-style: normal; }
@@ -437,6 +444,8 @@ button.node:hover, button.node[aria-pressed="true"] { background: var(--panel-2)
   .multi > div { right: auto; left: 0; }
   .hrow { gap: 9px; padding: 6px 12px; }
   .irow { grid-template-columns: 32px minmax(80px, 1fr) 40px 40px 46px; }
+  .jrow { grid-template-columns: 84px minmax(0, 1fr) 40px 46px; }
+  .jrow > span:nth-child(3) { display: none; }
   .match { grid-template-columns: 48px 1fr; gap: 8px 12px; }
   .match .meta { grid-column: 1 / -1; grid-row: 1; }
   .match .meta b { display: inline; margin-right: 8px; }

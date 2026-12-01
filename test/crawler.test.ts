@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, mx: {}, lv: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, jp: {}, mx: {}, lv: {},
       },
     });
     expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });
@@ -421,6 +421,10 @@ describe("clear times", () => {
     const cells = await Promise.all(["MASTER", "GRANDMASTER", "CHALLENGER"].map((t) => saved(101, "na1", t)));
     const clr = cells.flatMap((c) => Object.entries(c.JUNGLE?.d.clr ?? {}));
     expect([...new Set(clr.map(([k]) => k))]).toEqual(["172|red|100"]);
+    const jp = cells.flatMap((c) => Object.entries(c.JUNGLE?.d.jp ?? {}));
+    expect([...new Set(jp.map(([k]) => k))]).toEqual(["red|full"]);
+    const other = (await Promise.all(["MASTER", "GRANDMASTER", "CHALLENGER"].map((t) => saved(106, "na1", t)))).flatMap((c) => Object.keys(c.JUNGLE?.d.jp ?? {}));
+    expect([...new Set(other)]).toEqual(["enemy|fight6"]); // dies at 2:30, after four camps
     expect(clr.reduce((n, [, [g]]) => n + g, 0)).toBe(timelines());
     for (const t of ["MASTER", "GRANDMASTER", "CHALLENGER"]) expect((await saved(106, "na1", t)).JUNGLE?.d.clr ?? {}).toEqual({});
     const list = (await (await handleApi(new Request("http://x/api/champions?tier=master_plus"), env)).json()) as any;

@@ -181,6 +181,14 @@ for (const patch of [latest, previous]) {
         for (const x of [...primary, ...secondary]) add(rn, x, win);
         [lean([5008, 5005, 5007]), lean([5008, 5010, 5001]), lean([5011, 5013, 5001])].forEach((x, k) => add(sh, `${k}:${x}`, win));
       }
+      const jp = {};
+      if (role === "JUNGLE") {
+        for (let i = 0; i < Math.min(150, Math.round(games * 0.4)); i++) {
+          const x = rand(), start = x < 0.62 ? "red" : x < 0.94 ? "blue" : x < 0.97 ? "enemy" : "other";
+          const y = rand();
+          add(jp, `${start}|${y < 0.55 ? "full" : y < 0.67 ? "recall3" : y < 0.74 ? "recall6" : y < 0.84 ? "fight3" : y < 0.93 ? "fight6" : y < 0.97 && start !== "enemy" ? "invade" : "other"}`, rand() < wr);
+        }
+      }
       const clr = {};
       if (role === "JUNGLE") {
         const base = 170 + Math.round(c.power * 100 - 47);
@@ -196,7 +204,7 @@ for (const patch of [latest, previous]) {
           t[0]++; t[1] = Math.min(t[1], sec); t[2] += sec;
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, mx, lv } };
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, mx, lv, jp } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15)];
     }
   }
