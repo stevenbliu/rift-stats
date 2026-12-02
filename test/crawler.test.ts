@@ -92,6 +92,10 @@ describe("crawler", () => {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
         pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {},
+        km: { // one game's numbers, by keystone
+          "8010|secs": [1700, 1], "8010|dmg": [10000, 1], "8010|taken": [0, 1], "8010|mitigated": [0, 1], "8010|gold": [9000, 1],
+          "8010|cs": [100, 1], "8010|kills": [1, 1], "8010|deaths": [1, 1], "8010|assists": [1, 1], "8010|ally_heal": [0, 1],
+        },
       },
     });
     expect(summary().totals).toEqual({ CHALLENGER: { matches: 3, banMatches: 3, bans: { 7: 3 } } });

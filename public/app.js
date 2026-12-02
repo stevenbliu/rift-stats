@@ -554,11 +554,28 @@ function comboRows(r, pick) {
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
     }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
-  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two</span></div>${shown.map((x) => `
+  /** Per-game numbers of everyone with the keystone, next to the role's own. */
+  const avg = derive(r.m);
+  const statsOf = (ks) => {
+    const sum = (k) => r.km?.[`${ks}|${k}`]?.[0] ?? 0, n = r.km?.[`${ks}|secs`]?.[1] ?? 0;
+    if (n < 10) return `<span class="kstats muted" data-tip="Only ${num(n)} games recorded with these stats yet; shown from 10">–</span>`;
+    const min = sum("secs") / 60;
+    const support = r.role === "UTILITY";
+    const lines = [
+      [support ? "heal+shield/min" : "dmg/min", support ? sum("ally_heal") / min : sum("dmg") / min, support ? avg.hpm : avg.dpm, int],
+      ["KDA", kdaOf(sum("kills"), sum("deaths"), sum("assists")), avg.kda, (x) => fix(x, 2)],
+      ["gold/min", sum("gold") / min, avg.gpm, int],
+    ];
+    const tip = `${num(n)} games with this keystone\nDamage to champions: ${int(sum("dmg") / min)} a minute\nDamage taken: ${int(sum("taken") / min)}, mitigated ${int(sum("mitigated") / min)} a minute\n` +
+      `Kills, deaths, assists: ${fix(sum("kills") / n)} / ${fix(sum("deaths") / n)} / ${fix(sum("assists") / n)}\nGold: ${int(sum("gold") / min)}, CS: ${fix(sum("cs") / min)} a minute\n` +
+      `${support ? "" : `Heal and shield on allies: ${int(sum("ally_heal") / min)} a minute\n`}Game length: ${mmss(sum("secs") / n)}`;
+    return `<span class="kstats" data-tip="${esc(tip)}">${lines.map(([label, v, base, f]) => `<span><b class="${Number.isFinite(base) && base > 0 ? (v >= base * 1.05 ? "up" : v <= base * 0.95 ? "down" : "") : ""}">${f(v)}</b> ${label}</span>`).join(" ")}</span>`;
+  };
+  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span data-tip="Per game, everyone with the keystone. Arrows: 5% above or below the champion's average in the role">Stats</span><span>Most common item order, with components of the first two</span></div>${shown.map((x) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
         <span class="page"><span data-tip="${runeName(x.keystone)}">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map(small).join("")}</span><span>${x.page[1].map(small).join("")}</span></span><span class="shards">${shards}</span></span>
-        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span></button>`).join("")}</div>
-    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page, with the role's most common shards. Hover an icon for its name. Item order and boots count every game with that keystone. Choose a row for its details below.
+        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}${statsOf(x.keystone)}<span class="steps">${items(x)}</span></button>`).join("")}</div>
+    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page, with the role's most common shards. Hover an icon for its name. Stats, item order and boots count every game with that keystone. Choose a row for its details below.
       ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
 }
 

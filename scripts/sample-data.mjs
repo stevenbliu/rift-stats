@@ -210,7 +210,16 @@ for (const patch of [latest, previous]) {
           t[0]++; t[1] = Math.min(t[1], sec); t[2] += sec;
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp } };
+      // The same per-game numbers for each keystone, a little stronger or weaker.
+      const km = {};
+      for (const [k, [g]] of Object.entries(ks)) {
+        const f = 0.85 + rand() * 0.3;
+        for (const name of ["secs", "dmg", "taken", "mitigated", "gold", "cs", "kills", "deaths", "assists", "ally_heal"]) {
+          const per = m[name] / Math.max(1, m.m_games);
+          km[`${k}|${name}`] = [Math.round(per * g * (name === "secs" ? 1 : name === "deaths" ? 2 - f : f)), g];
+        }
+      }
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15)];
     }
   }

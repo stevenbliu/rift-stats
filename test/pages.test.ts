@@ -44,7 +44,9 @@ const full = (games: number, clears: boolean, per = 7) => ({
     len: { 0: pair(20), 25: pair(40), 30: pair(30), 35: pair(1) }, side: { 100: pair(games / 2), 200: pair(games / 2) },
     pg: { "8001-8011-8021-8031|8111-8121": pair(40), "8102-8111-8121-8131|8011-8021": pair(5) },
     rn: { 8001: pair(games), 8011: pair(50), 8111: pair(40), 8121: pair(40) }, sh: { "0:5008": pair(games), "1:5008": pair(50), "2:5011": pair(50) },
-    st: { "1055-2003": pair(40) }, mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
+    st: { "1055-2003": pair(40) },
+    km: Object.fromEntries(["secs:1800", "dmg:20000", "taken:25000", "mitigated:9000", "gold:12000", "cs:200", "kills:5", "deaths:4", "assists:6", "ally_heal:1500"]
+      .map((x) => x.split(":")).flatMap(([k, v]) => [[`8001|${k}`, [Number(v) * 40, 40] as Pair], [`8102|${k}`, [Number(v) * 5, 5] as Pair]])), mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
     cmp: { "1|3031|1038>1037": pair(20), "1|3031|1037>1038": pair(6), "1|3031|": pair(4), "2|3072|": pair(3), "2|3031|1037": pair(9) },
     bt: { "8001|n": pair(40), "8001|1|0|2": pair(20), "8001|1|0|4": pair(20), "8001|2|0|8": pair(10), "8001|2|1|14": pair(20), "8001|no": pair(10), "8102|n": pair(5) },
@@ -323,6 +325,9 @@ describe("champion page", () => {
     const steps = (combo: string) => page.querySelectorAll(`button[data-combo="${combo}"] .step`).map((x) =>
       `${x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ")} ${x.textContent.replace(/\s+/g, " ").trim()}`.trim());
     // Plain boots at 2-3 or 4-5 minutes; finished boots at 8-9 or 14-15.
+    // Per game for the keystone, and rows with too few games recorded say so.
+    expect($(page, 'button[data-combo="8001-8100"] .kstats').textContent.replace(/\s+/g, " ").trim()).toBe("667 dmg/min 2.75 KDA 400 gold/min");
+    expect($(page, 'button[data-combo="8102-8000"] .kstats').textContent).toBe("–");
     // Pick rate, games, win rate.
     expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
     expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%, 8 games50%"]);

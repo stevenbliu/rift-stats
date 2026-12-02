@@ -237,7 +237,12 @@ export type Pair = [games: number, wins: number];
  *  "ks|no" no finished boots by the end, "ks|n" games,
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km"] as const;
+/**
+ * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
+ * rank keeps its own, and games from before it was recorded simply aren't in it.
+ */
+export const KEYSTONE_METRICS = ["secs", "dmg", "taken", "mitigated", "gold", "cs", "kills", "deaths", "assists", "ally_heal"] as const;
 export type Detail = Record<(typeof DETAIL_KEYS)[number], Record<string, Pair>>;
 export interface Totals {
   games: number;
@@ -266,7 +271,14 @@ function bump(rec: Record<string, Pair>, key: number | string, win: boolean) {
 export function applyRow(t: Totals, row: Row): Totals {
   t.games += 1;
   if (row.win) t.wins += 1;
-  if (row.keystone) bump(t.detail.ks, row.keystone, row.win);
+  if (row.keystone) {
+    bump(t.detail.ks, row.keystone, row.win);
+    for (const k of KEYSTONE_METRICS) {
+      const cur = (t.detail.km[`${row.keystone}|${k}`] ??= [0, 0]);
+      cur[0] += row.m[k];
+      cur[1] += 1;
+    }
+  }
   for (const item of row.items) bump(t.detail.it, item, row.win);
   if (row.opp) bump(t.detail.vs, row.opp, row.win);
   if (row.sub) bump(t.detail.sub, row.sub, row.win);

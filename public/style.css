@@ -288,7 +288,7 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .colhead { font-size: 12px; color: var(--muted); }
 .colhead > span:nth-last-child(-n+2) { text-align: center; }
 .combos { padding: 4px 8px 0; }
-.combo { display: grid; grid-template-columns: 190px 44px 52px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
+.combo { display: grid; grid-template-columns: 190px 44px 52px 118px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
 button.combo { cursor: pointer; border-top-color: var(--line); border-radius: 0; }
 button.combo:hover { background: var(--panel-2); }
 button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); border-radius: 10px; }
@@ -303,6 +303,10 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .page .rest .icon { border-radius: 50%; }
 .page .shards { display: grid; gap: 3px; flex: none; }
 .page .shards .icon { width: 22px; height: 22px; border-radius: 50%; background: var(--panel-2); }
+.kstats { display: grid; gap: 1px; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+.kstats b { color: var(--text); font-weight: 600; }
+.kstats b.up::after { content: " ▲"; font-size: 9px; color: var(--muted); }
+.kstats b.down::after { content: " ▼"; font-size: 9px; color: var(--muted); }
 .pg { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
 .pg small { font-size: 11px; color: var(--muted); }
 .steps { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-start; }
@@ -528,6 +532,8 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
   .poster { flex: 0 0 170px; scroll-snap-align: start; }
   .grid-build, .grid3 { grid-template-columns: minmax(0, 1fr); }
   .combo { grid-template-columns: minmax(0, 1fr) 44px 52px; }
+  .combo .kstats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .combo.colhead > span:nth-child(4) { display: none; }
   .combo .steps { grid-column: 1 / -1; }
   .combo.colhead > span:last-child { display: none; }
   .runegrid { justify-content: flex-start; }
