@@ -449,9 +449,9 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .ranks label { display: flex; gap: 5px; align-items: center; font-weight: 600; }
 .ranks select { height: 30px; padding: 0 4px; }
 .slots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.slot { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--panel-2); color: var(--muted); font-size: 18px; cursor: pointer; overflow: hidden; }
-.slot .icon { width: 100%; height: 100%; border: 0; }
-.slot[aria-pressed="true"] { border: 1.5px solid var(--accent); }
+.islot { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--panel-2); color: var(--muted); font-size: 18px; cursor: pointer; overflow: hidden; }
+.islot .icon { width: 100%; height: 100%; border: 0; }
+.islot[aria-pressed="true"] { border: 1.5px solid var(--accent); }
 .slots .muted { margin-left: auto; }
 .picker { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .prow2 { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

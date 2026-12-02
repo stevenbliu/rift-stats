@@ -108,7 +108,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   // ---------- sections ----------
 
   const champSelect = (id, value) => `<select id="${id}" aria-label="Champion">${champList.map(([k, n]) => `<option value="${k}" ${k === value ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-  const slots = (who, list) => `<div class="slots">${[0, 1, 2, 3, 4, 5].map((n) => `<button class="slot" data-slot="${who}${n}" aria-pressed="${pick === `${who}${n}`}" aria-label="${list[n] ? esc(items[list[n]].name) : "Empty slot"}">${list[n] ? itemIcon(list[n]) : "+"}</button>`).join("")}<span class="muted">${num(list.reduce((n, id) => n + items[id].gold, 0)) || 0} gold</span></div>`;
+  const slots = (who, list) => `<div class="slots">${[0, 1, 2, 3, 4, 5].map((n) => `<button class="islot" data-slot="${who}${n}" aria-pressed="${pick === `${who}${n}`}" aria-label="${list[n] ? esc(items[list[n]].name) : "Empty slot"}">${list[n] ? itemIcon(list[n]) : "+"}</button>`).join("")}<span class="muted">${num(list.reduce((n, id) => n + items[id].gold, 0)) || 0} gold</span></div>`;
   function picker() {
     if (!pick) return "";
     const list = pick[0] === "m" ? S.i : S.t.i;
