@@ -1219,6 +1219,9 @@ async function start() {
     const last = status.crawler.lastMatchAt;
     banner.textContent = `New games aren't being collected right now: Riot rejected the API key.${last ? ` Last match collected ${ago(last)}.` : ""}`;
     banner.hidden = false;
+  } else if (status.crawler?.state === "stalled") {
+    banner.textContent = `No new games have been collected for a while. Last match collected ${ago(status.crawler.lastMatchAt)}. The numbers below may be out of date.`;
+    banner.hidden = false;
   } else if (!status.matches) {
     banner.textContent = "The crawler is warming up. Champion stats appear as matches come in.";
     banner.hidden = false;

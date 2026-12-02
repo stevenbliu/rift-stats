@@ -618,6 +618,76 @@ describe("calculator", () => {
     $(page, '[data-take="0"]').click(); ok(page);
   });
 
+  it("offers a part's own rule for which attacks count, and every attack", async () => {
+    const page = await open("#/calculator?c=XinZhao&l=11"); // Q: the next 3 attacks
+    const rules = () => $(page, '[data-when="Q:0"]').querySelectorAll("option").map((o: any) => o.textContent);
+    expect(rules()).toEqual(["per cast", "3 attacks after each cast", "per attack", "instead of attack damage"]);
+    for (let i = 0; i < 3; i++) $(page, '[data-add="A"]').click();
+    const before = total(page);
+    set(page, '[data-when="Q:0"]', "all"); ok(page);
+    expect(total(page)).toBeGreaterThan(before);
+    set(page, '[data-when="Q:0"]', "attack"); ok(page);
+    expect(total(page)).toBe(before);
+  });
+
+  it("adds stats and reductions by hand, and keeps them in the address", async () => {
+    const page = await open(HASH);
+    let before = total(page);
+    for (const [sel, v] of [['[data-extra="ad"]', 50], ['[data-reduce="armor"]', 40], ['[data-reduce="dealt"]', 10]] as [string, number][]) {
+      set(page, sel, v); ok(page);
+      expect(total(page)).toBeGreaterThan(before);
+      before = total(page);
+    }
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(total(again)).toBe(before);
+    set(page, '[data-extra="ad"]', ""); ok(page);
+    expect(total(page)).toBeLessThan(before);
+    ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Jinx", x: { ad: "zz", nope: 5, hp: 1e12 }, d: [1] }))}`));
+  });
+
+  it("compares two builds, and keeps both in the address", async () => {
+    const page = await open(HASH);
+    expect($(page, "#c-cmp").hidden).toBe(true);
+    $(page, '[data-build="new"]').click(); ok(page);
+    expect($(page, "#c-cmp").hidden).toBe(false);
+    const cells = (name: string) => { const r = page.querySelectorAll(".cmp tbody tr").find((x: any) => x.querySelector("th").textContent === name)!; return r.querySelectorAll("td").map((td: any) => td.textContent); };
+    expect(cells("Combo damage")[2]).toBe("same");
+    const before = total(page);
+    $(page, '[data-slot="m3"]').click(); $(page, '[data-take="3036"]').click(); ok(page); // build B gets another item
+    expect(total(page)).toBeGreaterThan(before);
+    expect(cells("Combo damage").slice(0, 2)).toEqual([String(before), String(total(page))]);
+    expect(cells("Combo damage")[2]).toBe(`+${total(page) - before}`);
+    expect(Number(cells("Seconds to kill")[1])).toBeLessThan(Number(cells("Seconds to kill")[0]));
+    const b = total(page);
+    $(page, '[data-build="0"]').click(); ok(page);
+    expect(total(page)).toBe(before);
+    expect(cells("Combo damage").slice(0, 2)).toEqual([String(before), String(b)]);
+    const again = await open(page.location.hash);
+    ok(again);
+    expect(text(again)).toBe(text(page));
+    $(page, '[data-build="1"]').click();
+    $(page, '[data-build="drop"]').click(); ok(page);
+    expect(total(page)).toBe(b);
+    expect($(page, "#c-cmp").hidden).toBe(true);
+    for (const v of [5, "x", [], {}, { i: 3, k: "a", opt: null, x: 4 }]) ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Jinx", v, w: 7, f: 3 }))}`));
+  });
+
+  it("says when the target dies, and lets ability use be set by hand", async () => {
+    const page = await open(HASH);
+    const line = () => text(page).match(/Dead after ([0-9.]+) s|Not dead after 60 s/)![0];
+    expect(line()).toMatch(/Dead after/);
+    const auto = line();
+    set(page, '[data-fight="W"]', 1); ok(page);
+    expect(Number(line().split(" ")[2])).toBeLessThan(Number(auto.split(" ")[2]));
+    expect(text(await open(page.location.hash))).toContain(line());
+    set(page, '[data-fight="W"]', ""); ok(page);
+    expect(line()).toBe(auto);
+    set(page, '[data-target="k"]', "ally"); await page.settle(); ok(page);
+    expect(text(page)).not.toMatch(/Dead after/);
+    $(page, '[data-build="new"]').click(); ok(page);
+  });
+
   it("lets go of the page when leaving", async () => {
     const page = await open(HASH);
     await page.go("#/champion/Ahri");
@@ -659,6 +729,24 @@ describe("header", () => {
     const page = await open("");
     expect($(page, "#banner").textContent).toContain("Riot rejected the API key");
     ok(page);
+  });
+
+  it("warns when nothing was collected for 2 hours, whatever the cause", async () => {
+    (env as any).RIOT_API_KEY = "test";
+    const HOUR = 3600_000;
+    const at = async (kr: number | null, euw: number | null) => {
+      db.exec("DELETE FROM crawl_state");
+      for (const [p, t] of [["kr", kr], ["euw1", euw]]) db.prepare("INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, '{}', 0, 0, ?, ?)").run(p, Date.now(), t);
+      const page = await open("");
+      ok(page);
+      return $(page, "#banner");
+    };
+    expect((await at(Date.now() - 1.9 * HOUR, Date.now() - 9 * HOUR)).hidden).toBe(true); // one server is enough
+    const banner = await at(Date.now() - 5 * HOUR, null);
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toMatch(/No new games.*Last match collected 5 ?h/i);
+    db.exec("INSERT INTO meta VALUES ('rejected_key', 'x')");
+    expect((await at(Date.now() - 5 * HOUR, null)).textContent).toContain("Riot rejected the API key"); // the known cause first
   });
 
   it("keeps the Riot disclaimer", async () => {

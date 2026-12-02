@@ -38,6 +38,7 @@ Pages can be limited to players with 10, 25 or 50 games on the champion, and to 
 - **CPU and memory:** a full save (read, decompress, merge, compress, write) takes 1.2 to 2 seconds, measured in the local Workers runtime with every champion played on all six servers, against a limit of 30 seconds. It adds under 20 MB, of which about 2 MB is kept, against 128 MB.
 - **Durable Object:** one object, always in memory: about 11,000 of the free 13,000 GB-s a day, and 10,800 of the free 100,000 requests.
 - On a 429 the crawler backs off from that region for as long as Riot's `Retry-After` header says.
+- When no server has saved a match for 2 hours, whatever the cause, the site shows a banner and `/api/status` reports `stalled`.
 - If Riot rejects the key, the crawler pauses for an hour at a time, the site shows a banner and `/api/status` reports `key_rejected`. Replacing the key (`npx wrangler secret put RIOT_API_KEY`) resumes it within a minute. Dev keys expire every 24 hours, so round-the-clock crawling needs a personal or production key.
 - A match Riot keeps failing to return is retried 5 times, then skipped.
 - With a production key, raise `RIOT_CALLS_PER_2MIN`; past ~45 calls per tick, Workers Paid ($5/mo) lifts the request limit.

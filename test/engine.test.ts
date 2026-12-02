@@ -10,7 +10,7 @@ import { LABELS } from "../public/labels.js";
 // @ts-ignore plain JavaScript
 import { abilityText, keyed } from "../public/abilities.js";
 // @ts-ignore plain JavaScript
-import { ranksAt } from "../public/calculator.js";
+import { attackRule, changed, ranksAt } from "../public/calculator.js";
 
 const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}.json`, "utf8"));
 const items = read("items"), runeFile = read("runes"), monsters = read("monsters");
@@ -47,6 +47,13 @@ describe("stats", () => {
     expect(stats({ items: [3, 4] }).armorPen.total).toBeCloseTo(0.44, 6);
     expect(E.cooldown(10, stats({ items: [5] }).haste.total)).toBe(8);
   });
+  it("adds extra stats by hand, before what depends on them", () => {
+    const s = stats({ extra: { ad: 25, as: 0.5, hp: 100, crit: 0.1 } });
+    expect(s.ad).toEqual({ total: 85, base: 60, bonus: 25 });
+    expect([s.as.total, s.hp.total, s.crit.total]).toEqual([expect.closeTo(0.9, 6), 700, 0.1]);
+    const rabadon = E.computeStats(build({ items: [3089], extra: { ap: 100 } }), data);
+    expect(rabadon.ap.total).toBeCloseTo((items[3089].stats.ap + 100) * (1 + items[3089].vals.APAmp), 6);
+  });
   it("splits base and bonus", () => expect(stats({ items: [1] }).ad).toEqual({ total: 100, base: 60, bonus: 40 }));
 });
 
@@ -76,6 +83,14 @@ describe("a fight", () => {
     expect(fight(["A"], { build: b, crits: "always" }).total).toBeCloseTo(60, 6);
   });
   it("penetrates", () => expect(fight(["A"], { build: { items: [3] } }).total).toBeCloseTo(60 * (100 / (100 + 100 * 0.7 - 10)), 6));
+  it("takes reductions on the target and changed damage into account", () => {
+    const f = (o: object) => E.simulate({ build: build(), data: made, target: E.plainTarget({ hp: 10000, armor: 100, mr: 50 }), actions: ["A"], ranks: {}, parts: {}, onHit: {}, stacks: {}, ...o });
+    expect(f({ reduce: { armor: 0.5 } }).total).toBeCloseTo(40, 6);
+    expect(f({ reduce: { armorFlat: 100 } }).total).toBeCloseTo(60, 6);
+    expect(f({ reduce: { mr: 0.5 } }).total).toBeCloseTo(30, 6);
+    expect(f({ amps: [0.1, -0.2] }).total).toBeCloseTo(30 * 1.1 * 0.8, 6);
+    expect(f({ reduce: { armor: 0.5 } }).resists.armor).toBeCloseTo(50, 6);
+  });
   it("casts with parts, counts them and adds on-hit damage", () => {
     const part = (type: string, e: any, o: object = {}) => ({ type, terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0, ...o });
     const parts = { Q: [part("magic", ["rank", 100, 200]), part("true", 10, { times: 3 }), part("heal", 50), part("physical", 20, { on: "attack" })] };
@@ -85,11 +100,96 @@ describe("a fight", () => {
     expect(fight(["A"], { parts }).byType.physical).toBeCloseTo(40, 6);
     expect(fight(["Q"], { parts, onHit: { Q: true } }).byType.physical).toBeCloseTo(10, 6);
   });
+  it("a part can take the place of the normal attack damage", () => {
+    const part = (o: object = {}) => ({ Q: [{ type: "physical", on: "instead", times: 1, terms: [{ e: ["stat", "ad", "total", 1.1], scale: 1, of: null }], ...o }] });
+    expect(fight(["A"], { parts: part() }).total).toBeCloseTo(33, 6); // 60 AD x 1.1, 100 armor
+    expect(fight(["A"], { parts: part({ times: 0 }) }).total).toBeCloseTo(30, 6);
+    expect(fight(["Q"], { parts: part() }).total).toBe(0);
+    expect(fight(["A"], { parts: part({ type: "magic" }) }).byType).toEqual({ physical: 0, magic: expect.closeTo(44, 6), true: 0 });
+    expect(fight(["A"], { parts: part(), crits: "always" }).total).toBeCloseTo(66, 6);
+    expect(fight(["A"], { parts: part({ type: "heal" }) }).total).toBeCloseTo(30, 6);
+  });
+  it("an attack that counts as an ability doesn't crit, and applies on-hit damage only when set to", () => {
+    const parts = { Q: [{ type: "magic", on: "instead", spell: 1, times: 1, terms: [{ e: 90, scale: 1, of: null }] }], W: [{ type: "true", on: "attack", times: 1, terms: [{ e: 7, scale: 1, of: null }] }] };
+    expect(fight(["A"], { parts, crits: "always", build: { items: [2] } }).byType).toEqual({ physical: 0, magic: expect.closeTo(60, 6), true: 0 });
+    expect(fight(["A"], { parts, onHit: { Q: true } }).byType.true).toBe(7);
+  });
+  it("adds up several parts in place of an attack, with their own count on a critical strike", () => {
+    const bullet = (e: number, times: number, crit: number) => ({ type: "physical", on: "instead", times, critTimes: crit, critMult: 0.5, terms: [{ e, scale: 1, of: null }] });
+    const parts = { P: [bullet(60, 1, 1), bullet(20, 3, 5)] };
+    expect(fight(["A"], { parts }).hits[0].raw).toBeCloseTo(120, 6);
+    expect(fight(["A"], { parts, crits: "always" }).hits[0].raw).toBeCloseTo(160 * 1.5, 6); // half of the 100% bonus
+    expect(fight(["A"], { parts, build: { items: [2] } }).hits[0].raw).toBeCloseTo((120 + 240) / 2, 6); // 50% crit chance
+  });
+  it("counts charged attacks only after a cast, and once-only ones once", () => {
+    const hit = (o: object) => ({ type: "true", on: "attack", times: 1, terms: [{ e: 5, scale: 1, of: null }], ...o });
+    const n = (parts: object, actions: string[]) => fight(actions, { parts }).hits.filter((h: any) => h.type === "true").length;
+    expect(n({ P: [hit({ once: 1 })] }, ["A", "A", "A"])).toBe(1);
+    expect(n({ P: [hit({ after: 1 })] }, ["A", "Q", "A", "A"])).toBe(1);
+    expect(n({ P: [hit({ after: 2 })] }, ["Q", "A", "A", "A"])).toBe(2);
+    expect(n({ P: [hit({ after: 1, max: 2 })] }, ["Q", "Q", "Q", "A", "A", "A"])).toBe(2);
+    expect(n({ Q: [hit({ after: 1 })] }, ["W", "A", "Q", "A"])).toBe(1); // only its own cast
+  });
   it("stops at zero health", () => expect(fight(["A", "A"], { target: { hp: 40 } }).left).toBe(0));
   it("takes missing health as it is at the time", () => {
     const parts = { Q: [{ type: "true", terms: [{ e: 0.1, scale: 1, of: "missingHp" }], on: "cast", times: 1, dot: 0 }] };
     const r = fight(["Q", "A", "Q"], { parts, target: { hp: 100, armor: 0 } });
     expect(r.hits.map((h: any) => h.raw)).toEqual([60, 6]);
+  });
+});
+
+describe("a fight on a clock", () => {
+  const clock = (o: any = {}) => E.simulate({ build: build(o.build), data: o.data ?? made, target: { ...E.plainTarget({ hp: 1000, armor: 0, mr: 0, ...o.target }), kind: "champion" }, actions: [], fight: { seconds: 60, attack: true, casts: [], ...o.fight }, ranks: { Q: 1 }, crits: "average", parts: o.parts ?? {}, onHit: {}, stacks: {} });
+  const Q = { Q: [{ type: "magic", on: "cast", times: 1, terms: [{ e: 100, scale: 1, of: null }] }] };
+  it("attacks at attack speed until the target is dead", () => {
+    const r = clock(); // 60 AD, 0.6 attacks a second: the 17th attack kills
+    expect(r.hits.length).toBe(17);
+    expect(r.died).toBeCloseTo(16 / 0.6, 6);
+    expect(clock({ target: { hp: 60 } }).died).toBe(0);
+  });
+  it("stops when the time is up", () => {
+    const r = clock({ target: { hp: 1e6 } });
+    expect(r.died).toBe(undefined);
+    expect(r.hits.length).toBe(36); // at 0, 1.67, ... 58.3 s
+  });
+  it("casts whenever the cooldown allows, shortened by haste, or as set by hand", () => {
+    const casts = (c: object, b: object = {}) => clock({ build: b, target: { hp: 1e6 }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 10, ...c }] } }).hits.map((h: any) => h.t);
+    expect(casts({})).toEqual([0, 10, 20, 30, 40, 50].map((t) => expect.closeTo(t, 6)));
+    expect(casts({}, { items: [5] }).slice(0, 3)).toEqual([0, 8, 16].map((t) => expect.closeTo(t, 6)));
+    expect(casts({ cd: 30, fixed: true }, { items: [5] })).toEqual([0, 30].map((t) => expect.closeTo(t, 6)));
+  });
+  it("casts between attacks without losing any", () => {
+    const r = clock({ target: { hp: 1e6 }, parts: Q, fight: { casts: [{ key: "Q", cd: 10 }] } });
+    expect(r.hits.filter((h: any) => h.kind === "attack").length).toBeGreaterThanOrEqual(35);
+    expect(r.hits.filter((h: any) => h.kind === "ability").length).toBe(6);
+  });
+  it("does nothing without attacks or abilities", () => expect(clock({ fight: { attack: false } }).total).toBe(0));
+  const real = (items: number[], o: any = {}) => clock({ data, build: { items }, target: { hp: 1e6, ...o.target }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 20 }], seconds: 20, ...o.fight } });
+  const sum = (r: any, name: string) => r.hits.filter((h: any) => h.label === name).reduce((n: number, h: any) => n + h.raw, 0);
+  it("burns for as long as the burn lasts, once per second of it", () => {
+    const { name, vals } = items[6653];
+    expect(sum(real([6653]), name)).toBeCloseTo(vals.BurnPercentHealthDamage * 1e6 * vals.BurnDuration, 3);
+  });
+  it("immolates all the time, whatever is set for combos", () => {
+    const { name } = items[3068];
+    const at = (seconds: number) => sum(real([3068], { fight: { casts: [], seconds } }), name);
+    expect(at(10)).toBeGreaterThan(0);
+    expect(at(20)).toBeCloseTo(at(10) * 2, 6);
+  });
+  it("executes", () => {
+    const r = real([6676], { target: { hp: 10000 }, fight: { casts: [], attack: true, seconds: 300 } });
+    expect(r.hits[r.hits.length - 1].label).toContain("execute");
+    expect(r.died).toBeDefined();
+  });
+});
+
+describe("a combo's burn", () => {
+  it("doesn't burn through a wait after it ran out", () => {
+    const { name, vals } = items[6653];
+    const Q = { Q: [{ type: "magic", on: "cast", times: 1, terms: [{ e: 100, scale: 1, of: null }] }] };
+    const r = fight(["Q", "wait20", "Q"], { data, build: { items: [6653] }, parts: Q });
+    const raw = r.hits.filter((h: any) => h.label === name).reduce((n: number, h: any) => n + h.raw, 0);
+    expect(raw).toBeCloseTo(vals.BurnPercentHealthDamage * 10000 * vals.BurnDuration * 2, 3);
   });
 });
 
@@ -123,6 +223,24 @@ describe("reading ability texts", () => {
     const range = parts("Deals <magicDamage>@d@ to @m@ magic damage</magicDamage>.");
     expect(range.map((p: any) => [p.times, p.terms[0].e])).toEqual([[1, ["rank", 50, 100]], [0, 200]]);
   });
+  it("keeps a following sentence about minions or forms apart", () => {
+    expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage>. Damage to minions is reduced to <magicDamage>@m@ magic damage</magicDamage>.").map((p: any) => p.times)).toEqual([1, 0]);
+    expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage> to minions.").map((p: any) => p.times)).toEqual([0]);
+  });
+  it("leaves out what replaces the damage in another form", () => {
+    expect(parts("Deals <physicalDamage>@d@ physical damage</physicalDamage>.<br><br>Max Ferocity: Deals <physicalDamage>@m@ physical damage</physicalDamage> and Roots.").map((p: any) => p.times)).toEqual([1, 0]);
+    expect(parts("Deals <physicalDamage>@d@ physical damage</physicalDamage>.<br><br>When empowered, she deals <physicalDamage>@m@ physical damage</physicalDamage> to everyone she passes through instead.").map((p: any) => p.times)).toEqual([1, 0]);
+    expect(parts("Deals <physicalDamage>@d@ physical damage</physicalDamage>. Maximum Damage: <physicalDamage>@m@ physical damage</physicalDamage>").map((p: any) => p.times)).toEqual([1, 0]);
+  });
+  it("doesn't take the next attack, or attack speed, for every attack", () => {
+    expect(parts("Dashes and empowers his next Attack to have bonus range, teleport him to his target, and deal an additional <magicDamage>@d@ magic damage</magicDamage>.")).toMatchObject([{ on: "cast", times: 1 }]);
+    expect(parts("Upon landing, she gains @m@% Attack Speed for 5 seconds, deals <physicalDamage>@d@ physical damage</physicalDamage> to nearby enemies.")).toMatchObject([{ on: "cast", times: 1 }]);
+  });
+  it("offers the upper end of a range, and reads each second and hyphenated health", () => {
+    expect(parts("Deals between <magicDamage>@d@</magicDamage> and <magicDamage>@m@ magic damage</magicDamage> based on charge time.", { m: { e: ["stat", "ap", "total", 1] } }).map((p: any) => p.times)).toEqual([1, 0]);
+    expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage> each second for up to 4 seconds.")[0].times).toBe(4);
+    expect(parts("Deals <trueDamage>@d@ + @p@ missing-Health true damage</trueDamage>.")[0].terms[1]).toMatchObject({ of: "missingHp" });
+  });
   it("skips shares without damage", () => expect(parts("Gain <physicalDamage>@d@ Attack Damage</physicalDamage>.")).toEqual([]));
 });
 
@@ -132,6 +250,16 @@ it("ranks up like a player would", () => {
   expect(ranksAt(3, "QEW", ab)).toEqual({ Q: 1, W: 1, E: 1, R: 0 });
   expect(ranksAt(9, "QEW", ab)).toEqual({ Q: 5, W: 1, E: 2, R: 1 });
   expect(ranksAt(18, "QEW", ab)).toEqual({ Q: 5, W: 5, E: 5, R: 3 });
+});
+
+it("lets the page override a part's own rule for which attacks count", () => {
+  const part = { type: "magic", on: "attack", times: 1, after: 2, max: 2 };
+  expect(changed(part)).toMatchObject({ on: "attack", after: 2, rule: "attack" });
+  expect(changed(part, { times: 3 })).toMatchObject({ on: "attack", after: 2, times: 3 });
+  expect(changed(part, { on: "all" })).toMatchObject({ on: "attack", after: 0, all: true });
+  expect(changed(part, { on: "cast" })).toMatchObject({ on: "cast", after: 0 });
+  expect(changed({ ...part, on: "instead" }, { on: "attack" })).toMatchObject({ on: "attack", after: 0 });
+  expect([{ every: 3 }, { once: 1 }, { after: 1 }, { after: 3, every: 3 }, {}].map(attackRule)).toEqual(["per 3rd attack", "per attack, once", "attack after a cast", "3 attacks after each cast, 3rd one", "per attack"]);
 });
 
 describe("effects", () => {
@@ -194,7 +322,7 @@ describe("the game data", () => {
         const me = E.computeStats(b, data);
         expect(deep(me), c.id).toEqual([]);
         for (const a of abilities) for (const html of [abilityText(a, null), abilityText(a, { rank: 1, level, me, target: me, melee: me.melee, stacks: {} })]) expect(html, `${c.id} ${a.key}`).not.toMatch(/NaN|undefined|Infinity|\[object|@\w+@/);
-        const parts = Object.fromEntries(abilities.map((a: any) => [a.key, E.partsOf(a, a.alt ? {} : LABELS[c.id])]));
+        const parts = Object.fromEntries(abilities.map((a: any) => [a.key, E.partsOf(a, LABELS[c.id])]));
         const r = E.simulate({ build: b, data, target: { ...me, kind: "champion", name: "x" }, actions: ["A", ...abilities.map((a: any) => a.key), "A"], ranks: Object.fromEntries(abilities.map((a: any) => [a.key, 1])), parts, onHit: {}, stacks: {} });
         expect(deep({ total: r.total, h: r.heals, s: r.shields }), c.id).toEqual([]);
         expect(r.total, c.id).toBeGreaterThan(0);
@@ -202,9 +330,43 @@ describe("the game data", () => {
       }
     }
   });
+  it("has numbers for every ability that mentions damage it deals", () => {
+    // Texts without any number come from Data Dragon, when the game's own text couldn't be read.
+    expect(champs.flatMap((c: any) => c.abilities.filter((a: any) => a.slot !== "P" && !Object.keys(a.nums).length && /damage|shield|heal/i.test(a.text)).map((a: any) => `${c.id} ${a.slot}`))).toEqual([]);
+  });
+  it("plays well-known attacks and combos as labelled", () => {
+    const play = (id: string, actions: string[], o: any = {}) => {
+      const c = champs.find((y) => y.id === id), abilities = keyed(c);
+      const parts = Object.fromEntries(abilities.map((a: any) => [a.key, E.partsOf(a, LABELS[id])]));
+      return E.simulate({ build: { champ: c, level: 18, items: [], runes: [], shards: [], opt: {} }, data, target: E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" }), actions, ranks: Object.fromEntries(abilities.map((a: any) => [a.key, 1])), crits: o.crits ?? "never", parts, onHit: {}, stacks: {} });
+    };
+    const ad = (id: string) => E.computeStats({ champ: champs.find((y) => y.id === id), level: 18, items: [], runes: [], shards: [], opt: {} }, data).ad.total;
+    expect(play("Graves", ["A"]).total / ad("Graves")).toBeCloseTo(2, 1); // all four bullets: 100% and 3 x 33%
+    expect(play("Ashe", ["A"]).total).toBeCloseTo(ad("Ashe"), 6);
+    expect(play("Azir", ["A"], { crits: "always" }).byType.physical).toBe(0);
+    expect(play("Sion", ["A"]).total).toBeCloseTo(ad("Sion"), 6); // not reanimated
+    expect(play("Talon", ["A", "A"]).hits.length).toBe(3);
+    expect(play("Lux", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.slot === "P").length).toBe(1);
+    expect(play("Sylas", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.kind === "attack").map((h: any) => h.type)).toEqual(["physical", "magic", "physical"]);
+    expect(play("Khazix", ["W"]).hits.length).toBe(1); // the evolved form isn't a second hit
+    expect(play("Khazix", ["E"]).hits.length).toBe(1);
+    expect(play("Karma", ["Q"]).total).toBeGreaterThan(0);
+    expect(play("Karma", ["W"]).hits.length).toBe(2);
+    expect(play("Ezreal", ["R"]).total).toBeCloseTo(350, 6);
+    expect(play("Warwick", ["R"]).byType.magic).toBeCloseTo(175, 0);
+  });
+  it("starts tables by level at level 1", () => {
+    const at = (id: string, slot: string, level: number) => { const c = champs.find((y) => y.id === id), a = c.abilities.find((y: any) => y.slot === slot); return (n: string) => E.evaluate(a.nums[n].e, { rank: 1, level, me: { ad: { total: 100, base: 100, bonus: 0 } }, target: {}, melee: true }); };
+    // Tables with a known rule: 8 + 6 per level, 20 + 10 per level (with AP), 5 per level (with bonus AD).
+    const table = (id: string) => [...JSON.stringify(champs.find((y) => y.id === id)).matchAll(/\["levels",([^\]]*)\]/g)].map((m) => m[1].split(",").map(Number))[0];
+    for (const [id, first, step] of [["Nautilus", 14, 6], ["Lux", 30, 10], ["Sett", 5, 5], ["Braum", 26, 10], ["Leona", 32, 7], ["Rengar", 50, 10]] as [string, number, number][]) expect([0, 17].map((i) => table(id)[i]), id).toEqual([first, first + 17 * step]);
+    expect(at("Graves", "P", 1)("singlebulletdamage")).toBeCloseTo(70, 0);
+    expect(at("Graves", "P", 18)("singlebulletdamage")).toBeCloseTo(100, 0);
+    for (const c of champs) expect(JSON.stringify(c), c.id).not.toMatch(/\["levels",0,/);
+  });
   it("has the labelled parts", () => {
     for (const [id, slots] of Object.entries(LABELS as Record<string, any>)) for (const [slot, l] of Object.entries<any>(slots)) {
-      const a = champs.find((c) => c.id === id)?.abilities.find((y: any) => y.slot === slot);
+      const a = keyed(champs.find((c) => c.id === id)).find((y: any) => y.key === slot);
       expect(E.partsOf(a).length, `${id} ${slot}`).toBeGreaterThan(Math.max(...Object.keys(l).map(Number)));
     }
   });

@@ -66,6 +66,7 @@ async function status(env: Env) {
   const patches = sortPatches([...new Set(totals.results.map((r) => r.patch))]);
   const byServer: Record<string, number> = {};
   for (const r of totals.results) byServer[r.platform] = (byServer[r.platform] ?? 0) + r.matches;
+  const stalled = !!state?.lastMatchAt && Date.now() - state.lastMatchAt > STALL_MS;
   return json({
     sampleMode: !env.RIOT_API_KEY,
     platform: env.PLATFORM,
@@ -78,7 +79,7 @@ async function status(env: Env) {
     matches: totals.results.reduce((n, r) => n + r.matches, 0),
     matchesByServer: byServer,
     crawler: {
-      state: !env.RIOT_API_KEY ? "off" : rejectedKey ? "key_rejected" : "running",
+      state: !env.RIOT_API_KEY ? "off" : rejectedKey ? "key_rejected" : stalled ? "stalled" : "running",
       lastMatchAt: state?.lastMatchAt ?? null,
     },
   });
@@ -92,6 +93,9 @@ function sortPatches(p: string[]) {
   });
 }
 const newestPatch = (p: string[]) => sortPatches(p)[0] ?? null;
+
+/** Saves happen every 30 minutes, so this long without a match means collecting has stopped. */
+const STALL_MS = 2 * 60 * 60_000;
 
 /** What to compute. Plain data, so it can be sent to the Durable Object. */
 export interface StatsQuery { champ?: number; patches: string[]; tiers: string[]; tier: string; server: string; players: string }

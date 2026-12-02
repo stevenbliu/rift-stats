@@ -3,7 +3,7 @@
 // rule was written for, so a patch that changes the wording shows up.
 //
 // A rule: { controls, stats(b, f), convert(b, f), amp(sim, hit, f), onHit, beforeAttack, afterAttack, onCast, abilityHit,
-// damaged, end, unmodeled }. Controls with auto build up during a combo unless set by hand.
+// damaged, end, tick, unmodeled }. tick is for fights on a clock (simulate's fight), where end isn't called. Controls with auto build up during a combo unless set by hand.
 // f: { id, name, vals, calc, n(name) } where n evaluates one of the item's formulas.
 
 import { evaluate } from "./engine.js";
@@ -35,13 +35,37 @@ const energized = (type, amount) => ({
   onHit(sim, f, share) { if (on(sim, f, "ready") && sim.ready(`${f.id}`)) sim.deal(type, amount(sim, f) * share, f.name, "onhit"); },
 });
 /** A burn refreshed by abilities; ticks for its whole duration once the combo is over. */
-const burn = (perSecond, seconds) => ({
-  abilityHit(sim, f) { sim.state[`burn${f.id}`] ??= sim.t; sim.state[`burnEnd${f.id}`] = sim.t + seconds(f); },
-  end(sim, f) {
+const burn = (perSecond, seconds) => {
+  /** Deal what has burned since last time, up to a moment. */
+  const settle = (sim, f, to) => {
     const from = sim.state[`burn${f.id}`];
-    if (from !== undefined) sim.deal("magic", perSecond(sim, f) * (sim.state[`burnEnd${f.id}`] - from), f.name, "dot", { burn: 1 });
+    if (from === undefined || to <= from) return;
+    sim.state[`burn${f.id}`] = to;
+    sim.deal("magic", perSecond(sim, f) * (to - from), f.name, "dot", { burn: 1 });
+  };
+  return {
+  abilityHit(sim, f) {
+    // One that has run out is added up before the next one starts.
+    if (sim.state[`burnEnd${f.id}`] < sim.t) { settle(sim, f, sim.state[`burnEnd${f.id}`]); delete sim.state[`burn${f.id}`]; }
+    sim.state[`burn${f.id}`] ??= sim.t;
+    sim.state[`burnEnd${f.id}`] = sim.t + seconds(f);
   },
-});
+  tick(sim, f) { settle(sim, f, Math.min(sim.t, sim.state[`burnEnd${f.id}`] ?? 0)); },
+  end(sim, f) { settle(sim, f, sim.state[`burnEnd${f.id}`]); },
+  };
+};
+/** Damage around the champion: for the seconds set in a combo, all the time in a fight. */
+const aura = {
+  controls: [stacks("sec", "Seconds of Immolate", 10, { default: 3 })],
+  end(sim, f) { sim.deal("magic", f.n("DPS", sim) * (sim.opt[`${f.id}.sec`] ?? 3), f.name, "dot", { burn: 1 }); },
+  tick(sim, f) {
+    const key = `aura${f.id}`, from = sim.state[key] ?? 0;
+    sim.state[key] = sim.t;
+    sim.deal("magic", f.n("DPS", sim) * (sim.t - from), f.name, "dot", { burn: 1 });
+  },
+};
+/** The same at the end of a combo as during a fight, once it's due. */
+const due = (key, run) => ({ end: run, tick(sim, f) { if (sim.state[key]) { run(sim, f); sim.state[key] = 0; } } });
 const lifeline = (key) => ({ controls: [yes("low", "Lifeline shield triggers", false)], end(sim, f) { if (on(sim, f, "low", 0)) sim.shield(f.n(key, sim), f.name); } });
 const combatAmp = (perSecond, max, label) => ({
   controls: [{ ...stacks("sec", label, 4, { auto: true }) }],
@@ -95,7 +119,7 @@ export const ITEM_RULES = {
   3144: { damaged(sim, hit, f) { if (champOnly(sim) && hit.kind !== "proc" && sim.ready(f.id, f.vals.Cooldown)) sim.deal("magic", f.n("DamageAmount", sim), f.name, "proc"); } },
   3145: { damaged(sim, hit, f) { if (champOnly(sim) && hit.kind !== "proc" && sim.ready(f.id, f.vals.Cooldown)) sim.deal("magic", f.n("DamageAmount", sim), f.name, "proc"); } },
   3147: combatAmp("DamageIncreasePerSecond", "DamageIncreaseMax", "Seconds in combat"),
-  6660: { controls: [stacks("sec", "Seconds of Immolate", 10, { default: 3 })], end(sim, f) { sim.deal("magic", f.n("DPS", sim) * (sim.opt[`${f.id}.sec`] ?? 3), f.name, "dot", { burn: 1 }); } },
+  6660: aura,
   1043: onHit("physical", (sim, f) => f.n("OnHitDamage", sim)),
   3091: onHit("magic", (sim, f) => f.n("OnHitDamage", sim)),
   3115: onHit("magic", (sim, f) => f.n("TotalOnHitDamage", sim)),
@@ -127,9 +151,9 @@ export const ITEM_RULES = {
   3161: { controls: [stacks("n", "Focused Will", 4, { auto: true })], stats(b, f) { b.add("basicHaste", f.vals.AHBase); }, amp(sim, hit, f) { return isAbility(hit) ? 1 + (sim.opt[`${f.id}.n`] ?? 0) * f.vals.SpellDamageIncrease * (sim.me.melee ? 1 : f.vals.RangedMod) : 1; }, abilityHit(sim, f) { sim.stack(`${f.id}.n`, f.vals.StackCount); } },
   6653: merge(combatAmp("DamageIncreasePerSecond", "DamageIncreaseMax", "Seconds in combat"), burn((sim, f) => { const v = f.vals.BurnPercentHealthDamage * sim.target.hp.total; return monster(sim) ? Math.min(v, f.vals.MonsterDamageCap) : v; }, (f) => f.vals.BurnDuration)),
   2503: merge({ controls: [stacks("n", "Enemies burning", 5)], convert(b, f) { b.mult("ap", 1 + f.vals.APPerStack * b.opt(`${f.id}.n`, 0)); } }, burn((sim, f) => f.n("BurnDamagePerSecondCalc", sim) + (monster(sim) ? f.vals.MonsterDamageBonus : 0), (f) => f.vals.BurnDuration)),
-  3118: { stats(b, f) { b.add("ultHaste", f.vals.UltimateHaste); }, abilityHit(sim, f, slot) { if (slot[0] === "R" && champOnly(sim) && sim.ready(f.id)) { sim.flatCut.mr[f.id] = f.n("MagicResistanceShred", sim); sim.state.hatefog = 1; } }, end(sim, f) { if (sim.state.hatefog) sim.deal("magic", f.n("GroundBurnDamagePerTickTooltipOnly", sim) * f.vals.GroundDuration, f.name, "dot", { burn: 1 }); } },
+  3118: { stats(b, f) { b.add("ultHaste", f.vals.UltimateHaste); }, abilityHit(sim, f, slot) { if (slot[0] === "R" && champOnly(sim) && sim.ready(f.id)) { sim.flatCut.mr[f.id] = f.n("MagicResistanceShred", sim); sim.state.hatefog = 1; } }, ...due("hatefog", (sim, f) => { if (sim.state.hatefog) sim.deal("magic", f.n("GroundBurnDamagePerTickTooltipOnly", sim) * f.vals.GroundDuration, f.name, "dot", { burn: 1 }); }) },
   6655: { abilityHit(sim, f) { if (sim.ready(f.id, f.vals.Cooldown)) sim.deal("magic", f.n("SingleTargetMax", sim), f.name, "proc"); } },
-  4646: { damaged(sim, hit, f) { sim.state.squall ??= 0; sim.state.squall += hit.dealt; if (champOnly(sim) && sim.state.squall >= sim.target.hp.total * f.vals.DamageThreshold && sim.ready(f.id, f.vals.Cooldown)) sim.state.squallOn = 1; }, end(sim, f) { if (sim.state.squallOn) sim.deal("magic", f.n("SquallDamage", sim), f.name, "proc"); } },
+  4646: { damaged(sim, hit, f) { sim.state.squall ??= 0; sim.state.squall += hit.dealt; if (champOnly(sim) && sim.state.squall >= sim.target.hp.total * f.vals.DamageThreshold && sim.ready(f.id, f.vals.Cooldown)) sim.state.squallOn = 1; }, ...due("squallOn", (sim, f) => { if (sim.state.squallOn) sim.deal("magic", f.n("SquallDamage", sim), f.name, "proc"); }) },
   2520: { abilityHit(sim, f) { if ((champOnly(sim) || sim.target.kind === "epic" || sim.target.kind === "dragon") && sim.ready(f.id, f.vals.Cooldown)) sim.deal("true", f.n("AbilityDamageCalc", sim), f.name, "proc"); } },
   3871: { abilityHit(sim, f) { if (champOnly(sim) && sim.ready(f.id, 9)) sim.deal("magic", f.n("TooltipDamage", sim) + f.vals.PercentHPDamage * sim.target.hp.total, f.name, "proc"); } },
   4628: { controls: [yes("on", "Hit from 600 range or more", false)], amp(sim, hit, f) { return on(sim, f, "on", 0) && champOnly(sim) ? 1 + f.vals.DamageAmp : 1; } },
@@ -143,9 +167,9 @@ export const ITEM_RULES = {
   2523: { controls: [{ key: "range", label: "Distance", type: "number", max: 1000, default: 500 }], amp(sim, hit, f) { return hit.kind === "attack" ? 1 + f.vals.MaxDamageAmp * Math.min(1, (sim.opt[`${f.id}.range`] ?? 500) / f.vals.MaxRange) : 1; } },
   3071: { controls: [stacks("n", "Carve", 5, { auto: true })], damaged(sim, hit, f) { if (hit.type === "physical" && champOnly(sim)) { sim.stack(`${f.id}.n`, f.vals.MaxStacks); sim.cut.armor[f.id] = sim.opt[`${f.id}.n`] * f.vals.ShredPerStack; } } },
   6692: { damaged(sim, hit, f) { if (!champOnly(sim) || hit.kind === "proc" || hit.kind === "onhit" || hit.burn) return; if (hit.kind === "ability" && !hit.first) return; if (sim.count(f.id) % 2 === 0 && sim.ready(`${f.id}p`, f.vals.Cooldown)) { sim.deal("physical", share(f.n("MaxHealthDamageCalc", sim)) * sim.target.hp.total, f.name, "proc"); sim.shield(f.n("ShieldSplit", sim), f.name); } } },
-  6676: { end(sim, f) { if (champOnly(sim) && sim.target.currentHp > 0 && sim.target.currentHp < sim.target.hp.total * f.vals.ExecuteThreshold) sim.deal("true", sim.target.currentHp, `${f.name} (execute)`, "pure"); } },
-  3068: { controls: [stacks("sec", "Seconds of Immolate", 10, { default: 3 })], end(sim, f) { sim.deal("magic", f.n("DPS", sim) * (sim.opt[`${f.id}.sec`] ?? 3), f.name, "dot", { burn: 1 }); } },
-  6664: { controls: [stacks("sec", "Seconds of Immolate", 10, { default: 3 })], end(sim, f) { sim.deal("magic", f.n("DPS", sim) * (sim.opt[`${f.id}.sec`] ?? 3), f.name, "dot", { burn: 1 }); } },
+  6676: { end(sim, f) { if (champOnly(sim) && sim.target.currentHp > 0 && sim.target.currentHp < sim.target.hp.total * f.vals.ExecuteThreshold) sim.deal("true", sim.target.currentHp, `${f.name} (execute)`, "pure"); }, tick(sim, f) { this.end(sim, f); } },
+  3068: aura,
+  6664: aura,
   2502: { controls: [stacks("n", "Drains", 5, { default: 0 })], end(sim, f) { const n = sim.opt[`${f.id}.n`] ?? 0; if (n && champOnly(sim)) sim.heal(sim.deal("magic", f.n("DrainCalc", sim) * n, f.name, "proc") * f.vals.HealMultiplier, f.name); } },
 
   // ---- shields and heals ----
@@ -211,7 +235,7 @@ export const RUNE_RULES = {
   8453: { stats(b, f) { b.add("healPower", f.vals.HealShieldPower); } },
   8242: { controls: [yes("on", "Crowd controlled", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) { b.add("armor", f.vals.ResistMin); b.add("mr", f.vals.ResistMin); } } },
   // Inspiration
-  8369: { damaged(sim, hit, f) { if (champOnly(sim) && hit.kind !== "pure" && sim.t <= f.vals.Duration && on(sim, f, "on")) sim.state.first = (sim.state.first ?? 0) + hit.dealt * f.vals.DamageAmp; }, controls: [yes("on", "Struck first")], end(sim, f) { if (sim.state.first) sim.deal("true", sim.state.first, f.name, "pure"); } },
+  8369: { damaged(sim, hit, f) { if (champOnly(sim) && hit.kind !== "pure" && sim.t <= f.vals.Duration && on(sim, f, "on")) sim.state.first = (sim.state.first ?? 0) + hit.dealt * f.vals.DamageAmp; }, controls: [yes("on", "Struck first")], ...due("first", (sim, f) => { if (sim.state.first) sim.deal("true", sim.state.first, f.name, "pure"); }) },
   8304: { stats(b, f) { if (b.items.some((id) => b.data.items[id].boots)) b.add("ms", f.vals.AdditionalMovementSpeed); } },
   8316: { stats(b, f) { const kinds = new Set(b.items.flatMap((id) => Object.keys(b.data.items[id].stats).map((k) => k.replace(/Pct$/, "")))); b.add("haste", kinds.size * f.vals.HastePerStack); if (kinds.size >= 5) b.adaptive(8); if (kinds.size >= 10) b.adaptive(12); } },
   8345: { controls: [stacks("n", "Biscuits eaten", 3)], stats(b, f) { b.add("hp", b.opt(`${f.id}.n`, 0) * f.vals.PermanentHP); } },

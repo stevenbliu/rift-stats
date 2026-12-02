@@ -9,6 +9,14 @@ const SHARD_ROWS = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
 const DUMMY = { hp: 2500, armor: 80, mr: 60 };
 const TYPE_NAME = { physical: "Physical", magic: "Magic", true: "True" };
 const CLS = { physical: "phys", magic: "magic", true: "true" };
+/** Stats and reductions set by hand: [key, label, 1 when shown as a percentage, largest]. */
+const EXTRA = [["ad", "AD"], ["ap", "AP"], ["as", "Attack speed (%)", 1, 1000], ["haste", "Ability haste", 0, 500], ["crit", "Crit chance (%)", 1, 100], ["hp", "Health"], ["armor", "Armor"], ["mr", "Magic resist"], ["lethality", "Lethality", 0, 500], ["armorPen", "Armor pen (%)", 1, 100], ["magicPen", "Magic pen", 0, 500], ["magicPenPct", "Magic pen (%)", 1, 100], ["omnivamp", "Omnivamp (%)", 1, 100], ["ms", "Move speed", 0, 1000]];
+const REDUCE = [["armor", "Armor reduced (%)", 1, 100], ["armorFlat", "Armor reduced", 0, 500], ["mr", "Magic resist reduced (%)", 1, 100], ["mrFlat", "Magic resist reduced", 0, 500], ["dealt", "Damage changed (%)", 1, 500]];
+/** Everything that belongs to one build when two are compared. Level, ranks, target and combo are shared. */
+const OWN = ["i", "k", "s", "opt", "x"];
+const FIGHT_SECONDS = 60;
+/** Cooldowns under a second are mostly the gap between charges, not how often the ability can be cast. Not these. */
+const REAL_SHORT = new Set(["Cassiopeia:E"]);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
 
 /** Ability ranks a champion of this level would have, taking R first and then the order given. */
@@ -28,6 +36,17 @@ const pack = (s) => btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replac
 const unpack = (t) => { try { return JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return null; } };
 const ids = (t) => (t || "").split(/[,-]/).map(Number).filter(Boolean);
 
+/** A part as the page's controls have it. "all" is every attack, without the part's own rule for which attacks count. */
+export const changed = (part, set = {}) => {
+  const rule = part.every || part.once || part.after ? part.on : null;
+  const p = { ...part, ...set, base: part, rule, all: set.on === "all" };
+  if (p.all) p.on = "attack";
+  return p.on === part.on && !p.all ? p : { ...p, every: 0, once: 0, after: 0, spell: 0 };
+};
+/** Which attacks a part counts on, in words. */
+export const attackRule = (p) => `${p.after ? `${p.after > 1 ? `${p.after} attacks after each` : "attack after a"} cast${p.every ? `, ${nth(p.every)} one` : ""}` : p.every ? `per ${nth(p.every)} attack` : "per attack"}${p.once ? ", once" : ""}`;
+const nth = (n) => `${n}${n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+
 /** A link with a build: { c, i, k, s, o } */
 export const calculatorLink = (b) => `#/calculator?c=${b.c}${b.i?.length ? `&i=${b.i.join(",")}` : ""}${b.k?.length ? `&k=${b.k.join(",")}` : ""}${b.s?.length ? `&s=${b.s.join(",")}` : ""}${b.o ? `&o=${b.o}` : ""}${b.l ? `&l=${b.l}` : ""}`;
 
@@ -37,20 +56,31 @@ function fromParams(params) {
   return { c: params.get("c") || "Ahri", l: Number(params.get("l")) || 11, i: ids(params.get("i")), k: ids(params.get("k")), s: ids(params.get("s")), o: /^[QWE]{3}$/.test(params.get("o") || "") ? params.get("o") : "QEW" };
 }
 
+/** Values set by hand that can be used; only the damage change can be negative, down to -100. */
+const byHand = (fields, raw) => Object.fromEntries(fields.flatMap(([k, , , max = 10000]) => { const v = Number(raw?.[k]); return Number.isFinite(v) && v ? [[k, clamp(v, k === "dealt" ? -100 : 0, max)]] : []; }));
+const shares = (fields, set) => Object.fromEntries(fields.filter(([k]) => set[k]).map(([k, , share]) => [k, set[k] / (share ? 100 : 1)]));
+
 /** A build from the address, with everything that's missing or wrong replaced by something usable. */
 function sane(raw, data, champs) {
   const c = champs.includes(raw.c) ? raw.c : "Ahri";
   const items = (v) => (Array.isArray(v) ? v : []).map(Number).filter((id) => data.items[id]).slice(0, 6);
   const t = raw.t && typeof raw.t === "object" ? raw.t : {};
+  const own = (r) => ({
+    i: items(r.i), k: (Array.isArray(r.k) ? r.k : []).map(Number).filter((id) => data.runes[id]).slice(0, 6),
+    s: [0, 1, 2].map((m) => (SHARD_ROWS[m].includes(Number(r.s?.[m])) ? Number(r.s[m]) : SHARD_ROWS[m][0])),
+    opt: Object.fromEntries(Object.entries(r.opt ?? {}).filter(([, v]) => Number.isFinite(v))), x: byHand(EXTRA, r.x),
+  });
   const n = (v, d, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? clamp(Number(v), lo, hi) : d);
   return {
-    c, l: Math.round(n(raw.l, 11, 1, 18)), i: items(raw.i), k: (Array.isArray(raw.k) ? raw.k : []).map(Number).filter((id) => data.runes[id]).slice(0, 6),
-    s: [0, 1, 2].map((r) => (SHARD_ROWS[r].includes(Number(raw.s?.[r])) ? Number(raw.s[r]) : SHARD_ROWS[r][0])),
+    c, l: Math.round(n(raw.l, 11, 1, 18)), ...own(raw),
+    v: raw.v && typeof raw.v === "object" ? own(raw.v) : null, w: raw.v && raw.w === 1 ? 1 : 0, // the other build, and which one is shown
     o: raw.o || "QEW", r: raw.r && typeof raw.r === "object" ? raw.r : null,
-    opt: Object.fromEntries(Object.entries(raw.opt ?? {}).filter(([, v]) => Number.isFinite(v))), stacks: Object.fromEntries(Object.entries(raw.stacks ?? {}).filter(([, v]) => Number.isFinite(v))),
+    stacks: Object.fromEntries(Object.entries(raw.stacks ?? {}).filter(([, v]) => Number.isFinite(v))),
     m: n(raw.m, 20, 0, 60), hp: n(raw.hp, 100, 1, 100), crit: ["average", "never", "always"].includes(raw.crit) ? raw.crit : "average",
     t: { k: ["champion", "dummy", "monster", "ally"].includes(t.k) ? t.k : "champion", c: champs.includes(t.c) ? t.c : "Garen", l: Math.round(n(t.l, n(raw.l, 11, 1, 18), 1, 18)), i: items(t.i), id: String(t.id ?? "SRU_Baron"),
       hp: n(t.hp, DUMMY.hp, 1, 100000), armor: n(t.armor, DUMMY.armor, -200, 2000), mr: n(t.mr, DUMMY.mr, -200, 2000), p: n(t.p, 100, 1, 100), own: !!t.own },
+    d: byHand(REDUCE, raw.d),
+    f: Object.fromEntries(Object.entries(raw.f ?? {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, clamp(v, 0, 300)])), // seconds between casts in a fight
     a: Array.isArray(raw.a) ? raw.a.map(String).slice(0, 40) : null, parts: raw.parts && typeof raw.parts === "object" ? raw.parts : {}, hit: raw.hit && typeof raw.hit === "object" ? raw.hit : {},
   };
 }
@@ -81,14 +111,14 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     S.a = S.a.filter((a) => a === "A" || abilities.some((x) => x.key === a));
   }
 
-  const build = () => ({ champ, level: S.l, items: S.i, runes: S.k, shards: S.s, opt: S.opt, minute: S.m, hpPct: S.hp });
+  const build = (o = S) => ({ champ, level: S.l, items: o.i, runes: o.k, shards: o.s, opt: o.opt, minute: S.m, hpPct: S.hp, extra: shares(EXTRA, o.x) });
   const baseRanks = () => ({ ...ranksAt(S.l, S.o, abilities), ...(S.r ?? {}) });
-  function setup() {
+  function setup(own = S) {
     const base = baseRanks();
     const ranks = Object.fromEntries(abilities.map((a) => [a.key, a.slot === "P" ? 1 : base[a.slot] ?? 0]));
-    const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, a.alt ? {} : LABELS[champ.id]).map((p, i) => ({ ...p, ...(S.parts[a.key]?.[i] ?? {}) }))]));
+    const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id]).map((p, i) => changed(p, S.parts[a.key]?.[i]))]));
     const onHit = Object.fromEntries(abilities.map((a) => [a.key, S.hit[a.key] ?? appliesOnHit(a)]));
-    const b = build();
+    const b = build(own);
     const me = computeStats(b, data);
     let target;
     if (S.t.k === "champion") {
@@ -99,8 +129,20 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     } else target = plainTarget({ ...S.t, kind: S.t.k === "ally" ? "ally" : "dummy", name: S.t.k === "ally" ? "Ally" : "Dummy" }, S.t.p);
     const aoe = Object.fromEntries(abilities.map((a) => [a.key, a.aoe]));
     const stacks = S.stacks;
-    const run = (actions) => simulate({ build: b, data, target, actions, ranks, crits: S.crit, parts, onHit, stacks, aoe });
-    return { b, me, ranks, parts, onHit, target, run, stacks };
+    const { dealt = 0, ...reduce } = shares(REDUCE, S.d);
+    const run = (actions, fight) => simulate({ build: b, data, target, actions, fight, ranks, crits: S.crit, parts, onHit, stacks, aoe, reduce, amps: [dealt] });
+    /** Every ability in the combo and how often it's cast: its cooldown before haste, or the seconds set by hand; 0 is never. */
+    const casts = [...new Set(S.a)].filter((k) => k !== "A" && ranks[k] > 0).map((key) => {
+      const a = abilities.find((y) => y.key === key);
+      const cd = a.cd?.length ? a.cd[Math.min(ranks[key], a.cd.length) - 1] : 0;
+      const auto = a.slot === "P" || (cd < 1 && !REAL_SHORT.has(`${champ.id}:${key}`)) ? 0 : cd;
+      return { key, name: a.name, auto: auto && cooldown(auto, hasteFor(me, key)), cd: S.f[key] ?? auto, fixed: S.f[key] !== undefined };
+    });
+    const fight = () => {
+      const r = run([], { seconds: FIGHT_SECONDS, attack: S.a.includes("A"), casts: casts.filter((c) => c.cd > 0) });
+      return { died: r.died, left: r.left, perSecond: Math.min(r.total, target.currentHp) / Math.max(1, r.died ?? FIGHT_SECONDS) };
+    };
+    return { b, me, ranks, parts, onHit, target, run, fight, casts, stacks, reduce, dealt };
   }
 
   const save = () => history.replaceState(null, "", `#/calculator?b=${pack(S)}`);
@@ -123,14 +165,15 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
 
   function buildCard() {
     const ranks = baseRanks();
-    return `<h2>Build</h2><div class="cbox">
+    const other = S.v ? `<div class="crow vs" role="group" aria-label="Build shown">${["A", "B"].map((l, n) => `<button data-build="${n}" aria-pressed="${S.w === n}">Build ${l}</button>`).join("")}<button class="link" data-build="drop">Stop comparing, keep this one</button></div>` : `<div class="crow"><button class="link" data-build="new">Compare with another build</button></div>`;
+    return `<h2>Build</h2><div class="cbox">${other}
       <div class="crow">${champIcon(S.c, "icon lg")}${champSelect("champ", S.c)}
         <label class="rng">Level <b>${S.l}</b><input type="range" min="1" max="18" value="${S.l}" data-set="l" aria-label="Level"></label></div>
       <div class="crow ranks">${["Q", "W", "E", "R"].filter((s) => abilities.some((a) => a.key === s)).map((s) => { const a = abilities.find((x) => x.key === s); return `<label>${abilityIcon(champ, a, version, "icon sm")} ${s}<select data-rank="${s}" aria-label="${s} rank">${Array.from({ length: a.ranks + 1 }, (_, n) => `<option ${n === (ranks[s] ?? 0) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}
         ${S.r ? `<button class="link" data-autorank="1">Ranks by level</button>` : ""}</div>
       ${slots("m", S.i)}${pick?.[0] === "m" ? picker() : ""}
       <details class="fold" ${open === "runes" ? "open" : ""}><summary>Runes <span class="mini">${S.k.map((id) => runeIcon(id, "icon xs")).join("")}</span></summary>${runePicker()}</details>
-      ${situation()}</div>`;
+      ${situation()}${extras()}</div>`;
   }
   function runePicker() {
     const t1 = S.k.length ? treeOf(S.k[0]) : null;
@@ -156,6 +199,15 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       <label class="chk"><select data-set="crit">${["average", "never", "always"].map((c) => `<option ${c === S.crit ? "selected" : ""}>${c}</option>`).join("")}</select> <span>Critical strikes</span></label>
       ${[...counters].map(([c, at]) => `<label class="chk"><input type="number" min="0" data-stack="${esc(c)}" value="${S.stacks[c] ?? 0}"> <span><b>${esc(champ.name)}</b> Stacks for ${[...at].join(", ")}</span></label>`).join("")}
       ${list.map(field).join("")}</div></details>`;
+  }
+
+  /** What this page can't work out by itself, set by hand. */
+  function extras() {
+    const n = Object.keys(S.x).length + Object.keys(S.d).length;
+    const field = (kind, set) => ([k, label, , max = 10000]) => `<label class="chk"><input type="number" min="${k === "dealt" ? -100 : 0}" max="${max}" step="any" data-${kind}="${k}" value="${set[k] ?? ""}" placeholder="0"> <span>${label}</span></label>`;
+    return `<details class="fold" ${open === "extra" ? "open" : ""}><summary>Extra buffs and debuffs${n ? ` <span class="muted">${n} set</span>` : ""}</summary>
+      <p class="muted">Stat changes from abilities, allies, dragons and Baron aren't worked out. Add them here.</p>
+      <div class="sit two">${EXTRA.map(field("extra", S.x)).join("")}</div><h3>On the target</h3><div class="sit two">${REDUCE.map(field("reduce", S.d)).join("")}</div></details>`;
   }
 
   function statsCard({ me }) {
@@ -200,6 +252,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const max = Math.max(1, ...rows.map((g) => g.total));
     const btn = (key, label, icon) => `<button data-add="${key}" aria-label="Add ${esc(label)}" title="${esc(label)}">${icon}<b>${key}</b></button>`;
     const ally = S.t.k === "ally";
+    const f = ally ? null : x.fight();
     const list = (title, l) => (l.length ? `<h3>${title} <b>${num(Math.round(l.reduce((n, h) => n + h.amount, 0)))}</b></h3><ul class="plain">${[...l.reduce((m, h) => m.set(nameOf(h.label), (m.get(nameOf(h.label)) ?? 0) + h.amount), new Map())].map(([k, v]) => `<li>${esc(k)} <b>${num(Math.round(v))}</b></li>`).join("")}</ul>` : "");
     const nameOf = (l) => { const a = abilities.find((y) => y.key === l); return a ? `${a.key} ${a.name}` : l; };
     return `<h2>Combo</h2><div class="cbox">
@@ -210,15 +263,49 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       <div class="legend2">${Object.keys(TYPE_NAME).filter((t) => r.byType[t] > 0).map((t) => `<span><i class="b-${CLS[t]}"></i>${TYPE_NAME[t]} <b>${num(Math.round(r.byType[t]))}</b></span>`).join("")}</div>
       <div class="src">${rows.map((g) => `<div data-tip="${esc(`${g.name}\n${Object.keys(TYPE_NAME).filter((t) => g[t] > 0).map((t) => `${TYPE_NAME[t]} ${num(Math.round(g[t]))}`).join(", ")}${g.n > 1 ? `\n${g.n} hits` : ""}`)}"><span>${esc(g.name)}${g.n > 1 ? ` <small class="muted">×${g.n}</small>` : ""}</span><span class="sbar">${["physical", "magic", "true"].map((t) => (g[t] > 0 ? `<i class="b-${CLS[t]}" style="width:${(g[t] / max) * 100}%"></i>` : "")).join("")}</span><b>${num(Math.round(g.total))}</b><small class="muted">${num(Math.round((g.total / Math.max(1, r.total)) * 100))}%</small></div>`).join("") || `<p class="muted">No damage.</p>`}</div>
       <p class="muted">At the end: ${num(r.resists.armor)} armor and ${num(r.resists.mr)} magic resist count.</p>`}
+      ${ally ? "" : `<h3>Attacking until it dies</h3><p>${fightText(f)}</p>
+      <details class="fold" ${open === "fight" ? "open" : ""}><summary>How often each ability is used</summary><p class="muted">${S.a.includes("A") ? "Attacks" : "Doesn't attack (add an attack to the combo)"}, and the abilities in the combo above whenever they're ready. Empty: its cooldown. 0: never.</p>
+        <div class="sit">${x.casts.map((c) => `<label class="chk"><input type="number" min="0" max="300" step="any" data-fight="${c.key}" value="${c.fixed ? c.cd : ""}" placeholder="${c.auto ? num(c.auto) : 0}"> <span><b>${c.key}</b> ${esc(c.name)}, seconds between casts${!c.auto && !c.fixed ? " (no cooldown to go by: set it to include it)" : ""}</span></label>`).join("")}</div>
+        <p class="muted">Mana, the target's healing and travel times aren't counted. An attack's first fifth is spent standing still. An ability's damage over time, and what it does while held (Lucian R), lands at once; burns from items and runes tick. What happens once per combo (energized attacks, Electrocute, Press the Attack) happens once.</p></details>`}
       ${list("Healing", r.heals)}${list("Shields", r.shields)}${ally && !r.heals.length && !r.shields.length ? `<p class="muted">Nothing in this combo heals or shields.</p>` : ""}</div>`;
+  }
+
+  const fightText = (f) => `${f.died === undefined ? `Not dead after ${FIGHT_SECONDS} s: ${num(Math.round(f.left))} health left` : `Dead after <b>${num(Math.round(f.died * 10) / 10)} s</b>`}, <b>${num(Math.round(f.perSecond))}</b> damage per second`;
+
+  /** Both builds against the same target with the same combo. */
+  function compareCard(x) {
+    if (!S.v) return "";
+    const side = (s, o) => ({ gold: o.i.reduce((n, id) => n + items[id].gold, 0), combo: s.run(S.a), fight: S.t.k === "ally" ? null : s.fight(), me: s.me });
+    const now = side(x, S), old = side(setup(S.v), S.v);
+    const [a, b] = S.w ? [old, now] : [now, old];
+    const [oa, ob] = S.w ? [S.v, S] : [S, S.v];
+    const sum = (l) => l.reduce((n, h) => n + h.amount, 0);
+    // [name, value, 1 when lower is better, decimals]; Infinity is a target that doesn't die.
+    const rows = [
+      ["Gold", (s) => s.gold, 1],
+      ...(a.fight ? [["Combo damage", (s) => s.combo.total], ["Seconds to kill", (s) => s.fight.died ?? Infinity, 1, 1], ["Damage per second until then", (s) => s.fight.perSecond]] : []),
+      ["Healing in the combo", (s) => sum(s.combo.heals)], ["Shields in the combo", (s) => sum(s.combo.shields)],
+      ["Health vs physical", (s) => s.me.hp.total / mitigation(s.me.armor.total)], ["Health vs magic", (s) => s.me.hp.total / mitigation(s.me.mr.total)],
+      ["Attack damage", (s) => s.me.ad.total], ["Ability power", (s) => s.me.ap.total], ["Attack speed", (s) => s.me.as.total, 0, 2], ["Ability haste", (s) => s.me.haste.total], ["Move speed", (s) => s.me.ms.total],
+    ].map(([name, f, low, digits = 0]) => {
+      const r = (v) => (v === Infinity ? v : Math.round(v * 10 ** digits) / 10 ** digits);
+      return { name, low: !!low, a: r(f(a)), b: r(f(b)) };
+    }).filter((r) => r.a || r.b);
+    const show = (v) => (v === Infinity ? `over ${FIGHT_SECONDS}` : num(v));
+    const cell = (r, v, o) => `<td>${v !== o && v < o === r.low ? `<b>${show(v)}</b>` : show(v)}</td>`;
+    const diff = (r) => (r.a === r.b ? "same" : Number.isFinite(r.b - r.a) ? `${r.b > r.a ? "+" : "−"}${num(Math.abs(r.b - r.a))}` : "");
+    const icons = (o) => `<span class="mini2">${o.i.map((id) => itemIcon(id, "icon xs")).join("")}${o.k[0] ? runeIcon(o.k[0], "icon xs") : ""}</span>`;
+    return `<h2>Builds compared</h2><div class="cbox"><table class="cmp"><thead><tr><td></td><th scope="col">A ${icons(oa)}</th><th scope="col">B ${icons(ob)}</th><th scope="col">B vs A</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><th scope="row">${r.name}</th>${cell(r, r.a, r.b)}${cell(r, r.b, r.a)}<td class="muted">${diff(r)}</td></tr>`).join("")}</tbody></table>
+      <p class="muted">Same champion, level, ranks, target and combo. Bold is better.</p></div>`;
   }
 
   function abilityCard(x) {
     const base = { level: S.l, me: x.me, target: x.target, melee: x.me.melee, stacks: S.stacks, epics: x.me.epics };
     const reduce = (type, v) => {
       if (type === "heal" || type === "shield") return v * (1 + x.me.healPower.total);
-      const r = type === "true" ? 0 : type === "physical" ? effectiveResist(x.target.armor.total, { pen: x.me.armorPen.total, flatPen: x.me.lethality.total }) : effectiveResist(x.target.mr.total, { pen: x.me.magicPenPct.total, flatPen: x.me.magicPen.total });
-      return v * mitigation(r);
+      const r = type === "true" ? 0 : type === "physical" ? effectiveResist(x.target.armor.total, { cut: x.reduce.armor, flatCut: x.reduce.armorFlat, pen: x.me.armorPen.total, flatPen: x.me.lethality.total }) : effectiveResist(x.target.mr.total, { cut: x.reduce.mr, flatCut: x.reduce.mrFlat, pen: x.me.magicPenPct.total, flatPen: x.me.magicPen.total });
+      return v * mitigation(r) * (1 + x.dealt);
     };
     const name = { physical: "physical", magic: "magic", true: "true", heal: "healing", shield: "shield" };
     return `<h2>Abilities <span class="muted">against ${esc(x.target.name)}, before item and rune effects</span></h2><div class="alist">${abilities.map((a) => {
@@ -227,8 +314,8 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const cd = a.cd?.length ? a.cd[Math.min(Math.max(rank, 1), a.cd.length) - 1] : 0;
       return `<div class="abil ${rank < 1 ? "off" : ""}"><div class="ah">${abilityIcon(champ, a, version)}<div><b>${a.key} · ${esc(a.name)}</b><small class="muted">${rank < 1 ? "Not learned" : `${a.slot === "P" ? "Passive" : `Rank ${rank}`}${cd ? ` · ${num(cooldown(cd, hasteFor(x.me, a.slot)))} s cooldown` : ""}${a.cost?.length ? ` · ${num(a.cost[Math.min(Math.max(rank, 1), a.cost.length) - 1])} ${esc((a.res ?? "").toLowerCase())}` : ""}`}</small></div></div>
         ${abilityText(a, ev, { melee: x.me.melee })}
-        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option><option value="attack" ${p.on === "attack" ? "selected" : ""}>per ${p.every ? `${p.every}${p.every === 3 ? "rd" : "th"} ` : ""}attack</option></select></div>`; }).join("")}
-        ${a.slot === "P" ? "" : `<label class="chk"><input type="checkbox" data-hit="${a.key}" ${x.onHit[a.key] ? "checked" : ""}> <span>Applies on-hit effects</span></label>`}</div>` : ""}</div>`;
+        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option>${p.rule === "attack" ? `<option value="attack" ${p.on === "attack" && !p.all ? "selected" : ""}>${attackRule(p.base)}</option>` : ""}<option value="${p.rule === "attack" ? "all" : "attack"}" ${p.on === "attack" && (p.rule !== "attack" || p.all) ? "selected" : ""}>per attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage${p.on === "instead" && p.rule ? ` (${p.once ? "once" : "after a cast"})` : ""}</option>`}</select></div>`; }).join("")}
+        ${a.slot === "P" ? "" : `<label class="chk"><input type="checkbox" data-hit="${a.key}" ${x.onHit[a.key] ? "checked" : ""}> <span>Applies on-hit effects</span></label>`}</div>` : `<p class="muted nocount">No damage, healing or shield of its own is counted.</p>`}</div>`;
     }).join("")}</div>`;
   }
 
@@ -246,14 +333,20 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const set = (id, html) => { const el = $(`#${id}`); if (el) el.innerHTML = html; };
     if (what !== "results") { set("c-build", buildCard()); set("c-target", targetCard(x)); }
     else set("c-target", targetCard(x));
-    set("c-stats", statsCard(x)); set("c-combo", comboCard(x)); set("c-abil", abilityCard(x)); set("c-gaps", gapsCard(x));
+    results(x, set);
+    set("c-gaps", gapsCard(x));
     save();
+  }
+  function results(x, set) {
+    set("c-stats", statsCard(x)); set("c-combo", comboCard(x)); set("c-abil", abilityCard(x)); set("c-cmp", compareCard(x));
+    const el = $("#c-cmp");
+    if (el) el.hidden = !S.v;
   }
 
   await loadChamps();
   if (!here()) return null;
   view.innerHTML = `<div class="chead"><h1>Calculator</h1><button class="link" id="share">Copy link to this build</button></div>
-    <div class="calc"><div><div class="card" id="c-build"></div><div class="card" id="c-target"></div></div><div><div class="card" id="c-combo"></div></div><div><div class="card" id="c-stats"></div></div></div>
+    <div class="calc"><div><div class="card" id="c-build"></div><div class="card" id="c-target"></div></div><div><div class="card" id="c-combo"></div><div class="card" id="c-cmp" hidden></div></div><div><div class="card" id="c-stats"></div></div></div>
     <div class="card gap" id="c-abil"></div><div class="card" id="c-gaps"></div>`;
   draw();
 
@@ -263,6 +356,15 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     if (!b) return;
     const d = b.dataset;
     if (d.slot) { pick = pick === d.slot ? null : d.slot; search = ""; return draw(); }
+    if (d.build) {
+      const mine = () => Object.fromEntries(OWN.map((k) => [k, S[k]]));
+      if (d.build === "new") { S.v = structuredClone(mine()); S.w = 1; } // the copy stays as A
+      else if (d.build === "drop") { S.v = null; S.w = 0; }
+      else if (Number(d.build) !== S.w) { const shown = mine(); Object.assign(S, S.v, { v: shown, w: Number(d.build) }); }
+      pick = null;
+      delete S.tree2;
+      return draw();
+    }
     if (d.close) { pick = null; return draw(); }
     if (d.take !== undefined) {
       const list = pick[0] === "m" ? S.i : S.t.i, n = Math.min(Number(pick[1]), list.length);
@@ -306,7 +408,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   };
   const change = (e, live) => {
     const el = e.target, d = el.dataset ?? {};
-    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; });
+    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; S.f = {}; });
     if (el.id === "foe" && !live) return swap(() => { S.t.c = el.value; });
     if (d.target) {
       if (d.target === "k") return live ? null : swap(() => { S.t.k = el.value; S.t.own = false; pick = null; });
@@ -330,12 +432,14 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     }
     if (live) return null;
     if (d.rank) { S.r = { ...baseRanks(), [d.rank]: Number(el.value) }; return draw(); }
+    for (const [key, kind, fields] of [["x", "extra", EXTRA], ["d", "reduce", REDUCE]]) if (d[kind]) { open = "extra"; S[key] = byHand(fields, { ...S[key], [d[kind]]: el.value }); return draw(); }
+    if (d.fight) { open = "fight"; if (el.value === "") delete S.f[d.fight]; else S.f[d.fight] = clamp(Number(el.value), 0, 300); return draw("results"); }
     if (d.opt) { open = "sit"; if (el.type === "checkbox") S.opt[d.opt] = el.checked ? 1 : 0; else if (el.value === "") delete S.opt[d.opt]; else S.opt[d.opt] = clamp(Number(el.value), 0, Number(el.max) || 1e6); return draw(); }
     if (d.stack !== undefined) { open = "sit"; S.stacks[d.stack] = Math.max(0, Number(el.value) || 0); return draw(); }
     if (d.part || d.when) {
       const [key, i] = (d.part ?? d.when).split(":");
       ((S.parts[key] ??= {})[i] ??= {})[d.part ? "times" : "on"] = d.part ? clamp(Number(el.value), 0, 100) : el.value;
-      if (d.when && el.value === "attack" && !Number(S.parts[key][i].times ?? 1)) S.parts[key][i].times = 1;
+      if (d.when && el.value !== "cast" && !Number(setup().parts[key]?.[i]?.times)) S.parts[key][i].times = 1;
       return draw("results");
     }
     if (d.hit) { S.hit[d.hit] = el.checked; return draw("results"); }
@@ -349,7 +453,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       if (b) b.textContent = v;
     }
     const set = (id, html) => { const el = $(`#${id}`); if (el) el.innerHTML = html; };
-    set("c-stats", statsCard(x)); set("c-combo", comboCard(x)); set("c-abil", abilityCard(x));
+    results(x, set);
   }
   view.onchange = (e) => change(e, false);
   view.oninput = (e) => {
