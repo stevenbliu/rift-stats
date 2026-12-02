@@ -86,6 +86,24 @@ interface Server extends Saved {
 interface Region { calls: number[]; backoffUntil: number; turn: number; timelineCredit: number }
 type Outcome = "worked" | "idle" | "failed";
 
+/** Something the crawler just did, for the progress page. No player ids: only what any match page shows. */
+export type CrawlEvent =
+  | { at: number; kind: "match"; platform: string; patch: string; tier: string; secs: number; blue: number[]; red: number[]; blueWin: boolean }
+  | { at: number; kind: "timeline"; platform: string; builds: number; clears: number }
+  | { at: number; kind: "visit"; platform: string; tier: string; queued: number };
+const MAX_EVENTS = 40;
+
+/** What the progress page shows. */
+export interface Progress {
+  now: number;
+  state: "off" | "starting" | "converting" | "paused" | "running";
+  latestPatch: string | null;
+  servers: { platform: string; ladder: number; due: number; queued: number; waiting: number; unsaved: number; savedAt: number; lastMatchAt: number | null }[];
+  regions: { name: string; calls: number; perWindow: number; windowSec: number; backoffSec: number }[];
+  events: CrawlEvent[];
+  nextSaveAt: number | null;
+}
+
 export interface TickResult {
   skipped?: string;
   converting?: boolean; // still moving to champ_packed; nothing is crawled meanwhile
@@ -119,6 +137,42 @@ export class CrawlEngine {
   private tickCalls = 0;
   private regionTurn = 0;
   private items: { patch: string; info: ItemInfo | null; at: number } = { patch: "", info: null, at: 0 };
+  private events: CrawlEvent[] = [];
+  private converting = false;
+
+  private note(e: CrawlEvent) {
+    this.events.push(e);
+    if (this.events.length > MAX_EVENTS) this.events.shift();
+  }
+
+  /** Where each server stands, from memory: nothing is read from the database. */
+  progress(now = Date.now()): Progress {
+    const flushMs = (Number(this.env.FLUSH_MINUTES) || 30) * 60_000;
+    const perWindow = Number(this.env.RIOT_CALLS_PER_2MIN) || 80;
+    const dirty = this.servers.some((s) => s.dirty);
+    return {
+      now,
+      state: !this.env.RIOT_API_KEY ? "off" : this.converting ? "converting" : !this.loaded ? "starting" : this.paused(now) ? "paused" : "running",
+      latestPatch: this.latestPatch,
+      servers: this.servers.map((s) => ({
+        platform: s.platform,
+        ladder: s.ladder.length,
+        due: s.ladder.filter((p) => now - p[3] >= RECRAWL_MS[p[1]]).length,
+        queued: s.queue.length,
+        waiting: s.waiting.length,
+        unsaved: [...s.buffer.values()].reduce((n, b) => n + Object.values(b.summary.totals).reduce((m, t) => m + (t.matches ?? 0), 0), 0),
+        savedAt: s.savedAt,
+        lastMatchAt: s.lastMatchAt,
+      })),
+      regions: [...this.regions].map(([name, r]) => ({
+        name, perWindow, windowSec: RATE_WINDOW_MS / 1000,
+        calls: r.calls.filter((t) => now - t < RATE_WINDOW_MS).length,
+        backoffSec: Math.max(0, Math.ceil((r.backoffUntil - now) / 1000)),
+      })),
+      events: [...this.events].reverse(),
+      nextSaveAt: dirty && this.servers.length ? Math.max(...this.servers.map((s) => s.savedAt)) + flushMs : null,
+    };
+  }
 
   constructor(private env: Env) {
     this.converter = new Converter(env.DB);
@@ -134,7 +188,9 @@ export class CrawlEngine {
     if (!this.env.RIOT_API_KEY) return { ...result, skipped: "no RIOT_API_KEY (sample mode)" };
     if (!this.loaded) {
       // Before reading any progress, so progress and totals belong together.
+      this.converting = true;
       if (!(await this.converter.step())) return { ...result, converting: true };
+      this.converting = false;
       await this.load();
     }
     if (!this.servers.length) return { ...result, skipped: "no known server in CRAWL_PLATFORMS" };
@@ -407,6 +463,11 @@ export class CrawlEngine {
     });
     s.lastMatchAt = now;
     result.ingested++;
+    const side = (n: number) => rows.filter((r) => r.side === n).map((r) => r.champ);
+    this.note({
+      at: now, kind: "match", platform: s.platform, patch, tier, secs: rows[0]?.m.secs ?? 0,
+      blue: side(100), red: side(200), blueWin: rows.some((r) => r.side === 100 && r.win),
+    });
     this.wantTimeline(s, match!, patch, tier, groups);
     const region = this.regions.get(s.region)!;
     if (region.timelineCredit >= 1 && room()) {
@@ -470,10 +531,13 @@ export class CrawlEngine {
       return (champ[`${p.role}|${p.tier}`] ??= toCell(emptyTotals()));
     };
     s.dirty = true;
+    const event = { at: now, kind: "timeline" as const, platform: s.platform, builds: 0, clears: 0 };
+    this.note(event);
     for (const p of items ? parts : []) {
       const id = timeline.info.participants?.find((x) => x.puuid === p.puuid)?.participantId;
       if (!id) continue;
       addBuild(cellFor(p), buildOf(timeline, id, items!), p.keystone, p.win);
+      event.builds++;
       for (const k of [p.champ, ...(p.experienced ? [`x${p.champ}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }
     for (const p of parts) {
@@ -485,6 +549,7 @@ export class CrawlEngine {
       addClear(cellFor(p), buf.summary, p.champ, p.tier, p.team, p.win, clear);
       s.clears.n[p.champ] = (s.clears.n[p.champ] ?? 0) + 1;
       result.clears++;
+      event.clears++;
     }
     return "worked";
   }
@@ -542,11 +607,14 @@ export class CrawlEngine {
     player[3] = now;
     s.dirty = true;
     const waiting = new Set(s.queue.map((x) => x.id));
+    let queued = 0;
     for (const id of ids ?? []) {
       if (s.seenSet.has(id) || waiting.has(id)) continue;
       s.queue.push({ id, rank, prio: rank * 100_000 + Math.min(lp, 99_999), tries: 0 });
       result.queued++;
+      queued++;
     }
+    this.note({ at: now, kind: "visit", platform: s.platform, tier: APEX[rank], queued });
     return "worked";
   }
 

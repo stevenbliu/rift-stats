@@ -1,5 +1,6 @@
 // Fake player data so the site works before you have a Riot API key.
 import type { CompactMatch } from "./stats";
+import { PLATFORMS } from "./riot";
 
 // [championId, role, typical items]
 const POOL: [number, string, number[]][] = [
@@ -83,5 +84,32 @@ export function sampleProfile(name: string, tag: string, platform: string) {
       { queue: "RANKED_SOLO_5x5", tier: pick(tiers), rank: pick(["I", "II", "III", "IV"]), lp: Math.floor(r() * 100), wins, losses: wins - 10 + Math.floor(r() * 20) },
     ],
     matches,
+  };
+}
+
+/** A made-up crawler at work, for the progress page before there's a key: a new event every few seconds. */
+export function sampleProgress(platforms: string[], now: number) {
+  const STEP = 3000, champs = [...new Set([...POOL.map((p) => p[0]), ...TEAMMATES])];
+  const tiers = ["CHALLENGER", "GRANDMASTER", "MASTER"];
+  const events = [];
+  for (let i = 0; i < 40; i++) {
+    const slot = Math.floor(now / STEP) - i, r = rng(`crawl${slot}`), at = slot * STEP + Math.floor(r() * STEP);
+    const platform = platforms[Math.floor(r() * platforms.length)], roll = r();
+    if (roll < 0.6) {
+      const pool = [...champs].sort(() => r() - 0.5);
+      events.push({ at, kind: "match", platform, patch: "16.23", tier: tiers[Math.floor(r() * 3)], secs: 1200 + Math.floor(r() * 900), blue: pool.slice(0, 5), red: pool.slice(5, 10), blueWin: r() < 0.5 });
+    } else if (roll < 0.85) events.push({ at, kind: "timeline", platform, builds: 10, clears: r() < 0.7 ? 2 : 1 });
+    else events.push({ at, kind: "visit", platform, tier: tiers[Math.floor(r() * 3)], queued: Math.floor(r() * 8) });
+  }
+  const minute = Math.floor(now / 60_000);
+  return {
+    now, state: "running", latestPatch: "16.23", since: now - 5 * 3_600_000, nextSaveAt: (Math.floor(now / 1_800_000) + 1) * 1_800_000,
+    servers: platforms.map((platform, i) => {
+      const r = rng(`${platform}${minute}`);
+      return { platform, ladder: 3600 + i * 211, due: Math.floor(r() * 400), queued: Math.floor(r() * 120), waiting: 300 + Math.floor(r() * 700), unsaved: (minute % 30) * (40 + i * 7), savedAt: Math.floor(now / 1_800_000) * 1_800_000, lastMatchAt: now - Math.floor(r() * 20_000) };
+    }),
+    regions: [...new Set(platforms.map((p) => PLATFORMS[p]?.match ?? "americas"))].map((name, i) => ({ name, calls: 60 + ((minute + i * 7) % 20), perWindow: 80, windowSec: 120, backoffSec: 0 })),
+    events,
+    totals: { ticks: 2250, calls: 92000, ingested: 18400 + (minute % 1000) * 3, ignored: 300, failed: 12, clears: 3100 },
   };
 }

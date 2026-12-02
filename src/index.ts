@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
 import { type StatsQuery, computeStats, handleApi } from "./api";
-import { CrawlEngine, TICK_MS, cleanup } from "./crawler";
+import { CrawlEngine, TICK_MS, cleanup, type Progress } from "./crawler";
 
 /** The crawler: a single object that stays in memory and wakes itself with an alarm every few seconds. */
 export class Crawler extends DurableObject<Env> {
@@ -12,6 +12,12 @@ export class Crawler extends DurableObject<Env> {
   compute(q: StatsQuery): Promise<string> {
     return computeStats(this.env, q);
   }
+
+  /** What the crawler is doing, for the progress page. */
+  progress(): Progress & { since: number; totals: { ticks: number; calls: number; ingested: number; ignored: number; failed: number; clears: number } } {
+    return { ...this.engine.progress(), since: this.startedAt, totals: { ...this.log } };
+  }
+  private startedAt = Date.now();
 
   async ensureRunning() {
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());

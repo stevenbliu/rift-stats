@@ -103,6 +103,22 @@ describe("crawler", () => {
     expect(q("SELECT matches FROM summaries")).toEqual([{ matches: 3 }]);
   });
 
+  it("says what it's doing, without player ids", async () => {
+    const engine = new CrawlEngine(env);
+    expect(engine.progress(T)).toMatchObject({ state: "starting", servers: [], events: [] });
+    await engine.tick(T);
+    const p = engine.progress(T + 1000);
+    expect(p).toMatchObject({ state: "running", latestPatch: "16.22", nextSaveAt: null }); // just saved, nothing new
+    expect(engine.progress(T + 13 * 3_600_000).servers[0].due).toBe(4); // everyone, once Master is due again
+    expect(p.servers).toEqual([{ platform: "na1", ladder: 4, due: 0, queued: 0, waiting: expect.any(Number), unsaved: 0, savedAt: T, lastMatchAt: T }]);
+    expect(p.regions[0]).toMatchObject({ name: "americas", calls: expect.any(Number), perWindow: expect.any(Number) });
+    const kinds = p.events.map((e) => e.kind);
+    expect(kinds.filter((k) => k === "match")).toHaveLength(3);
+    expect(kinds).toContain("visit");
+    expect(p.events.find((e) => e.kind === "match")).toMatchObject({ platform: "na1", patch: "16.22", tier: "CHALLENGER", blue: [103, 104, 105, 106, 107], red: [108, 109, 110, 111, 112], blueWin: true }); // newest first
+    expect(JSON.stringify(p)).not.toMatch(/"(c1|c2|g1|m1)"|puuid/);
+  });
+
   it("serves what it saved", async () => {
     await new CrawlEngine(env).tick(T);
     const get = async (p: string) => (await handleApi(new Request(`http://x${p}`), env)).json() as any;

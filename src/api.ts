@@ -9,7 +9,7 @@ import {
   type Cell, type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals, fastestClear,
   mergeTotals, metricsFrom, parseSummary, tiersFor, topEntries, totalsOf,
 } from "./stats";
-import { sampleProfile } from "./sample";
+import { sampleProfile, sampleProgress } from "./sample";
 
 const STATS_TTL = 10 * 60; // champion stats change slowly
 const PLAYER_TTL = 3 * 60;
@@ -37,6 +37,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
   try {
     switch (url.pathname) {
       case "/api/status": return await status(env);
+      case "/api/crawler": return await crawler(env);
       case "/api/champions": return await champions(env, url);
       case "/api/champion": return await champion(env, url);
       case "/api/player": return await player(env, url);
@@ -83,6 +84,18 @@ async function status(env: Env) {
       lastMatchAt: state?.lastMatchAt ?? null,
     },
   });
+}
+
+/** The crawler's progress, shared by every request this Worker serves for a few seconds so watching it costs little. */
+let progressCache: { at: number; body: string } | null = null;
+const PROGRESS_TTL_MS = 10_000;
+async function crawler(env: Env) {
+  const now = Date.now();
+  if (!progressCache || now - progressCache.at >= PROGRESS_TTL_MS) {
+    const data = !env.RIOT_API_KEY ? sampleProgress(crawlPlatforms(env), now) : await env.CRAWLER.get(env.CRAWLER.idFromName("main")).progress();
+    progressCache = { at: now, body: JSON.stringify({ ...data, sample: !env.RIOT_API_KEY }) };
+  }
+  return text(progressCache.body, 200, 5);
 }
 
 function sortPatches(p: string[]) {

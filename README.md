@@ -14,7 +14,7 @@ One Cloudflare Worker does everything:
 | Piece | What it is |
 |---|---|
 | `public/` | The site: plain HTML/CSS/JS, no framework, no build step. Served as static assets. |
-| `src/api.ts` | `/api/*` routes: tier list, champion detail, player lookup, status. |
+| `src/api.ts` | `/api/*` routes: tier list, champion detail, player lookup, status, crawler progress. |
 | `src/crawler.ts` | Runs inside a Durable Object that ticks every 8 seconds. Walks each server's Master+ ladder from the top, fetches those players' ranked games, adds them up in memory and saves in batches. |
 | `src/stats.ts` | Pure logic: match JSON to stat rows, merging totals. |
 | `src/pack.ts` | How a champion is stored: one compressed row per patch, with every server and rank in it. |
@@ -38,6 +38,7 @@ Pages can be limited to players with 10, 25 or 50 games on the champion, and to 
 - **CPU and memory:** a full save (read, decompress, merge, compress, write) takes 1.2 to 2 seconds, measured in the local Workers runtime with every champion played on all six servers, against a limit of 30 seconds. It adds under 20 MB, of which about 2 MB is kept, against 128 MB.
 - **Durable Object:** one object, always in memory: about 11,000 of the free 13,000 GB-s a day, and 10,800 of the free 100,000 requests.
 - On a 429 the crawler backs off from that region for as long as Riot's `Retry-After` header says.
+- The `#/crawler` page shows what the crawler holds in memory: each server's queue, players due a visit, waiting timelines, unsaved matches, Riot calls per region and the last 40 things it did. It reads `/api/crawler`, which asks the Durable Object at most once every 10 seconds per Worker instance (the page polls every 10 seconds while visible), so watching it adds at most about 8,600 Durable Object requests a day. It shows champions and servers, never player ids.
 - When no server has saved a match for 2 hours, whatever the cause, the site shows a banner and `/api/status` reports `stalled`.
 - If Riot rejects the key, the crawler pauses for an hour at a time, the site shows a banner and `/api/status` reports `key_rejected`. Replacing the key (`npx wrangler secret put RIOT_API_KEY`) resumes it within a minute. Dev keys expire every 24 hours, so round-the-clock crawling needs a personal or production key.
 - A match Riot keeps failing to return is retried 5 times, then skipped.
@@ -99,7 +100,7 @@ npx wrangler secret put RIOT_API_KEY
 npm run deploy
 ```
 
-The site goes live at `https://rift-stats.<your-subdomain>.workers.dev`, and the crawler starts on the next minute. Check progress at `/api/status`.
+The site goes live at `https://rift-stats.<your-subdomain>.workers.dev`, and the crawler starts on the next minute. Check progress at `/api/status`, or watch it live at `#/crawler`.
 
 ### Deploy on push
 

@@ -15,7 +15,7 @@ const PATCH = "16.23";
 const GAME_DATA = new Set(["", "champions/"].flatMap((d) => readdirSync(`public/data/${d}`).map((f) => `/data/${d}${f}`))); // the exact names, as on the live site
 
 // ---- Data Dragon ----
-const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa", 429: "Kalista" };
+const NAMES: Record<string, string> = { 64: "Lee Sin", 103: "Ahri", 222: "Jinx", 412: "Thresh", 266: "Aatrox", 238: "Zed", 5: "Xin Zhao", 145: "Kai'Sa", 429: "Kalista", 86: "Garen" };
 const slug = (id: number | string) => NAMES[id].replace(/[^a-zA-Z]/g, "");
 const item = (name: string, o: object = {}) => ({ name, gold: { total: 3000, purchasable: true }, maps: { 11: true }, ...o });
 const rune = (id: number) => ({ id, name: `Rune ${id}`, icon: `r/${id}.png` });
@@ -326,7 +326,7 @@ describe("champion page", () => {
       `${x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ")} ${x.textContent.replace(/\s+/g, " ").trim()}`.trim());
     // Plain boots at 2-3 or 4-5 minutes; finished boots at 8-9 or 14-15.
     // Per game for the keystone, and rows with too few games recorded say so.
-    expect($(page, 'button[data-combo="8001-8100"] .kstats').textContent.replace(/\s+/g, " ").trim()).toBe("667 dmg/min 2.75 KDA 400 gold/min");
+    expect($(page, 'button[data-combo="8001-8100"] .kstats').querySelectorAll("b").map((b) => b.textContent)).toEqual(["667", "833", "2.75", "400", "6.7", "30:00"]);
     expect($(page, 'button[data-combo="8102-8000"] .kstats').textContent).toBe("–");
     // Pick rate, games, win rate.
     expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
@@ -634,7 +634,7 @@ describe("calculator", () => {
     const page = await open("#/calculator?c=Aatrox&l=11");
     const tick = (on: boolean) => { const el = $(page, '[data-buff="R0"]'); el.checked = on; el.fire("change"); ok(page); };
     const before = total(page);
-    expect(text(page)).toContain("From Aatrox's abilities");
+    expect(text(page)).toContain("Aatrox's ability effects");
     tick(true);
     const more = total(page);
     expect(more).toBeGreaterThan(before);
@@ -644,6 +644,19 @@ describe("calculator", () => {
     tick(false);
     expect(total(page)).toBe(before);
     ok(await open(`#/calculator?b=${btoa(JSON.stringify({ c: "Aatrox", u: { R0: 1e9, P9: "x", zz: -4 } }))}`));
+  });
+
+  it("shreds armor from when E is cast, from the start, or not at all", async () => {
+    const page = await open("#/calculator?c=Garen&l=13");
+    const when = (v: string) => { set(page, '[data-buff="E0"]', v); ok(page); return total(page); };
+    const onCast = total(page);
+    expect(text(page)).toContain("E Judgment −25% armor on the target for 6 s");
+    const off = when("0"), start = when("1");
+    // Q, attacks and W come before E in the combo, so they only gain when it counts from the start.
+    expect(off).toBeLessThan(onCast);
+    expect(onCast).toBeLessThan(start);
+    expect(when("")).toBe(onCast);
+    expect(page.location.hash).not.toContain("E0");
   });
 
   it("counts stacks from the combo until they're set by hand", async () => {
@@ -720,6 +733,43 @@ describe("calculator", () => {
     await page.go("#/champion/Ahri");
     ok(page);
     expect((($(page, "#view")) as any).onclick).toBe(null);
+  });
+});
+
+describe("crawler page", () => {
+  it("shows what the crawler is doing and stops asking once left", async () => {
+    let asked = 0;
+    const now = Date.now();
+    override = (url) => {
+      if (!url.startsWith("/api/crawler")) return undefined;
+      asked++;
+      return Response.json({
+        now, state: "running", latestPatch: "16.23", since: now - 3_600_000, nextSaveAt: now + 600_000, sample: false,
+        servers: [{ platform: "na1", ladder: 3600, due: 12, queued: 40, waiting: 500, unsaved: 321, savedAt: now - 60_000, lastMatchAt: now - 5000 }],
+        regions: [{ name: "americas", calls: 64, perWindow: 80, windowSec: 120, backoffSec: 0 }],
+        events: [
+          { at: now - 2000, kind: "match", platform: "na1", patch: "16.23", tier: "CHALLENGER", secs: 1745, blue: [103, 222, 412, 266, 238], red: [64, 5, 145, 429, 86], blueWin: false },
+          { at: now - 4000, kind: "timeline", platform: "na1", builds: 10, clears: 2 },
+          { at: now - 9000, kind: "visit", platform: "na1", tier: "GRANDMASTER", queued: 3 },
+        ],
+        totals: { ticks: 450, calls: 18000, ingested: 2400, ignored: 30, failed: 1, clears: 200 },
+      });
+    };
+    const page = await open("#/crawler");
+    ok(page);
+    expect(text(page)).toMatch(/CrawlerRunning Updates every 10 s 2,400matches counted 200jungle clears timed 18,000Riot calls 10:00until the next save 16.23patch/);
+    expect(page.querySelectorAll(".cr-ev").map((e) => e.textContent.replace(/\s+/g, " ").trim())).toEqual([
+      "2s agoNAMatch Challenger · 16.23 · 29:05 vs",
+      "4s agoNATimeline 10 builds, 2 jungle clears",
+      "9s agoNALadder visit a Grandmaster player: 3 new games queued",
+    ]);
+    // The winners are marked; the losers dimmed.
+    expect(page.querySelectorAll(".cr-team").map((t) => t.getAttribute("class"))).toEqual(["cr-team ", "cr-team won"]);
+    expect($(page, "tbody tr").textContent.replace(/\s+/g, " ").trim()).toBe("NAlast match 5s ago3,6001240500321");
+    expect($(page, ".cr-rates").textContent.replace(/\s+/g, " ").trim()).toBe("Americas64 / 80");
+    expect(asked).toBe(1);
+    await page.go("#/calculator");
+    expect(page.listeners.visibilitychange).toEqual([]); // stopped polling
   });
 });
 

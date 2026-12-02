@@ -35,6 +35,11 @@ const KIND = {
   physicaldamage: "ad", scalead: "ad", scalelethality: "ad", armorpen: "ad", magicdamage: "ap", scaleap: "ap", truedamage: "true",
   healing: "hp", lifesteal: "hp", scalehealth: "hp", shield: "shield", scalearmor: "armor", scalemr: "mr", scalemana: "mana",
 };
+// Words that matter while playing, each with a look of its own: crowd control, keywords, speed, recasts.
+const WORD = {
+  status: "cc", keywordmajor: "key", keyword: "key", keywordstealth: "stealth", speed: "speed", attackspeed: "speed",
+  spellname: "spell", recast: "recast", release: "recast", toggle: "recast", charge: "recast", onhit: "onhit",
+};
 const STAT_COLOR = { AD: "ad", lethality: "ad", AP: "ap", armor: "armor", "magic resist": "mr", health: "hp", mana: "mana" };
 /** A formula with each "+50% AP" or "8% max health" part in its stat's color. */
 const colored = (f) => esc(f).replace(/(?:\+|\b\d)[^()+[\]]*?\b(AD|AP|lethality|armor|magic resist|health|mana)\b/g, (m, stat) => `<span class="t-${STAT_COLOR[stat]}">${m}</span>`);
@@ -48,8 +53,8 @@ export function abilityText(a, x, o = {}) {
       inItem = p.br === "li";
       return `${close}${inItem ? `<span class="li">` : "<br>"}`;
     }
-    const kind = KIND[p.tag.toLowerCase()];
-    const wrap = (t) => (kind ? `<span class="t-${kind}">${t}</span>` : /spellactive|spellpassive|keyword|recast|passive|active|status/i.test(p.tag) ? `<b>${t}</b>` : /rules/i.test(p.tag) ? `<span class="muted">${t}</span>` : t);
+    const kind = KIND[p.tag.toLowerCase()] ?? WORD[p.tag.toLowerCase()];
+    const wrap = (t) => (kind ? `<span class="t-${kind}">${t}</span>` : /spellactive|spellpassive|passive|active|attention|evolve/i.test(p.tag) ? `<b>${t}</b>` : /rules/i.test(p.tag) ? `<span class="muted">${t}</span>` : t);
     if (p.text !== undefined) return wrap(esc(p.text));
     if (x) return wrap(`<b>${esc(p.number)}</b>${p.formula && !p.plain ? ` <small class="muted">[${colored(p.formula.replace(/^[+]/, ""))}]</small>` : ""}`);
     return wrap(`<b>${p.formula ? colored(p.formula.replace(/^[+]/, "")) : esc(p.number || "?")}</b>`);

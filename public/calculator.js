@@ -139,7 +139,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       reduce[k] = 1 - (1 - (reduce[k] ?? 0)) * (1 - buffs.reduce[k]);
       reduce[`${k}Flat`] = (reduce[`${k}Flat`] ?? 0) + (buffs.reduce[`${k}Flat`] ?? 0);
     }
-    const run = (actions, fight) => simulate({ build: b, data, target, actions, fight, ranks, crits: S.crit, parts, onHit, stacks, aoe, reduce, amps: [dealt] });
+    const run = (actions, fight) => simulate({ build: b, data, target, actions, fight, ranks, crits: S.crit, parts, onHit, stacks, aoe, reduce, timed: buffs.timed, amps: [dealt] });
     /** Every ability in the combo and how often it's cast: its cooldown before haste, or the seconds set by hand; 0 is never. */
     const casts = [...new Set(S.a)].filter((k) => k !== "A" && ranks[k] > 0).map((key) => {
       const a = abilities.find((y) => y.key === key);
@@ -212,14 +212,25 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
 
   /** What this page can't work out by itself, set by hand. */
   function extras() {
-    const own = setup().buffs, n = Object.keys(S.x).length + Object.keys(S.d).length + own.filter((b) => S.u[b.key] !== undefined).length;
-    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? `${num(v * 100)}% attack speed` : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
-    const buff = (b) => `<label class="chk"><input type="${b.max > 1 ? "number" : "checkbox"}" data-buff="${b.key}" ${b.max > 1 ? `min="0" max="${b.max}" value="${b.n}"` : b.n ? "checked" : ""}> <span><b>${esc(b.name)}</b> ${says(b)}${b.max > 1 ? ` per stack` : b.always ? " (always on)" : ""}</span></label>`;
+    const own = setup().buffs, n = Object.keys(S.x).length + Object.keys(S.d).length;
     const field = (kind, set) => ([k, label, , max = 10000]) => `<label class="chk"><input type="number" min="${k === "dealt" ? -100 : 0}" max="${max}" step="any" data-${kind}="${k}" value="${set[k] ?? ""}" placeholder="0"> <span>${label}</span></label>`;
     return `<details class="fold" ${open === "extra" ? "open" : ""}><summary>Extra buffs and debuffs${n ? ` <span class="muted">${n} set</span>` : ""}</summary>
-      ${own.length ? `<h3>From ${esc(champ.name)}'s abilities</h3><p class="muted">Counted for the whole combo while ticked. Not every ability is covered, and they aren't checked in the game.</p><div class="sit">${own.map(buff).join("")}</div>` : `<p class="muted">No stat changes from ${esc(champ.name)}'s abilities are worked out.</p>`}
-      <p class="muted">Other abilities', allies', dragons' and Baron's stat changes aren't worked out. Add them here.</p><h3>On ${esc(champ.name)}</h3>
+      <p class="muted">${own.length ? `Stat changes from ${esc(champ.name)}'s own abilities are set under the combo. ` : ""}Other abilities', allies', dragons' and Baron's stat changes aren't worked out. Add them here.</p><h3>On ${esc(champ.name)}</h3>
       <div class="sit two">${EXTRA.map(field("extra", S.x)).join("")}</div><h3>On the target</h3><div class="sit two">${REDUCE.map(field("reduce", S.d)).join("")}</div></details>`;
+  }
+
+  /** The champion's own ability effects, under the combo they change. */
+  function effectsBox(own) {
+    if (!own.length) return "";
+    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? `${num(v * 100)}% attack speed` : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
+    const when = (b) => `<select data-buff="${b.key}" aria-label="When ${esc(b.name)} counts">${[["", `when ${b.slot} is cast`], ["1", "from the start"], ["0", "off"]].map(([v, t]) => `<option value="${v}" ${(b.onCast ? "" : String(b.n)) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const input = (b) => (b.cast ? when(b) : `<input type="${b.max > 1 ? "number" : "checkbox"}" data-buff="${b.key}" ${b.max > 1 ? `min="0" max="${b.max}" value="${b.n}"` : b.n ? "checked" : ""}>`);
+    // Stacks the ability's numbers count, such as Garen's resists from kills: set here too.
+    const counted = (slot) => [...new Set(abilities.filter((a) => a.slot === slot).flatMap((a) => Object.values(a.nums).flatMap((n) => [...countersIn(n.e)])))];
+    const stackInput = (b) => counted(b.slot).map((c) => `<label class="chk"><input type="number" min="0" data-stack="${esc(c)}" value="${S.stacks[c] ?? 0}"> <span>Stacks for ${b.slot}</span></label>`).join("");
+    const buff = (b) => `<label class="chk">${input(b)} <span><b>${b.slot} ${esc(b.name)}</b> ${says(b) || "nothing yet"}${b.cast ? ` for ${num(b.cast)} s` : b.max > 1 ? " per stack" : b.always ? " (always on)" : ""}</span></label>`;
+    return `<div class="effects"><h3>${esc(champ.name)}'s ability effects</h3><div class="sit">${own.map((b) => buff(b) + stackInput(b)).join("")}</div>
+      <p class="muted">"When cast" starts once that ability is used in the combo; the rest count for the whole combo while on. Not every ability is covered, and they aren't checked in the game.</p></div>`;
   }
 
   function statsCard({ me }) {
@@ -270,6 +281,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     return `<h2>Combo</h2><div class="cbox">
       <div class="adds">${btn("A", "Attack", `<span class="icon aa">⚔</span>`)}${abilities.filter((a) => x.parts[a.key].length).map((a) => btn(a.key, a.name, abilityIcon(champ, a, version))).join("")}</div>
       <div class="seq">${S.a.map((a, i) => `<button data-drop="${i}" aria-label="Remove ${a}">${a}</button>`).join("<i>›</i>") || `<span class="muted">Add attacks and abilities above.</span>`}${S.a.length ? `<button class="link" data-drop="all">Clear</button>` : ""}</div>
+      ${effectsBox(x.buffs)}
       ${ally ? "" : `<div class="result"><div><b class="big">${num(Math.round(r.total))}</b><span>damage in ${num(r.time)} s</span></div><div><b class="big">${num(Math.round(share * 100))}%</b><span>${r.left <= 0 ? "kills" : `${num(Math.round(r.left))} health left`}</span></div><div><b class="big">${num(Math.round(r.total / Math.max(1, r.time)))}</b><span>per second</span></div></div>
       <div class="hpbar" role="img" aria-label="${num(Math.round(share * 100))}% of the target's health"><i style="width:${clamp((r.left / x.target.hp.total) * 100, 0, 100)}%"></i><em style="width:${clamp(((x.target.currentHp - r.left) / x.target.hp.total) * 100, 0, 100)}%"></em></div>
       <div class="legend2">${Object.keys(TYPE_NAME).filter((t) => r.byType[t] > 0).map((t) => `<span><i class="b-${CLS[t]}"></i>${TYPE_NAME[t]} <b>${num(Math.round(r.byType[t]))}</b></span>`).join("")}</div>
@@ -445,7 +457,10 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     if (live) return null;
     if (d.rank) { S.r = { ...baseRanks(), [d.rank]: Number(el.value) }; return draw(); }
     for (const [key, kind, fields] of [["x", "extra", EXTRA], ["d", "reduce", REDUCE]]) if (d[kind]) { open = "extra"; S[key] = byHand(fields, { ...S[key], [d[kind]]: el.value }); return draw(); }
-    if (d.buff) { open = "extra"; S.u[d.buff] = el.type === "checkbox" ? (el.checked ? 1 : 0) : clamp(Math.floor(Number(el.value)), 0, Number(el.max)); return draw(); }
+    if (d.buff) {
+      if (el.tagName === "SELECT") { if (el.value === "") delete S.u[d.buff]; else S.u[d.buff] = Number(el.value); } else S.u[d.buff] = el.type === "checkbox" ? (el.checked ? 1 : 0) : clamp(Math.floor(Number(el.value)), 0, Number(el.max));
+      return draw();
+    }
     if (d.fight) { open = "fight"; if (el.value === "") delete S.f[d.fight]; else S.f[d.fight] = clamp(Number(el.value), 0, 300); return draw("results"); }
     if (d.opt) { open = "sit"; if (el.type === "checkbox") S.opt[d.opt] = el.checked ? 1 : 0; else if (el.value === "") delete S.opt[d.opt]; else S.opt[d.opt] = clamp(Number(el.value), 0, Number(el.max) || 1e6); return draw(); }
     if (d.stack !== undefined) { open = "sit"; S.stacks[d.stack] = Math.max(0, Number(el.value) || 0); return draw(); }

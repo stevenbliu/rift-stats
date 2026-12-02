@@ -262,7 +262,7 @@ export function partAmount(part, x) {
     else if (t.of) flat += v * (t.of === "hp" ? x.target?.hp?.total ?? 0 : x.target?.[t.of] ?? 0);
     else flat += v;
   }
-  return flat * amp;
+  return flat * amp * (1 + (part.more ?? 0));
 }
 
 // ---------- champion stats ----------
@@ -347,10 +347,11 @@ export function heldFor(ability, held, rank) {
 /**
  * Stat changes from a champion's own abilities (BUFFS in labels.js). set: { "E0": how often } for what was changed by hand, x as
  * for evaluate with the stats before these changes. Returns { list: [{ key, slot, name, max, n, give, take, always }], extra, reduce }
- * where extra is added to computeStats' build.extra and reduce to simulate's. Values in the list are for one stack.
+ * where extra is added to computeStats' build.extra and reduce to simulate's, and timed: [{ slot, take, seconds }] what starts
+ * when an ability is cast in the combo (cast in BUFFS, not set by hand). Values in the list are for one stack.
  */
 export function abilityBuffs(abilities, buffs, ranks, set, x) {
-  const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {};
+  const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {}, timed = [];
   for (const [slot, all] of Object.entries(buffs ?? {})) {
     const a = abilities.find((y) => y.slot === slot && !y.alt), rank = slot === "P" ? 1 : ranks[slot] ?? 0;
     if (!a || rank < 1) continue;
@@ -364,12 +365,15 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       }
       for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
-      list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always });
+      const seconds = b.cast === undefined ? 0 : typeof b.cast === "number" ? b.cast : evaluate(a.nums[b.cast]?.e ?? 0, { ...x, rank });
+      const onCast = seconds > 0 && set[key] === undefined;
+      list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always, ...(seconds > 0 && { cast: seconds, onCast }) });
+      if (onCast) timed.push({ slot, take, seconds });
       for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
       for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
     });
   }
-  return { list, extra, reduce: { armor: 1 - keep.armor, mr: 1 - keep.mr, ...flat } };
+  return { list, extra, reduce: { armor: 1 - keep.armor, mr: 1 - keep.mr, ...flat }, timed };
 }
 const lessOf = (a, b, x, rank) => { const v = a.nums[b.less]; return v ? evaluate(v.e, { ...x, rank }) * (v.pct ? 100 : v.x ?? 1) : 0; };
 
@@ -403,6 +407,7 @@ export function plainTarget(t, hpPct = 100) {
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
+ *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
  *   fight: { seconds, attack, casts: [{ key, cd, fixed, held }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, left, time, died, notes }
@@ -412,7 +417,7 @@ export function simulate(s) {
   const opt = { ...build.opt };
   const sim = {
     t: 0, hits: [], heals: [], shields: [], state: {}, opt, target: { ...s.target }, champion: s.target.kind === "champion" || s.target.kind === "dummy",
-    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, done: {}, action: "", build, data, crits: s.crits ?? "average",
+    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, done: {}, action: "", build, data, crits: s.crits ?? "average",
     recompute() { sim.me = computeStats({ ...build, opt }, data); },
     /** Whether something with a cooldown can happen now; if so it just did. */
     ready(key, cd = Infinity) {
@@ -433,8 +438,9 @@ export function simulate(s) {
     resist(type) {
       if (type === "true") return 0;
       const k = type === "physical" ? "armor" : "mr";
-      const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-      const cut = 1 - Object.values(sim.cut[k]).reduce((n, v) => n * (1 - v), 1);
+      const live = (o) => Object.entries(o).filter(([key]) => !(sim.ends[key] <= sim.t + 1e-9)).map(([, v]) => v);
+      const sum = (o) => live(o).reduce((a, b) => a + b, 0);
+      const cut = 1 - live(sim.cut[k]).reduce((n, v) => n * (1 - v), 1);
       return effectiveResist(sim.target[k].total, {
         flatCut: sum(sim.flatCut[k]), cut,
         pen: k === "armor" ? sim.me.armorPen.total : sim.me.magicPenPct.total, flatPen: k === "armor" ? sim.me.lethality.total : sim.me.magicPen.total,
@@ -561,12 +567,21 @@ export function simulate(s) {
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += 1 / sim.me.as.total;
   };
+  /** What an ability leaves on the target when cast, such as Garen's armor shred: from now, for its seconds. */
+  const leave = (slot) => {
+    for (const [i, t] of (s.timed ?? []).entries()) {
+      if (t.slot !== slot) continue;
+      const key = `timed${i}`;
+      for (const [k, v] of Object.entries(t.take)) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
+      sim.ends[key] = sim.t + t.seconds;
+    }
+  };
   const cast = (slot, held, until = Infinity) => {
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot);
-    if (held?.over) return during(slot, rank, held.over, until);
+    if (held?.over) { during(slot, rank, held.over, until); leave(slot); return; }
     if (held?.before) {
       sim.t = Math.min(sim.t + held.before, until);
       for (const f of effects) f.rule.tick?.(sim, f);
@@ -587,6 +602,7 @@ export function simulate(s) {
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first && s.onHit?.[slot]) onHits();
     mark(slot);
+    leave(slot);
     sim.t += 0.25;
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */

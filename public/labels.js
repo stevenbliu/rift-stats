@@ -46,6 +46,8 @@ const shredFlat = (armor, mr, o) => ({ take: { armorFlat: armor, ...(mr && { mrF
  * of numbers in the ability's text. Attack speed and shares are percentages, as the text shows them (frac: 1 when it shows a share).
  * always: permanent, so on by default. max: how many times it can stack. of: shares of the total stat rather than flat.
  * less: a number to take off first, when the text gives the total including an always-on one.
+ * cast: a target's loss that starts when the ability is cast in the combo and lasts this long (seconds, or the name of a number),
+ * unless it's set by hand to count from the start.
  */
 export const BUFFS = {
   Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
@@ -63,7 +65,7 @@ export const BUFFS = {
   Evelynn: { W: [shred(null, "mrshred*100")] },
   Ezreal: { P: [as("attackspeedperstack.0*100", { max: 5 })] },
   Fiora: { E: [as("aspercent*100")] },
-  Garen: { W: [pas(armorMr("resistsfortooltip"))], E: [shred("shredamount*100")] },
+  Garen: { W: [pas(armorMr("resistsfortooltip"))], E: [shred("shredamount*100", null, { cast: "shredduration" })] },
   Gwen: { E: [as("bonusattackspeed")] },
   Hecarim: { P: [pas({ give: { ad: "bonusad" } })] },
   Irelia: { P: [as("singlestackas", { max: 4 })] },
@@ -147,7 +149,7 @@ export const LABELS = {
   Fizz: { W: { 0: once } },
   Galio: { P: { 0: { on: "instead", times: 1, once: 1 } } },
   Gangplank: { P: { 0: once }, R: { 1: off } },
-  Garen: { E: { 0: { times: 7 } } },
+  Garen: { E: { 0: { times: 7, more: 0.25 } } }, // the nearest enemy takes 25% more
   Gnar: { W: { 0: nth(3) } },
   Graves: { P: { 0: { on: "instead", times: 1, critTimes: 1, critMult: 0.5 }, 1: { on: "instead", times: 3, critTimes: 5, critMult: 0.5 } } },
   Gwen: { Q: { 0: { follow: { plus: 1, max: 4, for: 6 } } }, R: { 0: { times: 1 }, 1: off, 2: off } },

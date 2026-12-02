@@ -172,6 +172,7 @@ export class Page {
   querySelectorAll(sel: string) { return this.root.querySelectorAll(sel); }
   createElement(tag: string) { return new El(tag, this); }
   addEventListener(type: string, f: (e: any) => void) { (this.listeners[type] ??= []).push(f); }
+  removeEventListener(type: string, f: (e: any) => void) { this.listeners[type] = (this.listeners[type] ?? []).filter((g) => g !== f); }
 
   private fetch = async (url: string) => {
     this.pending++;
