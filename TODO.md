@@ -4,6 +4,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ## Queue
 - [x] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
+- [ ] **Merge the finished scheduled work.** `todo/role-rankings` holds three finished items stacked on each other: game counts in builds (34b39f6), the full matchup list (4c9ff68) and role rankings (8ea696e). None of it is on `main` or `todo/text-colors` yet. Merge it, run the checks, look at it in the preview, then tick the three items below.
 - [ ] **Show sample sizes in builds.** Win rates from under 20 games are already outlined and grey; also show game counts without hovering on item tree branches, tree pairs and skill orders. (Branch: `todo/build-samples`)
 - [ ] **Full matchup list.** Every opponent in the role with win rate and games, searchable and sortable, next to the best and worst eight. Builds by opponent come later. (Branch: `todo/matchups`)
 - [x] **Warn when collection stalls for any reason.** Banner and `/api/status` `stalled` after 2 hours without a saved match on any server. One stalled server among several does not show. (Branch: `todo/stall-warning`, on top of `todo/calculator`)
@@ -11,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### Damage calculator
-Built on branch `todo/calculator` (on top of `todo/champion-page`), first version live since 2026-11-30 (what was checked off on 2026-12-01 isn't live yet): game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update.
+Built on branch `todo/calculator` (on top of `todo/champion-page`), first version live since 2026-11-30: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update. What was checked off on 2026-12-01 was pushed to `main` on 2026-12-02 (d1b5a7f) but isn't live until that build runs (see "Waiting for a deploy").
 - [ ] **Check against the game.** None of it has been compared with the practice tool. Record numbers for a few champions, items and targets, and turn them into tests. First: monster armor and magic resist (dragons and Baron all say 34/32, which looks like a placeholder; monsters also grow during a game, and the page shows starting values), the attack speed cap (3), lethality as flat penetration at every level, and whether damage increases multiply or add up.
 - [x] **Correct ability parts by hand.** Every champion's parts were read through on 2026-12-01: about 90 champions are labelled in `public/labels.js`, and the reader itself handles other forms, ranges, next attacks and sentences about minions. Checked against the texts, not in the game.
 - [x] **Stacks from the combo.** Kalista E spears (her Q adds one), Twitch E, Gwen Q and Kai'Sa's plasma count what the combo put on the target before; a typed number overrides it. Riven's Q gives three passive charges. Not checked visually.
@@ -19,7 +20,9 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), first versio
 - [x] **Attacks that deal different damage.** Any part can be set to "instead of attack damage"; Jinx's rockets are labelled so, off until you set the count to 1. Crits multiply it like a normal attack.
 - [x] Ashe Q (off until set to 1), Azir W (counts as an ability: no crits, on-hits only if ticked), Graves (four bullets, six on a crit), Sylas and Galio passives. Not certain: whether Azir's soldiers apply on-hits, and Ashe's own crit rule with "always" or "never".
 - [x] **Stat changes by hand.** "Extra buffs and debuffs" adds stats, target reductions and a damage change; saved in the link. Not checked visually.
-- [x] **Stat changes from abilities.** `BUFFS` in `public/labels.js` lists about 80 champions' attack speed, AD, AP, armor, magic resist and shreds, with a tick box each under "Extra buffs and debuffs" (permanent ones on). They count for the whole combo, not only after the ability lands. Checked against the texts, not in the game or visually.
+- [x] **Stat changes from abilities.** `BUFFS` in `public/labels.js` lists about 80 champions' attack speed, AD, AP, armor, magic resist and shreds, shown under the combo as "<champion>'s ability effects" (permanent ones on). They count for the whole combo, except those marked `cast`, which start when that ability is used and last their seconds (only Garen's E so far). Stacks such as Garen's W resists are set there too. Checked against the texts, not in the game.
+- [ ] **More "when cast" effects.** Mark the other shreds and timed buffs with `cast` in `BUFFS`: Jarvan IV Q, Kayle Q, Yorick E, Vi W, Evelynn W, Karthus W, Corki E, Kog'Maw Q and the attack speed buffs that only last a few seconds. Also allow `give` (stats on yourself) on a timer; only `take` is timed now.
+- [ ] **Garen's E.** It counts 7 spins and the nearest enemy's 25% more. In the game the spins grow with bonus attack speed (and maybe level), and the ability text shows "?" for the count. Find the rule and use it.
 - [ ] Not listed there: forms (Gnar, Jayce, Rell, K'Sante, Shyvana's dragon), Bel'Veth's stacks, Olaf's and Volibear's health- or hit-based attack speed, Udyr's awakened stances, Varus, Yuumi, Renata and Orianna on allies, Trundle's and Rell's stolen resistances on themselves, damage reductions, bonus-armor ignore (Yasuo). Effects that follow from them (a shred raising later hits only) are averaged over the combo.
 - [ ] **Allies' and targets' effects.** A target's items count for stats only; no runes on the target, buffs from an ally (Lulu, Nami, Ardent on someone else), dragons and Baron have to be typed into "Extra buffs and debuffs".
 - [ ] **Less text, more graphics.** The page reads like a wall of text. Show the combo, damage split and fight as visuals (icons, bars, a health timeline) and keep explanations behind hovers or folds.
@@ -40,12 +43,26 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), first versio
 - [x] Stricter first clears: no shopping, fights, lane experience or jumps in level on the way, and a lone fastest time is ignored. Clears saved before this were only checked for kills and CS.
 - [ ] After a day live: compare how many clears per match pass the new checks with before. If it drops a lot, the experience limit or the camp positions are too strict; they couldn't be tested on real timelines.
 
-### Waiting for a deploy (branch `todo/spare-calls`)
+### Waiting for a deploy (`main` at d1b5a7f, branch `todo/text-colors`)
+Pushed 2026-12-02 02:28 UTC, but Workers Builds left it "queued" and never built it; the live site still runs fc5f70f. Start the build from the Cloudflare dashboard (Workers & Pages → rift-stats), and check the Git connection there if it doesn't start.
+- [x] Builds rows: shards instead of rune names (names on hover), game counts in item orders, and six stat columns per keystone (damage or healing, taken, KDA, gold, CS, game length; `km` in the stored rows).
+- [x] Ability texts in the game's colors, with crowd control, keywords, stealth, speed and recasts styled. Checked on Akali and Garen only.
+- [x] `#/crawler`: live crawler progress from the Durable Object's memory, linked in the header.
+- [x] Overnight calculator work and the stall warning (merged from `todo/calculator` and `todo/stall-warning`).
+- [ ] Once live: open `#/crawler` and check it shows the six servers, a moving feed and sensible counts (it has only run on made-up data). Check the champion page's Builds and an ability text on the real site.
+- [ ] After a day live: per-keystone stats make each champion row about 41% bigger (5.2 → 7.3 MB per patch on sample data) and a save's re-encoding about 30% slower. Check a save's CPU time and that it stays under the limit.
+- [ ] After a day live: check Durable Object requests in the Cloudflare dashboard. The crawler uses about 10.8k of the 100k a day; watching `#/crawler` adds at most about 8.6k a day per Worker instance.
+- [ ] Stat columns only count games from 2026-12-02 on: rows with fewer than 10 games show "–" until enough come in.
+- [ ] Builds rows show the role's most common shards on every row, because rune pages are recorded without shards. Record shards with each page if a row's own shards turn out to matter.
+
+### Live since 2026-12-02 (branch `todo/spare-calls`, fc5f70f)
 - [x] Timelines by need, and for every match when a region has nothing else to fetch; 3,000 Masters per server instead of 1,000 (all six servers were idle most of the day). Does the same as `todo/timeline-priority` but remembers 1,000 matches per server and keeps them across saves: when merging, keep this version of `src/crawler.ts`.
 - [ ] After a day live: check that a save still takes little CPU, that each `crawl_state` row stays well under 2 MB (estimate: 0.7 MB), and that player lookups still get through while the crawler uses its full 80 calls.
 
 ## Needs Steven
 - For the daily game data update: repository Settings → Actions → General → allow GitHub Actions to create pull requests. It starts once the workflow is on `main`.
+- Start the stuck Workers build for d1b5a7f (see "Waiting for a deploy"). Claude couldn't retry it: the Cloudflare connector has no Workers Builds access, and an empty commit to retrigger it was blocked by the permission check.
+- Remove the `rs-champ` entry from the main folder's `.claude/launch.json` when you no longer need the preview of the `champion-page` worktree.
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).
 - Compare a few first paths and component orders with replays once they're live: they have only been tested on made-up timelines.
