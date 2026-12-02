@@ -19,7 +19,7 @@ export async function viewCrawler({ view, esc, api, champImg, champName, platfor
   let data = null, skew = 0, seen = null, timer = 0, ticker = 0, gone = false;
   const now = () => Date.now() + skew; // the server's clock
 
-  const team = (ids, won) => `<span class="cr-team ${won ? "won" : ""}">${ids.map((id) => `<span data-tip="${esc(champName(id))}">${champImg(id, "icon sm")}</span>`).join("")}</span>`;
+  const team = (ids, won) => `<span class="cr-team ${won ? "won" : ""}">${ids.map((id) => `<span data-tip="${esc(champName(id))}">${champImg(id, "icon sm").replace(' loading="lazy"', "")}</span>`).join("")}</span>`; // redrawn every poll: lazy images would blink
   const event = (e, fresh) => {
     const head = `<span class="cr-when" data-at="${e.at}">${since(e.at, now())}</span><span class="cr-srv">${server(e.platform)}</span>`;
     if (e.kind === "match") {
