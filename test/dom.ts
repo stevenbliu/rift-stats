@@ -27,6 +27,7 @@ export class El {
   set hidden(v: boolean) { if (v) this.attrs.hidden = ""; else delete this.attrs.hidden; }
   get open() { return "open" in this.attrs; }
   set open(v: boolean) { if (v) this.attrs.open = ""; else delete this.attrs.open; }
+  get type() { return this.tag === "input" ? this.attrs.type ?? "text" : this.attrs.type ?? ""; }
   get checked() { return this.check ?? "checked" in this.attrs; }
   set checked(v: boolean) { this.check = v; }
   get value(): string {

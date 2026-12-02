@@ -1,8 +1,8 @@
 // The build and damage calculator page. Everything is worked out in the browser; the build lives in the address.
 
-import { SHARDS, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
+import { SHARDS, abilityBuffs, computeStats, cooldown, countersIn, appliesOnHit, effectiveResist, hasteFor, heldFor, mitigation, num, partAmount, partsOf, plainTarget, simulate } from "./engine.js";
 import { controlsOf, gapsOf } from "./effects.js";
-import { LABELS } from "./labels.js";
+import { BUFFS, HELD, LABELS } from "./labels.js";
 import { abilityFacts, abilityIcon, abilityText, gameData, keyed } from "./abilities.js";
 
 const SHARD_ROWS = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
@@ -40,6 +40,7 @@ const ids = (t) => (t || "").split(/[,-]/).map(Number).filter(Boolean);
 export const changed = (part, set = {}) => {
   const rule = part.every || part.once || part.after ? part.on : null;
   const p = { ...part, ...set, base: part, rule, all: set.on === "all" };
+  if (p.follow && (p.follow.term === undefined && set.times !== undefined || p.all || p.on !== part.on)) p.follow = null; // set by hand
   if (p.all) p.on = "attack";
   return p.on === part.on && !p.all ? p : { ...p, every: 0, once: 0, after: 0, spell: 0 };
 };
@@ -79,7 +80,7 @@ function sane(raw, data, champs) {
     m: n(raw.m, 20, 0, 60), hp: n(raw.hp, 100, 1, 100), crit: ["average", "never", "always"].includes(raw.crit) ? raw.crit : "average",
     t: { k: ["champion", "dummy", "monster", "ally"].includes(t.k) ? t.k : "champion", c: champs.includes(t.c) ? t.c : "Garen", l: Math.round(n(t.l, n(raw.l, 11, 1, 18), 1, 18)), i: items(t.i), id: String(t.id ?? "SRU_Baron"),
       hp: n(t.hp, DUMMY.hp, 1, 100000), armor: n(t.armor, DUMMY.armor, -200, 2000), mr: n(t.mr, DUMMY.mr, -200, 2000), p: n(t.p, 100, 1, 100), own: !!t.own },
-    d: byHand(REDUCE, raw.d),
+    d: byHand(REDUCE, raw.d), u: Object.fromEntries(Object.entries(raw.u ?? {}).filter(([, v]) => Number.isFinite(v))), // the champion's own ability buffs
     f: Object.fromEntries(Object.entries(raw.f ?? {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, clamp(v, 0, 300)])), // seconds between casts in a fight
     a: Array.isArray(raw.a) ? raw.a.map(String).slice(0, 40) : null, parts: raw.parts && typeof raw.parts === "object" ? raw.parts : {}, hit: raw.hit && typeof raw.hit === "object" ? raw.hit : {},
   };
@@ -119,6 +120,10 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id]).map((p, i) => changed(p, S.parts[a.key]?.[i]))]));
     const onHit = Object.fromEntries(abilities.map((a) => [a.key, S.hit[a.key] ?? appliesOnHit(a)]));
     const b = build(own);
+    const bare = computeStats(b, data);
+    const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, S.u, { level: S.l, me: bare, target: {}, melee: bare.melee, stacks: S.stacks, epics: bare.epics });
+    b.extra = { ...b.extra };
+    for (const [k, v] of Object.entries(buffs.extra)) b.extra[k] = (b.extra[k] ?? 0) + v;
     const me = computeStats(b, data);
     let target;
     if (S.t.k === "champion") {
@@ -130,19 +135,23 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     const aoe = Object.fromEntries(abilities.map((a) => [a.key, a.aoe]));
     const stacks = S.stacks;
     const { dealt = 0, ...reduce } = shares(REDUCE, S.d);
+    for (const k of ["armor", "mr"]) {
+      reduce[k] = 1 - (1 - (reduce[k] ?? 0)) * (1 - buffs.reduce[k]);
+      reduce[`${k}Flat`] = (reduce[`${k}Flat`] ?? 0) + (buffs.reduce[`${k}Flat`] ?? 0);
+    }
     const run = (actions, fight) => simulate({ build: b, data, target, actions, fight, ranks, crits: S.crit, parts, onHit, stacks, aoe, reduce, amps: [dealt] });
     /** Every ability in the combo and how often it's cast: its cooldown before haste, or the seconds set by hand; 0 is never. */
     const casts = [...new Set(S.a)].filter((k) => k !== "A" && ranks[k] > 0).map((key) => {
       const a = abilities.find((y) => y.key === key);
       const cd = a.cd?.length ? a.cd[Math.min(ranks[key], a.cd.length) - 1] : 0;
       const auto = a.slot === "P" || (cd < 1 && !REAL_SHORT.has(`${champ.id}:${key}`)) ? 0 : cd;
-      return { key, name: a.name, auto: auto && cooldown(auto, hasteFor(me, key)), cd: S.f[key] ?? auto, fixed: S.f[key] !== undefined };
+      return { key, name: a.name, held: heldFor(a, HELD[champ.id], ranks[key]), auto: auto && cooldown(auto, hasteFor(me, key)), cd: S.f[key] ?? auto, fixed: S.f[key] !== undefined };
     });
     const fight = () => {
       const r = run([], { seconds: FIGHT_SECONDS, attack: S.a.includes("A"), casts: casts.filter((c) => c.cd > 0) });
       return { died: r.died, left: r.left, perSecond: Math.min(r.total, target.currentHp) / Math.max(1, r.died ?? FIGHT_SECONDS) };
     };
-    return { b, me, ranks, parts, onHit, target, run, fight, casts, stacks, reduce, dealt };
+    return { b, me, ranks, parts, onHit, target, run, fight, casts, stacks, reduce, dealt, buffs: buffs.list };
   }
 
   const save = () => history.replaceState(null, "", `#/calculator?b=${pack(S)}`);
@@ -203,10 +212,13 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
 
   /** What this page can't work out by itself, set by hand. */
   function extras() {
-    const n = Object.keys(S.x).length + Object.keys(S.d).length;
+    const own = setup().buffs, n = Object.keys(S.x).length + Object.keys(S.d).length + own.filter((b) => S.u[b.key] !== undefined).length;
+    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? `${num(v * 100)}% attack speed` : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
+    const buff = (b) => `<label class="chk"><input type="${b.max > 1 ? "number" : "checkbox"}" data-buff="${b.key}" ${b.max > 1 ? `min="0" max="${b.max}" value="${b.n}"` : b.n ? "checked" : ""}> <span><b>${esc(b.name)}</b> ${says(b)}${b.max > 1 ? ` per stack` : b.always ? " (always on)" : ""}</span></label>`;
     const field = (kind, set) => ([k, label, , max = 10000]) => `<label class="chk"><input type="number" min="${k === "dealt" ? -100 : 0}" max="${max}" step="any" data-${kind}="${k}" value="${set[k] ?? ""}" placeholder="0"> <span>${label}</span></label>`;
     return `<details class="fold" ${open === "extra" ? "open" : ""}><summary>Extra buffs and debuffs${n ? ` <span class="muted">${n} set</span>` : ""}</summary>
-      <p class="muted">Stat changes from abilities, allies, dragons and Baron aren't worked out. Add them here.</p>
+      ${own.length ? `<h3>From ${esc(champ.name)}'s abilities</h3><p class="muted">Counted for the whole combo while ticked. Not every ability is covered, and they aren't checked in the game.</p><div class="sit">${own.map(buff).join("")}</div>` : `<p class="muted">No stat changes from ${esc(champ.name)}'s abilities are worked out.</p>`}
+      <p class="muted">Other abilities', allies', dragons' and Baron's stat changes aren't worked out. Add them here.</p><h3>On ${esc(champ.name)}</h3>
       <div class="sit two">${EXTRA.map(field("extra", S.x)).join("")}</div><h3>On the target</h3><div class="sit two">${REDUCE.map(field("reduce", S.d)).join("")}</div></details>`;
   }
 
@@ -265,8 +277,8 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       <p class="muted">At the end: ${num(r.resists.armor)} armor and ${num(r.resists.mr)} magic resist count.</p>`}
       ${ally ? "" : `<h3>Attacking until it dies</h3><p>${fightText(f)}</p>
       <details class="fold" ${open === "fight" ? "open" : ""}><summary>How often each ability is used</summary><p class="muted">${S.a.includes("A") ? "Attacks" : "Doesn't attack (add an attack to the combo)"}, and the abilities in the combo above whenever they're ready. Empty: its cooldown. 0: never.</p>
-        <div class="sit">${x.casts.map((c) => `<label class="chk"><input type="number" min="0" max="300" step="any" data-fight="${c.key}" value="${c.fixed ? c.cd : ""}" placeholder="${c.auto ? num(c.auto) : 0}"> <span><b>${c.key}</b> ${esc(c.name)}, seconds between casts${!c.auto && !c.fixed ? " (no cooldown to go by: set it to include it)" : ""}</span></label>`).join("")}</div>
-        <p class="muted">Mana, the target's healing and travel times aren't counted. An attack's first fifth is spent standing still. An ability's damage over time, and what it does while held (Lucian R), lands at once; burns from items and runes tick. What happens once per combo (energized attacks, Electrocute, Press the Attack) happens once.</p></details>`}
+        <div class="sit">${x.casts.map((c) => `<label class="chk"><input type="number" min="0" max="300" step="any" data-fight="${c.key}" value="${c.fixed ? c.cd : ""}" placeholder="${c.auto ? num(c.auto) : 0}"> <span><b>${c.key}</b> ${esc(c.name)}, seconds between casts${c.held ? `, held for ${num(c.held.over ?? c.held.before)} s` : ""}${!c.auto && !c.fixed ? " (no cooldown to go by: set it to include it)" : ""}</span></label>`).join("")}</div>
+        <p class="muted">Mana, the target's healing and travel times aren't counted. An attack's first fifth is spent standing still. While an ability marked "held for" lasts, you don't attack or cast; its damage comes evenly or at the end, and on-hits from it count once per cast. Other charged or repeated abilities, and an ability's damage over time, land at once; burns from items and runes tick. What happens once per combo (energized attacks, Electrocute, Press the Attack) happens once.</p></details>`}
       ${list("Healing", r.heals)}${list("Shields", r.shields)}${ally && !r.heals.length && !r.shields.length ? `<p class="muted">Nothing in this combo heals or shields.</p>` : ""}</div>`;
   }
 
@@ -303,7 +315,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   function abilityCard(x) {
     const base = { level: S.l, me: x.me, target: x.target, melee: x.me.melee, stacks: S.stacks, epics: x.me.epics };
     const reduce = (type, v) => {
-      if (type === "heal" || type === "shield") return v * (1 + x.me.healPower.total);
+      if (type === "heal" || type === "shield") return v * (1 + x.me.healPower.total) * (1 + (type === "heal" ? x.me.healsReceived : x.me.shieldsReceived).total);
       const r = type === "true" ? 0 : type === "physical" ? effectiveResist(x.target.armor.total, { cut: x.reduce.armor, flatCut: x.reduce.armorFlat, pen: x.me.armorPen.total, flatPen: x.me.lethality.total }) : effectiveResist(x.target.mr.total, { cut: x.reduce.mr, flatCut: x.reduce.mrFlat, pen: x.me.magicPenPct.total, flatPen: x.me.magicPen.total });
       return v * mitigation(r) * (1 + x.dealt);
     };
@@ -314,7 +326,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
       const cd = a.cd?.length ? a.cd[Math.min(Math.max(rank, 1), a.cd.length) - 1] : 0;
       return `<div class="abil ${rank < 1 ? "off" : ""}"><div class="ah">${abilityIcon(champ, a, version)}<div><b>${a.key} · ${esc(a.name)}</b><small class="muted">${rank < 1 ? "Not learned" : `${a.slot === "P" ? "Passive" : `Rank ${rank}`}${cd ? ` · ${num(cooldown(cd, hasteFor(x.me, a.slot)))} s cooldown` : ""}${a.cost?.length ? ` · ${num(a.cost[Math.min(Math.max(rank, 1), a.cost.length) - 1])} ${esc((a.res ?? "").toLowerCase())}` : ""}`}</small></div></div>
         ${abilityText(a, ev, { melee: x.me.melee })}
-        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" value="${p.times}" data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option>${p.rule === "attack" ? `<option value="attack" ${p.on === "attack" && !p.all ? "selected" : ""}>${attackRule(p.base)}</option>` : ""}<option value="${p.rule === "attack" ? "all" : "attack"}" ${p.on === "attack" && (p.rule !== "attack" || p.all) ? "selected" : ""}>per attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage${p.on === "instead" && p.rule ? ` (${p.once ? "once" : "after a cast"})` : ""}</option>`}</select></div>`; }).join("")}
+        ${x.parts[a.key].length ? `<div class="parts">${x.parts[a.key].map((p, i) => { const raw = partAmount(p, ev); return `<div><i class="b-${CLS[p.type] ?? p.type}"></i><span>${num(Math.round(raw))} ${name[p.type]}${p.most ? " at most" : ""}${["heal", "shield"].includes(p.type) ? "" : ` → <b>${num(Math.round(reduce(p.type, raw)))}</b>`}</span><label>×<input type="number" min="0" max="100" step="any" ${p.follow && p.follow.term === undefined ? `value="" placeholder="auto" title="Counted from the combo: what's on the target when it lands. Type a number to set it yourself."` : `value="${p.times}"`} data-part="${a.key}:${i}" aria-label="Times counted"></label><select data-when="${a.key}:${i}" aria-label="When it counts"><option value="cast" ${p.on === "cast" ? "selected" : ""}>per cast</option>${p.rule === "attack" ? `<option value="attack" ${p.on === "attack" && !p.all ? "selected" : ""}>${attackRule(p.base)}</option>` : ""}<option value="${p.rule === "attack" ? "all" : "attack"}" ${p.on === "attack" && (p.rule !== "attack" || p.all) ? "selected" : ""}>per attack</option>${["heal", "shield"].includes(p.type) ? "" : `<option value="instead" ${p.on === "instead" ? "selected" : ""}>instead of attack damage${p.on === "instead" && p.rule ? ` (${p.once ? "once" : "after a cast"})` : ""}</option>`}</select></div>`; }).join("")}
         ${a.slot === "P" ? "" : `<label class="chk"><input type="checkbox" data-hit="${a.key}" ${x.onHit[a.key] ? "checked" : ""}> <span>Applies on-hit effects</span></label>`}</div>` : `<p class="muted nocount">No damage, healing or shield of its own is counted.</p>`}</div>`;
     }).join("")}</div>`;
   }
@@ -408,7 +420,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   };
   const change = (e, live) => {
     const el = e.target, d = el.dataset ?? {};
-    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; S.f = {}; });
+    if (el.id === "champ" && !live) return swap(() => { S.c = el.value; S.parts = {}; S.hit = {}; S.stacks = {}; S.r = null; S.a = null; S.f = {}; S.u = {}; });
     if (el.id === "foe" && !live) return swap(() => { S.t.c = el.value; });
     if (d.target) {
       if (d.target === "k") return live ? null : swap(() => { S.t.k = el.value; S.t.own = false; pick = null; });
@@ -433,12 +445,15 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
     if (live) return null;
     if (d.rank) { S.r = { ...baseRanks(), [d.rank]: Number(el.value) }; return draw(); }
     for (const [key, kind, fields] of [["x", "extra", EXTRA], ["d", "reduce", REDUCE]]) if (d[kind]) { open = "extra"; S[key] = byHand(fields, { ...S[key], [d[kind]]: el.value }); return draw(); }
+    if (d.buff) { open = "extra"; S.u[d.buff] = el.type === "checkbox" ? (el.checked ? 1 : 0) : clamp(Math.floor(Number(el.value)), 0, Number(el.max)); return draw(); }
     if (d.fight) { open = "fight"; if (el.value === "") delete S.f[d.fight]; else S.f[d.fight] = clamp(Number(el.value), 0, 300); return draw("results"); }
     if (d.opt) { open = "sit"; if (el.type === "checkbox") S.opt[d.opt] = el.checked ? 1 : 0; else if (el.value === "") delete S.opt[d.opt]; else S.opt[d.opt] = clamp(Number(el.value), 0, Number(el.max) || 1e6); return draw(); }
     if (d.stack !== undefined) { open = "sit"; S.stacks[d.stack] = Math.max(0, Number(el.value) || 0); return draw(); }
     if (d.part || d.when) {
       const [key, i] = (d.part ?? d.when).split(":");
-      ((S.parts[key] ??= {})[i] ??= {})[d.part ? "times" : "on"] = d.part ? clamp(Number(el.value), 0, 100) : el.value;
+      const own = (S.parts[key] ??= {})[i] ??= {};
+      if (d.part && el.value === "") { delete own.times; return draw(); }
+      own[d.part ? "times" : "on"] = d.part ? clamp(Number(el.value), 0, 100) : el.value;
       if (d.when && el.value !== "cast" && !Number(setup().parts[key]?.[i]?.times)) S.parts[key][i].times = 1;
       return draw("results");
     }

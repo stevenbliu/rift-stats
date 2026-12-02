@@ -6,7 +6,7 @@ import * as E from "../public/engine.js";
 // @ts-ignore plain JavaScript
 import * as F from "../public/effects.js";
 // @ts-ignore plain JavaScript
-import { LABELS } from "../public/labels.js";
+import { BUFFS, HELD, LABELS } from "../public/labels.js";
 // @ts-ignore plain JavaScript
 import { abilityText, keyed } from "../public/abilities.js";
 // @ts-ignore plain JavaScript
@@ -163,6 +163,39 @@ describe("a fight on a clock", () => {
     expect(r.hits.filter((h: any) => h.kind === "attack").length).toBeGreaterThanOrEqual(35);
     expect(r.hits.filter((h: any) => h.kind === "ability").length).toBe(6);
   });
+  it("spreads a held ability's damage, without attacks meanwhile", () => {
+    const r = clock({ target: { hp: 1e6 }, parts: Q, fight: { seconds: 6, casts: [{ key: "Q", cd: 100, held: { over: 2 } }] } });
+    const q = r.hits.filter((h: any) => h.kind === "ability"), a = r.hits.filter((h: any) => h.kind === "attack");
+    expect(q.length).toBe(8);
+    expect(q.reduce((n: number, h: any) => n + h.raw, 0)).toBeCloseTo(100, 6);
+    expect(q[7].t).toBeCloseTo(1.75, 6);
+    expect(a[0].t).toBeCloseTo(2, 6);
+    expect(q.filter((h: any) => h.first).length).toBe(1);
+  });
+  it("ends a held ability when the target dies or the time is up", () => {
+    const go = (hp: number, seconds: number) => clock({ target: { hp }, parts: Q, fight: { seconds, attack: false, casts: [{ key: "Q", cd: 100, held: { over: 2 } }] } });
+    expect(go(50, 60).died).toBeCloseTo(0.75, 6); // the fourth of eight
+    expect(go(1e6, 1).total).toBeCloseTo(50, 6);
+  });
+  it("waits for an ability that is channelled first", () => {
+    const go = (seconds: number) => clock({ target: { hp: 1e6 }, parts: Q, fight: { seconds, attack: false, casts: [{ key: "Q", cd: 100, held: { before: 3 } }] } }).hits;
+    expect(go(60).map((h: any) => h.t)).toEqual([3]);
+    expect(go(2)).toEqual([]);
+  });
+  it("knows how long each held ability takes", () => {
+    for (const [id, slots] of Object.entries(HELD as Record<string, any>)) {
+      const c = JSON.parse(readFileSync(new URL(`../public/data/champions/${id}.json`, import.meta.url), "utf8"));
+      for (const slot of Object.keys(slots)) {
+        const a = c.abilities.find((x: any) => x.slot === slot && !x.alt), v: any = Object.values(slots[slot])[0];
+        const seconds = Object.values(E.heldFor(a, slots, 1) ?? {})[0] as number;
+        expect(seconds, `${id} ${slot}`).toBeGreaterThan(0);
+        expect(seconds, `${id} ${slot}`).toBeLessThan(6);
+        if (typeof v === "number") expect(a.text, `${id} ${slot}`).toContain(`${v} seconds`);
+      }
+    }
+    expect(E.heldFor({ slot: "R", nums: { d: { e: ["rank", 1, 2, 3] } } }, { R: { over: "d" } }, 2)).toEqual({ over: 2 });
+    expect(E.heldFor({ slot: "Q" }, { R: { over: 1 } }, 2)).toBe(undefined);
+  });
   it("does nothing without attacks or abilities", () => expect(clock({ fight: { attack: false } }).total).toBe(0));
   const real = (items: number[], o: any = {}) => clock({ data, build: { items }, target: { hp: 1e6, ...o.target }, parts: Q, fight: { attack: false, casts: [{ key: "Q", cd: 20 }], seconds: 20, ...o.fight } });
   const sum = (r: any, name: string) => r.hits.filter((h: any) => h.label === name).reduce((n: number, h: any) => n + h.raw, 0);
@@ -267,6 +300,28 @@ describe("effects", () => {
   const part = { type: "magic", terms: [{ e: 200, scale: 1, of: null }], on: "cast", times: 1, dot: 0 };
   const labels = (r: any) => new Set(r.hits.map((h: any) => h.label));
 
+  it("applies on-hit effects twice with Guinsoo's every third attack while fully stacked", () => {
+    const hits = (n: number, o: object = {}) => one(3124, Array(n).fill("A"), o).hits.filter((h: any) => h.label === items[3124].name).length;
+    expect(items[3124].vals.MaxStacks).toBe(4);
+    expect([4, 6, 7, 10].map((n) => hits(n))).toEqual([4, 6, 8, 12]); // full after the 4th, so the 7th and 10th
+    expect(one(3124, ["A", "A", "A"], { build: { opt: { "i3124.n": 4 } } }).hits.filter((h: any) => h.label === items[3124].name).length).toBe(4);
+  });
+  it("applies them again after Dusk and Dawn's attack, but not what one attack does once", () => {
+    const parts = { Q: [part], W: [{ ...part, on: "attack", times: 1 }], E: [{ ...part, on: "attack", times: 1, after: 1 }] };
+    const r = one(2510, ["E", "Q", "A", "A"], { parts, build: { opt: {} } });
+    expect(["W", "E"].map((s) => r.hits.filter((h: any) => h.slot === s && h.kind === "onhit").length)).toEqual([3, 1]);
+  });
+  it("Zeke's storm follows the ultimate and Spirit Visage strengthens heals", () => {
+    const storm = (actions: string[], o: any = {}) => one(3050, actions, { parts: {}, ranks: { R: 1 }, ...o }).hits.filter((h: any) => h.label === items[3050].name).reduce((n: number, h: any) => n + h.raw, 0);
+    const champ = { target: { kind: "champion" } }, full = items[3050].vals.DamagePerSecond * items[3050].vals.Duration;
+    expect(storm(["R"], champ)).toBeCloseTo(full, 6);
+    expect(storm(["R", "A", "R"], champ)).toBeCloseTo(full, 6); // 45 seconds between two
+    expect(storm(["A"], champ)).toBe(0);
+    expect(storm(["R"], { target: { kind: "camp" } })).toBe(0);
+    expect(storm(["R"], { ...champ, build: { opt: { "i3050.sec": 2 } } })).toBeCloseTo(items[3050].vals.DamagePerSecond * 2, 6);
+    const heals = (opt: object) => one(3065, ["Q"], { parts: { Q: [{ ...part, type: "heal" }, { ...part, type: "shield" }] }, build: { opt } });
+    expect([heals({}).heals[0].amount, heals({}).shields[0].amount, heals({ "i3065.self": 0 }).heals[0].amount]).toEqual([250, 250, 200]);
+  });
   it("Spellblade empowers one attack after an ability", () => {
     const r = one(3078, ["Q", "A", "A"], { parts: { Q: [part] } });
     expect(r.hits.filter((h: any) => h.label === items[3078].name).length).toBe(1);
@@ -348,6 +403,23 @@ describe("the game data", () => {
     expect(play("Talon", ["A", "A"]).hits.length).toBe(3);
     expect(play("Lux", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.slot === "P").length).toBe(1);
     expect(play("Sylas", ["A", "Q", "A", "A"]).hits.filter((h: any) => h.kind === "attack").map((h: any) => h.type)).toEqual(["physical", "magic", "physical"]);
+    // Stacks put on the target earlier in the combo.
+    const slot = (id: string, s: string, actions: string[], type?: string) => play(id, actions).hits.filter((h: any) => h.slot === s && (!type || h.type === type));
+    const sum = (...a: Parameters<typeof slot>) => slot(...a).reduce((n: number, h: any) => n + h.raw, 0);
+    const spear = 7 + 0.2 * ad("Kalista");
+    for (const [combo, n] of [["E", 0], ["AE", 0], ["AAAE", 2], ["AQAE", 2], ["AAAEE", 2]] as [string, number][]) {
+      const all = sum("Kalista", "E", [...combo]), casts = combo.split("E").length - 1;
+      expect(all - casts * (5 + 0.7 * ad("Kalista")), combo).toBeCloseTo(n * spear, 6);
+    }
+    expect(slot("Kalista", "E", ["A", "A", "wait5", "E"]).length).toBe(1); // the spears are gone
+    for (const [n, stacks] of [[0, 0], [2, 2], [9, 6]]) expect(sum("Twitch", "E", [..."A".repeat(n), "E"]), `${n}`).toBeCloseTo(20 + stacks * 15, 6);
+    expect(sum("Twitch", "E", ["A", "E", "E"])).toBeCloseTo(2 * 35, 6); // stays
+    for (const [n, snips] of [[0, 1], [2, 3], [7, 5]]) expect(sum("Gwen", "Q", [..."A".repeat(n), "Q"]), `${n}`).toBeCloseTo(60 + snips * 10, 6);
+    expect(sum("Gwen", "Q", ["A", "Q", "Q"])).toBeCloseTo(2 * 60 + 3 * 10, 6); // used up
+    const plasma = slot("Kaisa", "P", [..."AAAAAAA"], "magic").map((h: any) => h.raw).filter((v: number) => v < 100);
+    expect([0, 1, 2, 3, 4].map((i) => plasma[i])).toEqual([0, 1, 2, 3, 4].map((i) => expect.closeTo(30 + 8 * i, 6)));
+    expect(slot("Riven", "P", [..."QAAAA"]).length).toBe(3); // one charge for each of the three
+    expect(slot("Riven", "P", [..."WAAAA"]).length).toBe(1);
     expect(play("Khazix", ["W"]).hits.length).toBe(1); // the evolved form isn't a second hit
     expect(play("Khazix", ["E"]).hits.length).toBe(1);
     expect(play("Karma", ["Q"]).total).toBeGreaterThan(0);
@@ -363,6 +435,37 @@ describe("the game data", () => {
     expect(at("Graves", "P", 1)("singlebulletdamage")).toBeCloseTo(70, 0);
     expect(at("Graves", "P", 18)("singlebulletdamage")).toBeCloseTo(100, 0);
     for (const c of champs) expect(JSON.stringify(c), c.id).not.toMatch(/\["levels",0,/);
+  });
+  describe("stat changes from abilities", () => {
+    const own = (id: string, set: object, o: any = {}) => {
+      const c = champs.find((y) => y.id === id), me = E.computeStats({ champ: c, level: o.level ?? 18, items: o.items ?? [], runes: [], shards: [], opt: {} }, data);
+      return E.abilityBuffs(keyed(c), BUFFS[id], { Q: 5, W: 5, E: 5, R: 3, ...o.ranks }, set, { level: o.level ?? 18, me, target: {}, melee: true, stacks: {}, epics: 0 });
+    };
+    it("names numbers that exist, with sensible sizes", () => {
+      for (const [id, slots] of Object.entries(BUFFS as Record<string, any>)) {
+        const c = champs.find((y) => y.id === id);
+        for (const [slot, l] of Object.entries<any>(slots)) for (const b of l) {
+          const a = keyed(c).find((y: any) => y.slot === slot && !y.alt);
+          for (const token of [...Object.values(b.give ?? {}), ...Object.values(b.take ?? {}), ...(b.less ? [b.less] : [])]) expect(a.nums[token as string], `${id} ${slot} ${token}`).toBeTruthy();
+        }
+        for (const level of [1, 18]) for (const { key, give, take } of own(id, {}, { level }).list) {
+          for (const [k, v] of Object.entries<number>(give)) { if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
+          for (const [k, v] of Object.entries<number>(take)) { expect(v, `${id} ${key} ${k}`).toBeGreaterThan(0.05); expect(v, `${id} ${key} ${k}`).toBeLessThan(k.endsWith("Flat") ? 100 : 0.6); }
+        }
+      }
+    });
+    it("are off until ticked, except permanent ones, and need the ability", () => {
+      expect(own("Nasus", {}).reduce.armor).toBe(0);
+      expect(own("Nasus", { E0: 1 }).reduce.armor).toBeCloseTo(0.5, 6);
+      expect(own("Nasus", { E0: 1 }, { ranks: { E: 0 } }).list).toEqual([]);
+      expect(own("Nocturne", {}).extra.as).toBeCloseTo(0.5, 6);
+      expect(own("Nocturne", { W1: 1 }).extra.as).toBeCloseTo(1, 6); // twice as much, not three times
+      expect(own("Diana", { P1: 1 }).extra.as).toBeCloseTo(3 * 0.35, 6);
+      expect(own("Ezreal", { P0: 9 }).extra.as).toBeCloseTo(0.5, 6);
+      expect(own("Corki", { E0: 1 }).reduce).toMatchObject({ armorFlat: 20, mrFlat: 20 });
+      const me = E.computeStats({ champ: champs.find((y) => y.id === "Aatrox"), level: 18, items: [], runes: [], shards: [], opt: {} }, data);
+      expect(own("Aatrox", { R0: 1 }).extra.ad).toBeCloseTo(me.ad.total * 0.4, 6);
+    });
   });
   it("has the labelled parts", () => {
     for (const [id, slots] of Object.entries(LABELS as Record<string, any>)) for (const [slot, l] of Object.entries<any>(slots)) {
