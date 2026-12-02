@@ -30,7 +30,14 @@ export function abilityIcon(champ, a, version, cls = "icon") {
   return own ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${version}/img/${own.slot === "P" ? "passive" : "spell"}/${esc(own.icon)}" alt="" loading="lazy" width="36" height="36">` : "";
 }
 
-const KIND = { physicaldamage: "phys", magicdamage: "magic", truedamage: "true", healing: "heal", shield: "shield" };
+// The game's own tooltip colors: damage by type, and each stat in the color it has everywhere in the game.
+const KIND = {
+  physicaldamage: "ad", scalead: "ad", scalelethality: "ad", armorpen: "ad", magicdamage: "ap", scaleap: "ap", truedamage: "true",
+  healing: "hp", lifesteal: "hp", scalehealth: "hp", shield: "shield", scalearmor: "armor", scalemr: "mr", scalemana: "mana",
+};
+const STAT_COLOR = { AD: "ad", lethality: "ad", AP: "ap", armor: "armor", "magic resist": "mr", health: "hp", mana: "mana" };
+/** A formula with each "+50% AP" or "8% max health" part in its stat's color. */
+const colored = (f) => esc(f).replace(/(?:\+|\b\d)[^()+[\]]*?\b(AD|AP|lethality|armor|magic resist|health|mana)\b/g, (m, stat) => `<span class="t-${STAT_COLOR[stat]}">${m}</span>`);
 
 /** An ability's text as HTML. With x the numbers are worked out and the formula follows in muted text. */
 export function abilityText(a, x, o = {}) {
@@ -42,10 +49,10 @@ export function abilityText(a, x, o = {}) {
       return `${close}${inItem ? `<span class="li">` : "<br>"}`;
     }
     const kind = KIND[p.tag.toLowerCase()];
-    const wrap = (t) => (kind ? `<span class="k-${kind}">${t}</span>` : /spellactive|spellpassive|keyword|recast|passive|active|status/i.test(p.tag) ? `<b>${t}</b>` : /rules/i.test(p.tag) ? `<span class="muted">${t}</span>` : t);
+    const wrap = (t) => (kind ? `<span class="t-${kind}">${t}</span>` : /spellactive|spellpassive|keyword|recast|passive|active|status/i.test(p.tag) ? `<b>${t}</b>` : /rules/i.test(p.tag) ? `<span class="muted">${t}</span>` : t);
     if (p.text !== undefined) return wrap(esc(p.text));
-    if (x) return wrap(`<b>${esc(p.number)}</b>${p.formula && !p.plain ? ` <small class="muted">[${esc(p.formula.replace(/^[+]/, ""))}]</small>` : ""}`);
-    return wrap(`<b>${esc(p.formula?.replace(/^[+]/, "") || p.number || "?")}</b>`);
+    if (x) return wrap(`<b>${esc(p.number)}</b>${p.formula && !p.plain ? ` <small class="muted">[${colored(p.formula.replace(/^[+]/, ""))}]</small>` : ""}`);
+    return wrap(`<b>${p.formula ? colored(p.formula.replace(/^[+]/, "")) : esc(p.number || "?")}</b>`);
   }).join("");
   return `<div class="atext">${out}${inItem ? "</span>" : ""}</div>`;
 }

@@ -19,6 +19,8 @@
   --phys: #d95926;
   --magic: #9085e9;
   --true: #199e70;
+  /* Ability text, in the game's tooltip colors: never used for charts, wins or losses. */
+  --t-ad: #ff9a4d; --t-ap: #b3a6ff; --t-hp: #6fdc7c; --t-shield: #c3cfde; --t-armor: #f2cf5b; --t-mr: #6ec8ff; --t-mana: #7aa9ff;
   --win-bg: rgba(57, 135, 229, 0.12);
   --loss-bg: rgba(230, 103, 103, 0.12);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -45,6 +47,7 @@
     --phys: #eb6834;
     --magic: #6250d6;
     --true: #1baf7a;
+    --t-ad: #b04f12; --t-ap: #5b45c9; --t-hp: #1f7533; --t-shield: #56657a; --t-armor: #866400; --t-mr: #11689e; --t-mana: #2a59bd;
     --win-bg: rgba(42, 120, 214, 0.08);
     --loss-bg: rgba(227, 73, 72, 0.08);
     --shadow: 0 12px 32px rgba(30, 40, 60, 0.16);
@@ -423,10 +426,9 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .atext .li { display: block; padding-left: 14px; }
 .atext .li::before { content: "•"; margin-left: -12px; margin-right: 6px; color: var(--muted); }
 .atext small { font-size: 12px; }
-/* A colored underline carries the damage type; the text keeps its own color. */
-[class^="k-"] { text-decoration: underline 2px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
-.k-phys { text-decoration-color: var(--phys); } .k-magic { text-decoration-color: var(--magic); } .k-true { text-decoration-color: var(--true); }
-.k-heal, .k-shield { text-decoration-color: var(--bar); }
+/* Damage types and stats in ability texts, colored as in the game. */
+.t-ad { color: var(--t-ad); } .t-ap { color: var(--t-ap); } .t-hp { color: var(--t-hp); } .t-shield { color: var(--t-shield); }
+.t-armor { color: var(--t-armor); } .t-mr { color: var(--t-mr); } .t-mana { color: var(--t-mana); } .t-true { color: var(--text); font-weight: 600; }
 .b-phys { background: var(--phys); } .b-magic { background: var(--magic); } .b-true { background: var(--true); } .b-heal, .b-shield { background: var(--bar); }
 
 /* ---------- calculator ---------- */

@@ -18,7 +18,7 @@ League of Legends stats site on Cloudflare's free tier (Worker + D1 + one Durabl
 - Preview with sample data (README, "Run locally"). Responses cache for 10 minutes on the server and 5 in the browser.
 
 ## Design
-- Lime is for branding and highlights only. Blue and red mean winning and losing. Text uses text colors, not chart colors.
+- Lime is for branding and highlights only. Blue and red mean winning and losing. Text uses text colors, not chart colors, except ability and item texts, which use the game's colors for damage types and stats (`--t-*`).
 - Dark by default with a light theme; check both, and phone width.
 - Keep the Riot disclaimer in the footer.
 - Queued work is in TODO.md.
