@@ -1,3 +1,4 @@
+XXX
 # Rift Stats
 
 A fast, ad-free League of Legends stats site that runs entirely on Cloudflare's free tier.
