@@ -458,6 +458,9 @@ function bootsCard(r, combo) {
 const withKeystone = (ks) => `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>`;
 
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
+/** A game count in little space: 840, 1.2k, 12k. */
+const gameCount = (n) => `<span class="sr-only">, </span>${n < 1000 ? num(n) : n < 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : `${Math.round(n / 1000)}k`}<span class="sr-only"> games</span>`;
+
 function itemTree(path, keystone) {
   const WIDTH = [3, 2, 1, 1, 1, 1]; // branches shown after each step
   const merged = {};
@@ -478,10 +481,10 @@ function itemTree(path, keystone) {
   const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
     const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
     return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
-      ${itemImg(x.id)}<span><b>${share(x.g, parentGames)}</b>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+      ${itemImg(x.id)}<span><span class="pg"><b>${share(x.g, parentGames)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
   };
   return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
-    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary runes" : ""}. Pick rate is how often an item follows the one before it.</p>`;
+    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary runes" : ""}. Each item shows how often it follows the one before it, its games, and its win rate.</p>`;
 }
 
 /** Which skill is taken at each level: the share of games per skill, most common one filled in. */
@@ -533,7 +536,12 @@ function comboRows(r, pick) {
   const chosen = combos.find((x) => x.k === pick.combo) || combos[0];
   const shown = pick.all ? combos : listed(combos, games), rest = combos.length - shown.length;
   const runeName = (id) => esc(dd.runes[id]?.name || id);
-  const small = (id) => `<span title="${runeName(id)}">${runeImg(id, "icon sm")}</span>`;
+  const small = (id) => `<span data-tip="${runeName(id)}">${runeImg(id, "icon sm")}</span>`;
+  // Pages are recorded without shards, so every row shows the role's most common ones.
+  const shards = SHARD_ROWS.map(([label, ids], slot) => {
+    const best = ids.map((id) => [id, r.sh?.[`${slot}:${id}`]?.[0] || 0]).sort((a, b) => b[1] - a[1])[0];
+    return best[1] ? `<span class="shard" data-tip="${esc(SHARDS[best[0]][0])}\n${label} shard, most common for this role">${shardImg(best[0])}</span>` : "";
+  }).join("");
   const items = (x) => {
     const steps = mainPath(r.path, x.keystone), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="Plain boots in ${share(boots.plain.g, boots.n)} of games, at ${avgMin(boots.plain)} on average">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
@@ -542,15 +550,15 @@ function comboRows(r, pick) {
       const isBoots = dd.items[s.id]?.boots;
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
-      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots && boots.done.g ? `\nFinished at ${avgMin(boots.done)} on average` : ""}">${itemImg(s.id)}<b>${share(s.g, s.from)}</b>
+      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots && boots.done.g ? `\nFinished at ${avgMin(boots.done)} on average` : ""}">${itemImg(s.id)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
     }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
-  return `<div class="combos"><div class="combo colhead"><span>Keystone and runes</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two</span></div>${shown.map((x) => `
+  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two</span></div>${shown.map((x) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
-        <span class="page">${runeImg(x.keystone, "icon key")}<span class="rest"><span>${x.page[0].slice(1).map(small).join("")}</span><span>${x.page[1].map(small).join("")}</span></span><span class="n">${runeName(x.keystone)}<small>+ ${x.page[1].map(runeName).join(", ")}</small></span></span>
+        <span class="page"><span data-tip="${runeName(x.keystone)}">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map(small).join("")}</span><span>${x.page[1].map(small).join("")}</span></span><span class="shards">${shards}</span></span>
         <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span></button>`).join("")}</div>
-    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page. Item order and boots count every game with that keystone. Choose a row for its details below.
+    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page, with the role's most common shards. Hover an icon for its name. Item order and boots count every game with that keystone. Choose a row for its details below.
       ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
 }
 

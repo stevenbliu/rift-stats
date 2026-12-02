@@ -274,8 +274,14 @@ describe("champion page", () => {
 
   it("shows keystones with their secondary runes, and the details of the chosen one", async () => {
     const page = await open("#/champion/Ahri");
-    const rows = () => page.querySelectorAll("button.combo").map((b) => `${b.querySelector(".n")!.textContent} ${b.querySelector("b")!.textContent} ${b.querySelector(".wrp")!.textContent}`);
-    expect(rows()).toEqual(["Rune 8001+ Rune 8111, Rune 8121 89% 53%", "Rune 8102+ Rune 8011, Rune 8021 11% 60%"]); // 40 and 5 pages
+    // Each icon is named on hover; shards are the role's most common.
+    const tips = (b: El) => b.querySelectorAll(".page [data-tip]").map((x) => x.dataset.tip.split("\n")[0]).join(", ");
+    const rows = () => page.querySelectorAll("button.combo").map((b) => `${tips(b)} ${b.querySelector("b")!.textContent} ${b.querySelector(".wrp")!.textContent}`);
+    const shards = "Adaptive force, Adaptive force, Health";
+    expect(rows()).toEqual([
+      `Rune 8001, Rune 8011, Rune 8021, Rune 8031, Rune 8111, Rune 8121, ${shards} 89% 53%`,
+      `Rune 8102, Rune 8111, Rune 8121, Rune 8131, Rune 8011, Rune 8021, ${shards} 11% 60%`,
+    ]); // 40 and 5 pages
     const rune = (id: number) => page.querySelectorAll("#runes .rune").find((x) => x.querySelectorAll("img").some((i) => i.getAttribute("title") === `Rune ${id}`))?.textContent;
     expect(rune(8011)).toBe("100%53%"); // of the 40, not of every game
     expect(rune(8012)).toBe("0%–");
@@ -317,8 +323,9 @@ describe("champion page", () => {
     const steps = (combo: string) => page.querySelectorAll(`button[data-combo="${combo}"] .step`).map((x) =>
       `${x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ")} ${x.textContent.replace(/\s+/g, " ").trim()}`.trim());
     // Plain boots at 2-3 or 4-5 minutes; finished boots at 8-9 or 14-15.
-    expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100% 13 min", "3031 1038 1037 67%", "3072 45% at once"]);
-    expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%"]);
+    // Pick rate, games, win rate.
+    expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
+    expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%, 8 games50%"]);
     expect($(page, "#boots").textContent.replace(/\s+/g, " ")).toMatch(/Plain boots4 min100%.*before the 1st item9 min25%.*after the 1st item15 min50%.*Never finished25%/);
   });
 
