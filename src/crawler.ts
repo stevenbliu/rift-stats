@@ -35,7 +35,8 @@ const FLUSH_RETRY_MS = 5 * 60_000;
 const MAX_MATCH_ATTEMPTS = 5; // give up on a match Riot keeps failing to return
 const MATCH_RETRY_MS = 5 * 60_000; // times the number of tries so far
 const MAX_FAILURES_PER_TICK = 3; // per region; more than this and Riot is probably having trouble
-const MAX_MASTERS = 3000; // per server, highest LP first
+const MAX_MASTERS = 6000; // per server, highest LP first (about 100 bytes each in crawl_state)
+const MAX_STATE_BYTES = 1_500_000; // a crawl_state row; D1 refuses values over 2 MB
 const CLEARS_PER_CHAMP = 300; // per server and patch; champions with enough don't need more timelines
 const BUILDS_PER_CHAMP = 300; // and as many again from experienced players
 const MAX_WAITING = 1000; // matches per server remembered for their timeline, about 2 KB each
@@ -316,13 +317,13 @@ export class CrawlEngine {
         for (const id of s.seen[day]) s.seenSet.delete(id);
         delete s.seen[day];
       }
-      const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
+      const data = stateText(s);
       stmts.push(
         db.prepare(
           `INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(platform) DO UPDATE SET data = excluded.data, players = excluded.players,
              queued = excluded.queued, saved_at = excluded.saved_at, last_match_at = excluded.last_match_at`,
-        ).bind(s.platform, JSON.stringify(saved), s.ladder.length, s.queue.length, now, s.lastMatchAt),
+        ).bind(s.platform, data, s.ladder.length, s.queue.length, now, s.lastMatchAt),
       );
     }
     if (this.latestPatch && servers.some((s) => s.buffer.has(this.latestPatch!))) {
@@ -648,6 +649,22 @@ function getOrAdd<K, V>(map: Map<K, V>, key: K, make: () => V): V {
 
 const bufferOf = (s: Server, patch: string) =>
   getOrAdd(s.buffer, patch, () => ({ champs: new Map<number, ChampData>(), summary: { cells: {}, totals: {} } as Summary }));
+
+/**
+ * A server's progress as saved. If it would be too big for a row, the lowest Masters are let go (the ladder is sorted
+ * best first) until it fits: the next ladder refresh brings back as many as there's room for.
+ */
+export function stateText(s: Saved, limit = MAX_STATE_BYTES): string {
+  for (;;) {
+    const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
+    const text = JSON.stringify(saved);
+    const masters = s.ladder.filter((p) => p[1] === 0).length;
+    if (text.length <= limit || !masters) return text;
+    const over = Math.ceil((text.length - limit) / 90) + 50; // ladder entries are about 100 bytes
+    s.ladder = s.ladder.slice(0, s.ladder.length - Math.min(masters, over));
+    console.warn(`crawl state too big: ${text.length} bytes; following ${s.ladder.length} players`);
+  }
+}
 
 /** How much a match's timeline would add: more for champions with little recorded, 0 when all have enough. */
 function need(s: Server, w: Waiting): number {

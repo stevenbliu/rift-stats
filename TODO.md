@@ -52,6 +52,7 @@ Pushed 2026-12-02 02:28 UTC, but Workers Builds left it "queued" and never built
 - [ ] Once live: open `#/crawler` and check it shows the six servers, a moving feed and sensible counts (it has only run on made-up data). Check the champion page's Builds and an ability text on the real site.
 - [ ] After a day live: per-keystone stats make each champion row about 41% bigger (5.2 → 7.3 MB per patch on sample data) and a save's re-encoding about 30% slower. Check a save's CPU time and that it stays under the limit.
 - [ ] After a day live: check Durable Object requests in the Cloudflare dashboard. The crawler uses about 10.8k of the 100k a day; watching `#/crawler` adds at most about 8.6k a day per Worker instance.
+- [ ] After a day with 6,000 Masters (from 3,000; on 2026-12-02 EUW, NA, EUNE and BR sat idle with everyone visited): check the `crawl_state` row sizes (0.53–0.60 MB before; expect about 1.1 MB, and a "crawl state too big" warning in the logs means the 1.5 MB guard dropped Masters), matches a day on the idle servers, and the Americas and Europe calls on `#/crawler`. KR is already at its full 80 calls, so it gains little.
 - [ ] Stat columns only count games from 2026-12-02 on: rows with fewer than 10 games show "–" until enough come in.
 - [ ] Builds rows show the role's most common shards on every row, because rune pages are recorded without shards. Record shards with each page if a row's own shards turn out to matter.
 

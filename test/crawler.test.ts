@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CrawlEngine } from "../src/crawler";
+import { CrawlEngine, stateText } from "../src/crawler";
 import { handleApi } from "../src/api";
 import { Converter } from "../src/convert";
 import type { Env } from "../src/env";
@@ -223,13 +223,28 @@ describe("crawler", () => {
     expect(visited().slice(6)).toEqual(["c1", "c2", "g1"]);
   });
 
-  it("follows the top 3,000 Masters", async () => {
-    const entries = Array.from({ length: 3500 }, (_, i) => ({ puuid: `m${i}`, leaguePoints: i }));
+  it("follows the top 6,000 Masters", async () => {
+    const entries = Array.from({ length: 6500 }, (_, i) => ({ puuid: `m${i}`, leaguePoints: i }));
     vi.stubGlobal("fetch", async (url: string) => (url.includes("/masterleagues/") ? new Response(JSON.stringify({ entries })) : idle(url)));
     await new CrawlEngine(env).tick(T);
     const masters = state().ladder.filter((p: any) => p[1] === 0);
-    expect(masters).toHaveLength(3000);
-    expect(masters[0][2]).toBe(3499);
+    expect(masters).toHaveLength(6000);
+    expect(masters[0][2]).toBe(6499);
+  });
+
+  it("lets the lowest Masters go when the saved state would be too big for a row", () => {
+    const puuid = (i: number) => `${i}`.padStart(78, "p");
+    const ladder = [[puuid(0), 2, 900, 0], ...Array.from({ length: 2000 }, (_, i) => [puuid(i + 1), 0, 2000 - i, 0])] as any;
+    const s = { ladder, apexAt: 0, masterAt: 0, queue: [], seen: {}, clears: { patch: "", n: {} }, builds: { patch: "", n: {} } };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const text = stateText(s, 100_000);
+    expect(text.length).toBeLessThanOrEqual(100_000);
+    expect(s.ladder.length).toBeGreaterThan(800); // only as many as needed went
+    expect(JSON.parse(text).ladder[0][1]).toBe(2); // the Challenger stays, the lowest Masters go
+    expect(s.ladder.at(-1)[2]).toBe(2000 - (s.ladder.length - 2));
+    expect(stateText(s, 100_000)).toBe(text); // fits now: nothing more goes
+    expect(stateText({ ...s, ladder: [] }, 10)).toContain("ladder"); // nothing left to drop: saved as it is
+    warn.mockRestore();
   });
 
   it("only asks for games since the last visit", async () => {
