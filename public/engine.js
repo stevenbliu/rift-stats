@@ -422,6 +422,8 @@ export function plainTarget(t, hpPct = 100) {
  *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
  *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
  *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
+ *   needs: { E: { stacks: 4, from: { A: 1, W: 2 } } } the ability waits until the caster's attacks (A) and casts put that
+ *     many stacks on the target, and spends them (Sejuani's frost; NEEDS in labels.js). In an opening it is skipped.
  *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
  *     for seconds; while marked, the abilities in more deal that fraction more, and those in cd are ready again after
  *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
@@ -688,6 +690,9 @@ export function simulate(s) {
   const rampOf = (slot) => { const r = sim.state[`ramp${slot}`]; return r && sim.t < r.until - 1e-9 ? r.n : 0; };
   const cdOf = (c) => (c.fixed ? c.cd : cooldown(Math.max(0, c.cd - (s.ramps?.[c.key]?.less ?? 0) * rampOf(c.key)), hasteFor(sim.me, c.key)));
   /** When c can be cast again. last[key]: the last cast's time, or with charges the times each spent charge is back. */
+  const stacked = (key) => !s.needs?.[key] || (sim.state[`need${key}`] ?? 0) >= s.needs[key].stacks - 1e-9;
+  /** Stacks the attacks and casts put on the target for abilities that need them. */
+  const gain = (from) => { for (const [k, n] of Object.entries(s.needs ?? {})) if (n.from?.[from]) sim.state[`need${k}`] = (sim.state[`need${k}`] ?? 0) + n.from[from]; };
   const readyAt = (c, last) => {
     const l = last[c.key];
     if (l === undefined) return 0;
@@ -696,6 +701,7 @@ export function simulate(s) {
   };
   /** Cast c at t: a charge refreshes after the one before it. Abilities it resets are ready again. */
   const spend = (c, last, t) => {
+    if (s.needs?.[c.key]) sim.state[`need${c.key}`] = 0;
     for (const k of s.resets?.[c.key] ?? []) delete last[k];
     if (!c.charges) {
       last[c.key] = t;
@@ -719,19 +725,19 @@ export function simulate(s) {
       sim.action = "";
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
-      const t = sim.t, ready = later.find((c) => mine(c) && at(c) <= t + 1e-9);
+      const t = sim.t, ready = later.find((c) => mine(c) && at(c) <= t + 1e-9 && stacked(c.key));
       const other = !ready && swap && at(swap) <= t + 1e-9 && later.some((c) => !mine(c) && at(c) <= t + 1e-9);
       if (other) { sim.action = swap.key; spend(swap, last, t); cast(swap.key, swap.held, seconds); form = 1 - form; }
       else if (ready) {
-        sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds);
+        sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
       }
       else if (attacks && next <= t + 1e-9) {
         sim.action = "A";
-        attack();
+        attack(); gain("A");
         next = sim.t;
         sim.t = t + (next - t) / 5;
-      } else sim.t = Math.min(t + 0.25, seconds, ...later.filter(mine).map(at), ...(swap ? [Math.max(at(swap), Math.min(...later.filter((c) => !mine(c)).map(at)))] : []), ...(attacks ? [next] : []));
+      } else sim.t = Math.min(t + 0.25, seconds, ...later.filter((c) => mine(c) && stacked(c.key)).map(at), ...(swap ? [Math.max(at(swap), Math.min(...later.filter((c) => !mine(c)).map(at)))] : []), ...(attacks ? [next] : []));
     }
     if (sim.died === undefined) for (const f of effects) f.rule.tick?.(sim, f);
   };
@@ -744,7 +750,7 @@ export function simulate(s) {
       if (a === "A") {
         sim.t = Math.max(sim.t, seed.next);
         const t = sim.t;
-        attack();
+        attack(); gain("A");
         seed.next = sim.t;
         sim.t = t + (seed.next - t) / 5;
         continue;
@@ -757,9 +763,10 @@ export function simulate(s) {
         if (spec) cast(a, null, seconds, { spec, n }); else sim.t += 0.25;
         continue;
       }
+      if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it
       if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
       if (c?.swap) seed.form = 1 - seed.form;
-      cast(a, c?.held, seconds);
+      cast(a, c?.held, seconds); gain(a);
     }
     return seed;
   };

@@ -142,6 +142,53 @@ describe("charges", () => {
   });
 });
 
+describe("abilities that wait for what they need", () => {
+  const part = { type: "true", terms: [{ e: 100, scale: 1 }], on: "cast", times: 1 };
+  const play = (opening?: string[], casts: any[] = [{ key: "E", cd: 1.5, fixed: true }]) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { W: 1, E: 1 }, parts: { E: [part], W: [] }, onHit: {},
+    opening, fight: { seconds: 14, attack: true, casts }, endless: true, needs: { E: { stacks: 4, from: { A: 1, W: 2 } } },
+  }).hits.filter((h: any) => h.action === "E").map((h: any) => +h.t.toFixed(3));
+
+  it("waits for four attacks, then spends the stacks", () => {
+    // Attacks every 1/0.6 s from 0; the 4th lands at 5, and E goes out once the attack's fifth (1/3 s) is over: 5.333.
+    // Four more (6.667 ... 11.667) and E again at 12.
+    expect(play()).toEqual([5.333, 12]);
+  });
+
+  it("a W puts two stacks on, so W and two attacks are enough", () => {
+    // W at 0 (two stacks, a quarter second), attacks at 0.25 and 1.917: E at 1.917 + 1/3.
+    expect(play(undefined, [{ key: "W", cd: 30, fixed: true }, { key: "E", cd: 1.5, fixed: true }])[0]).toBeCloseTo(2.25, 3);
+  });
+
+  it("an opening skips it while the stacks aren't there", () => {
+    expect(play(["E", "A"])).toEqual([5.333, 12]);
+  });
+
+  const prep = (id: string, ranks: any) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks }, data);
+
+  it("Bel'Veth never casts R in a 1v1 (no Void Coral), but her attacks keep R's true damage", () => {
+    const b = prep("Belveth", { Q: 5, W: 1, E: 2, R: 1 });
+    expect(b.casts.map((c: any) => c.key)).not.toContain("R");
+    expect(b.opening).not.toContain("R");
+    const r = D.duel(b, prep("Graves", { Q: 5, W: 1, E: 2, R: 1 }), data);
+    expect(r.log.some((e: any) => e.who === 0 && e.key === "R")).toBe(false);
+    expect(r.log.filter((e: any) => e.who === 0 && e.key === "A").length).toBeGreaterThan(0);
+  });
+
+  it("Sejuani casts E only after four frost stacks: Q AA W AA E in her combo, then every four attacks or W + two", () => {
+    const s = prep("Sejuani", { Q: 1, W: 5, E: 3, R: 1 });
+    expect(s.needs).toEqual({ E: { stacks: 4, from: { A: 1, W: 2 } } });
+    const t = E.simulate({
+      build: s.build, data, target: { ...s.me, kind: "champion" }, ranks: s.ranks, parts: s.parts, onHit: s.onHit,
+      opening: s.opening, recasts: s.recasts, fight: { seconds: 30, attack: true, casts: s.casts }, endless: true, needs: s.needs,
+    }).casts ?? [];
+    const es = t.filter((c: any) => c.key === "E").length;
+    expect(es).toBeGreaterThan(0);
+    expect(es).toBeLessThan(12); // cast every 1.5 s it was about 20
+  });
+});
+
 describe("recasts", () => {
   // True damage, so the numbers are the parts' own.
   const part = (n: number) => ({ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 });

@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -110,14 +110,15 @@ export function prepare(side, data) {
   // Form swappers: each R in the combo swaps form, and Q, W and E then mean the other form's ("Q2") where it has one.
   // After the combo R swaps back and forth: Q, W and E are the first form's, Q2, W2 and E2 the other's.
   let other = false;
+  const needs = side.needs ?? NEEDS[champ.id] ?? {};
   const has = (k) => abilities.some((a) => a.key === k);
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).map((k) => {
     if (form && k === "R") { other = !other; return k; }
     return form && other && ["Q", "W", "E"].includes(k) && has(`${k}2`) ? `${k}2` : k;
-  }).filter((k) => k === "A" || ranks[k] > 0) : [];
+  }).filter((k) => k === "A" || (ranks[k] > 0 && !needs[k]?.never)) : [];
   const castKeys = form ? ["Q", "W", "E", "Q2", "W2", "E2", "R"] : ["Q", "W", "E", "R"];
   const formOf = (k) => (!form || k === "R" ? {} : { form: k.endsWith("2") ? 1 : 0 });
-  const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0).flatMap((a) => {
+  const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
     return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true }) }] : [];
@@ -138,7 +139,7 @@ export function prepare(side, data) {
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
-  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -194,7 +195,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, mark: X.mark,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, needs: X.needs, mark: X.mark,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

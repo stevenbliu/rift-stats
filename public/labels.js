@@ -78,6 +78,17 @@ export const MARKS = {
   Nidalee: { by: ["Q", "W"], seconds: 4, more: { Q2: 30 }, cd: { W2: "spell.aspectofthecougar:pouncecooldown" } },
 };
 
+/**
+ * Duels only: what an ability waits for (engine `needs`). never: not cast in a 1v1 (Bel'Veth R's active eats Void Coral,
+ * which only a champion or epic monster takedown leaves; its passive true damage on attacks still counts). stacks: cast
+ * once the caster's attacks (A) and casts put that many on the target, spending them (Sejuani E: four frost stacks,
+ * one an attack and one for each of W's two swings).
+ */
+export const NEEDS = {
+  Belveth: { R: { never: true } },
+  Sejuani: { E: { stacks: 4, from: { A: 1, W: 2 } } },
+};
+
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
 export const RANKED_BY_R = { Nidalee: ["Q2", "W2", "E2"] };
 

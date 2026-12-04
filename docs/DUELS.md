@@ -239,12 +239,20 @@ All from what the site already collects, per champion, role and patch, for the c
   6/5.5/5/4.5/4, 16/14.5/13/11.5/10, 10 s; he fought with R and attacks only) and Karthus Q (two charges, 1 s; he
   never cast it). Vi E's refresh is the files' 12/11/10/9/8 s, not the wiki's 14/12.5/11/9.5/8. Jayce W and Master
   Yi W have no cooldown in the files (Data Dragon's 10 s is used). Left as is: Zyra W and Ivern W (nothing in a duel),
-  Talon E and Vi W (0 s, no damage cast). Suspect, queued: Bel'Veth R (1 s, needs void coral) and Sejuani E (1.5 s,
-  needs her passive's frost stacks) are cast nearly every second; Karthus E (0.5 s toggle aura) and Shyvana R (fury,
+  Talon E and Vi W (0 s, no damage cast). Bel'Veth R (1 s, needs Void Coral) and Sejuani E (1.5 s, needs
+  four frost stacks) were cast nearly every second: fixed 2026-12-04 in `NEEDS` (below). Karthus E (0.5 s toggle aura) and Shyvana R (fury,
   0 s) are dropped. Live Master+ data after (`duel-gaps.mjs 0 Rengar Karthus Vi`), fights won: Karthus 0% everywhere
   to 14-31% (93% vs Taliyah), real 43-60%; Rengar vs Lee 6 to 16, Hecarim 10 to 21, Jarvan 13 to 23, Wukong 13 to 26,
   Graves 27 to 31 (real 45-55%); Vi unchanged within a point. Rengar's passive (bush leap, Ferocity's empowered casts)
   is still missing.
+- **Abilities that wait for what they need (2026-12-04, `NEEDS` in labels.js, engine `needs`).** Bel'Veth R's active
+  eats Void Coral, which only a champion or epic monster takedown leaves, so in a 1v1 it is never cast (opening and
+  fight); its passive true damage on attacks still counts. Lavender stacks (her passive attack speed from takedowns)
+  are still not counted. Sejuani E needs four frost stacks: one an attack, two from W (both swings apply them, per its
+  text); her combo Q AA W AA E reaches four, and an opening skips an E cast early. Level 9, no items, ranks Q5 W1 E2
+  R1 (Sejuani Q1 W5 E3): Sejuani's E went from 18 casts in 30 s to 9; Bel'Veth vs Graves from a win with 326 left to
+  a loss (Graves 732 left), vs Lee Sin from 601 left to a loss (559); Sejuani still beats Lee (743 to 376 left) and
+  Graves (485 to 245). Not compared with real win rates yet.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

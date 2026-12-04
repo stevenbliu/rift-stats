@@ -12,7 +12,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Bel'Veth R and Sejuani E wait for what they need** (void coral, four frost stacks; cast every 1-1.5 s now); done when each waits and a test covers it.
 - [ ] **Karthus E's aura and Shyvana's dragon form** (0.5 s toggle and fury, dropped now); done when each deals its damage in a duel or is marked not modeled, with a test.
 - [ ] **Rengar's Ferocity** (empowered Q/W/E at 4 stacks, bush leap opening); done when a test shows an empowered cast.
 - [ ] **Time the other junglers' buffs** (Viego E, Wukong E, Rek'Sai Q, Kindred Q, Vi W... listed in DUELS.md) with `cast`/`hits`; done when each has its seconds from the text and a test covers two.
@@ -20,6 +19,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 - [ ] **Why Kha'Zix beats Rengar and Viego beats Hecarim** (79% and 69% of fights vs 45% and 44% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Bel'Veth's Lavender stacks** (permanent attack speed from takedowns by the minute; she starts every duel at 0 now); done when a test shows them at minute 10.
 - [ ] **Lee Sin Q2 grows with missing health** (to double at low health); done when a test shows it against a hurt target.
 
 ### Code health

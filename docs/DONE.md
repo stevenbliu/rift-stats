@@ -2,6 +2,7 @@
 
 One line per finished queue item, newest first.
 
+- 2026-12-04: InvadeOrNot: Bel'Veth never casts R in a 1v1 (no Void Coral) and Sejuani's E waits for four frost stacks (`NEEDS`).
 - 2026-12-04: InvadeOrNot Hecarim: W's armor, magic resist and 25% healing for 4 s, Q's stacks (shorter cooldown, more damage), in duels.
 - 2026-12-04: InvadeOrNot Smite (40 true damage once it reaches champions) and pets: Scorchclaw burn, Mosstomper shield, Gustwalker does nothing in range.
 - 2026-12-04: InvadeOrNot silences hold casts but not attacks, roots do nothing in range, shields end at their stated length (2.5 s otherwise).
