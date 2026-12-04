@@ -475,6 +475,25 @@ describe("the game data", () => {
       expect(E.partsOf(a).length, `${id} ${slot}`).toBeGreaterThan(Math.max(...Object.keys(l).map(Number)));
     }
   });
+  it("counts parts by a number of the ability and grows them with missing health (Naafiri)", () => {
+    const a = keyed(champs.find((c) => c.id === "Naafiri"));
+    const parts = (k: string) => E.partsOf(a.find((y: any) => y.key === k), LABELS.Naafiri);
+    const at = (level: number, missing = 0, bonus = 0) => ({ rank: 1, level, me: { ad: { total: 60 + bonus, base: 60, bonus } }, target: { hp: { total: 1000 }, missingHp: missing }, melee: true, buffs: {} });
+    // Packmates: 10 to 20 by level (+4% bonus AD) each, 2 of them until 9, 3 from 9, 5 from 15; on every attack.
+    const pack = parts("P")[0];
+    expect(pack).toMatchObject({ on: "attack", times: 1 });
+    expect(E.partAmount(pack, at(1))).toBeCloseTo(2 * 10, 6);
+    expect(E.partAmount(pack, at(9))).toBeCloseTo(3 * (10 + (10 * 8) / 17), 6);
+    expect(E.partAmount(pack, at(15, 0, 100))).toBeCloseTo(5 * (10 + (10 * 14) / 17 + 4), 6);
+    // Q's recast: rank 1 minimum 30 (+40% bonus AD), up to double with missing health; the maximum isn't added on top.
+    const q = parts("Q");
+    expect(E.partAmount(q[2], at(5))).toBeCloseTo(30, 6);
+    expect(E.partAmount(q[2], at(5, 500))).toBeCloseTo(45, 6);
+    expect(E.partAmount(q[2], at(5, 1000, 50))).toBeCloseTo(2 * (30 + 20), 6);
+    expect(q[3].times).toBe(0);
+    // R's shield comes only with the recast after a takedown.
+    expect(parts("R").find((p: any) => p.type === "shield").times).toBe(0);
+  });
   it("gives every item and rune effects without missing numbers, on every kind of target", () => {
     const c = champs.find((y) => y.id === "Ezreal"), parts = Object.fromEntries(c.abilities.map((a: any) => [a.slot, E.partsOf(a)]));
     for (const [table, key] of [[items, "items"], [runes, "runes"]] as [any, string][]) for (const id of Object.keys(table).map(Number)) for (const kind of ["champion", "epic", "minion"]) for (const all of [0, 1]) {

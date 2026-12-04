@@ -12,13 +12,13 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Why Lee Sin beats Naafiri and Qiyana** (73% of fights each vs 49-51% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Jayce's hammer stance armor and magic resist** (R's text; only while in hammer form, his opening form); done when a test shows them on and off with the swaps.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 - [ ] **Why Kha'Zix beats Rengar and Viego beats Hecarim** (79% and 69% of fights vs 45% and 44% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Naafiri's W** (22% AD for 5 s, 2 more Packmates, 1 s untargetable) and Prey Drive (+30% Packmate hit after an ability); done when a test shows both in a duel.
 - [ ] **Bel'Veth's Lavender stacks** (permanent attack speed from takedowns by the minute; she starts every duel at 0 now); done when a test shows them at minute 10.
-- [ ] **Lee Sin Q2 grows with missing health** (to double at low health); done when a test shows it against a hurt target.
+- [ ] **Lee Sin Q2 grows with missing health** (to double at low health; the `grow` label does it); done when a test shows it against a hurt target.
 - [ ] **Shyvana's dragon form** (R needs a full fury bar; bonus health and dragon E/W after); done when the fury bar is from the game files and a test shows her swap.
 - [ ] **Why Rengar still loses 61-84% of fights** (real 45-55% of games; empowered Q attack speed, W heal, Bonetooth, R leap are out); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.

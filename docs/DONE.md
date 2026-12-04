@@ -32,3 +32,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Rengar's Ferocity (`EMPOWER`): every fourth Q/W/E is empowered, starting from 1 for the bush leap; Rengar gains 3-6 points of fights won vs Talon, Kha'Zix, Qiyana and Jarvan.
 - 2026-12-04: InvadeOrNot: 15 buffs of 12 junglers now start when cast, for their text's seconds (Kindred, Wukong, Rek'Sai, Viego, Briar, Jarvan IV, Karthus, Master Yi, Nidalee, Rengar, Sion, Udyr); they counted for nothing in duels before.
 - 2026-12-04: InvadeOrNot: Jayce's swaps and Hyper Charge: swapping back casts Mercury Hammer's damage, the cannon swap shreds, Hyper Charge is three capped-speed attacks, no hammer E in cannon form; Lee Sin vs Jayce 79% of fights to 66% (real 52%).
+- 2026-12-04: InvadeOrNot: Naafiri's Packmates hit with each of her attacks (2-5 by level), R's takedown shield off, Q's recast grows with missing health (`count`, `grow` labels); Lee vs Naafiri 73% of fights to 69% (real 49%).

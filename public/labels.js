@@ -295,6 +295,9 @@ export const LABELS = {
   MasterYi: { P: { 0: nth(4) }, E: { 0: everyAttack } },
   Mel: { P: { 0: off, 1: { ...next(), times: 3 } }, Q: { 0: off, 1: off, 2: { times: 1 } } },
   MissFortune: { P: { 0: once }, R: { 0: off } },
+  // Packmates attack with her, at her attack speed, one hit each (2 to 5 by level); R's shield needs a takedown recast; Q's
+  // recast grows from its minimum to double with missing health (its maximum isn't damage on top).
+  Naafiri: { P: { 0: { ...everyAttack, count: "packmatecap" } }, Q: { 2: { grow: 1 }, 3: off }, R: { 2: off } },
   Nautilus: { R: { 1: off } },
   Neeko: { Q: { 1: { times: 2 } } },
   Nunu: { Q: { 0: off, 1: off, 2: { times: 1 }, 3: { times: 1 } }, E: { 0: { times: 9 } }, R: { 1: { times: 1 } } },

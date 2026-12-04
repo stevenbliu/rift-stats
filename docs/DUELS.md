@@ -305,6 +305,18 @@ All from what the site already collects, per champion, role and patch, for the c
   buffs before this), Naafiri 73/49, Qiyana 73/51. What is left for Jayce: his 500-unit cannon range (every fight
   starts and stays in range, so poke and kiting count for nothing), the hammer stance's armor and magic resist (queued),
   hammer W's mana, the gated Shock Blast (1.4x; his combo casts the gate after the blast), and the swap's move speed.
+- **Lee Sin vs Naafiri (2026-12-04).** Lee won 73% of fights vs 49% of games. Naafiri's Packmates dealt nothing, R's
+  shield (only on the recast after a takedown) came with every cast, and Q's recast dealt both its minimum and maximum.
+  Now (labels `count` and `grow`, engine `partsOf`): each of her attacks adds one Packmate hit per Packmate (the files'
+  10-20 +4% bonus AD; 2 Packmates, 3 at 9, 4 at 12, 5 at 15, the passive's cap; the wiki gives them her attack speed),
+  the shield is off, and Q's recast grows from its minimum to double with the target's missing health (exact with no
+  bonus AD; the files' maximum has 0.7 bonus AD instead of 0.8). Level 6, no items, both Q3 W1 E1 R1, even start: Lee
+  wins with 166 left (179 before). Live Master+ data (`duel-gaps.mjs 0 Naafiri`), Naafiri's fights won before/after vs
+  games won: Lee 27/31 (51), Jarvan 31/30 (53), Viego 36/30 (49), Kha'Zix 44/39 (54), Nidalee 40/36 (47), Graves 43/44
+  (49), Talon 57/47 (45), Qiyana 54/49 (50); mean gap 12.3 to 11.9 points. Still missing, all on her side: W (22% AD and
+  move speed for 5 s, 1 s untargetable, 2 more Packmates for the last 3.75 s; AD on a timer isn't supported), Prey Drive
+  (Packmates' next attack after an ability +30%, up to 3 stored), Packmates attacking while she casts, R's Packmate
+  dash damage (10% of R's each), and Packmates' own health (Lee's E and R can kill them).
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

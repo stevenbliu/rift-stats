@@ -247,7 +247,14 @@ export function partsOf(ability, labels = {}) {
   });
   parts.push(...most);
   const label = labels?.[ability.key ?? ability.slot] ?? {};
-  return parts.map((p, i) => ({ ...p, ...label[i] }));
+  // count: the part comes that many times over, from one of the ability's numbers (Naafiri's Packmates by level).
+  // grow: the part grows with the target's missing health, by that fraction more at none left (1: to double).
+  return parts.map((p, i) => {
+    const { count, grow, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
+    let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
+    if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
+    return { ...p, ...l, terms };
+  });
 }
 
 /** Whether an ability applies on-hit effects, from its wording. */
