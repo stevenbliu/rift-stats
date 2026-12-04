@@ -676,6 +676,15 @@ describe("guards and ramps (Hecarim)", () => {
     expect(hits.slice(0, 4)).toEqual([HIT_A, HIT_A * 130 / 150, HIT_A * 130 / 150, HIT_A].map((v) => expect.closeTo(v, 6)));
   });
 
+  it("a guard's damage reduction takes its share off the hits that land while it lasts", () => {
+    // B casts W at 0 for 50% less damage over 4 s. A's hits at 0 (before the guard: A first on ties), 1.667, 3.333
+    // and 5: the middle two halved.
+    const B = side(champ("B", 100, [plainW]), { guards: { W: { cut: 50, seconds: 4 } } });
+    const r = D.duel(side(champ("A", 60)), B, made);
+    const hits = r.log.filter((e: any) => e.who === 0 && e.kind === "hit").map((e: any) => e.amount);
+    expect(hits.slice(0, 4)).toEqual([HIT_A, HIT_A / 2, HIT_A / 2, HIT_A].map((v) => expect.closeTo(v, 6)));
+  });
+
   it("a guard's leech heals a share of the caster's damage while it lasts", () => {
     // A casts W at 0 (half its damage back for 4 s), then attacks at 0.25, 1.917, 3.583 (healed) and 5.25 (not).
     // B's attack at 0 has taken 76.9 by then, so each healed hit gives back 23.1.
@@ -720,6 +729,11 @@ describe("guards and ramps (Hecarim)", () => {
   it("Rengar's W reads 50% of the last 1.5 s from the text", () => {
     const X = D.prepare({ champ: read("champions/Rengar"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
     expect(X.recovers.W).toEqual({ share: 0.5, window: 1.5 });
+  });
+
+  it("Bel'Veth's E reads 20% less damage and 20% life steal for 1.5 s at rank 1 (a percent share read as one)", () => {
+    const X = D.prepare({ champ: read("champions/Belveth"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    expect(X.guards.E).toEqual({ cut: expect.closeTo(0.2, 9), leech: expect.closeTo(0.2, 9), seconds: 1.5 });
   });
 
   it("Hecarim's W and Q read their numbers from the text", () => {

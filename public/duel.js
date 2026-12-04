@@ -142,10 +142,10 @@ export function prepare(side, data) {
     const x = { rank, level, me, target: {}, melee: me.melee };
     return [[slot, Object.fromEntries(Object.entries(spec).map(([k, token]) => {
       const v = typeof token === "number" ? null : a.nums[token];
-      return [k, typeof token === "number" ? token : v ? evaluate(v.e, x) * (v.x ?? 1) : 0];
+      return [k, typeof token === "number" ? token : v ? evaluate(v.e, x) * (v.x ?? (v.pct ? 100 : 1)) : 0]; // pct: a share shown as a percent
     }))]];
   }));
-  const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
+  const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100, ...(g.cut && { cut: g.cut / 100 }) } }), {});
   const hides = side.hides ?? named(HIDES[champ.id]);
   const recovers = Object.entries(side.recovers ?? named(RECOVERS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, share: (r.share ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
@@ -265,11 +265,11 @@ function timeline(X, Y, data, seconds) {
   // A form's own resists (Jayce's hammer): up before the fight (duel()), off at each swap away, on at each swap back.
   for (const [key, g] of Object.entries(X.guards)) if (g.stance) for (const c of r.casts) {
     if (c.key === "R" && !c.recast) events.push({ t: c.t, kind: "unguard", key, cast: true });
-    else if (c.key === key) events.push({ t: c.t, kind: "guard", key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: Infinity });
+    else if (c.key === key) events.push({ t: c.t, kind: "guard", key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, lasts: Infinity });
   }
   for (const c of r.casts) {
     const g = X.guards[c.key];
-    if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
+    if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, lasts: g.seconds ?? 0 });
     const hide = X.hides?.[c.key];
     if (hide?.seconds > 0 && !c.recast) events.push({ t: c.t, kind: "hide", key: c.key, cast: true, seconds: hide.seconds });
     const back = X.recovers?.[c.key];
@@ -300,7 +300,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
-      guards: Object.entries(X.guards).filter(([, g]) => g.stance).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, until: Infinity })),
+      guards: Object.entries(X.guards).filter(([, g]) => g.stance).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, until: Infinity })),
 
     };
   });
@@ -314,7 +314,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   /** The heal factor for side s at t: Ignite's cut. */
   const healing = (s, t) => (t < s.wounds ? 1 - IGNITE.cut : 1);
   /**
-   * n deals amount of type to the other side at t, through its guards' resists and its shields, and heals back what
+   * n deals amount of type to the other side at t, through its guards' resists, damage reduction and its shields, and heals back what
    * its own guards leech; true when that kills. Hits were worked out against the plain resists: the guard's bonus
    * rescales them, with n's penetration and reductions.
    */
@@ -328,6 +328,9 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       const plain = foe.X.me[k].total;
       amount *= mitigation(effectiveResist(plain + bonus, cut)) / mitigation(effectiveResist(plain, cut));
     }
+    // Damage reduction (Bel'Veth's E): a share off every type, true damage too.
+    const reduced = foe.guards.filter((g) => g.until > t).reduce((v, g) => v + (g.cut ?? 0), 0);
+    if (reduced > 0) amount *= Math.max(0, 1 - reduced);
     const leech = me.guards.filter((g) => g.until > t).reduce((v, g) => v + g.leech, 0);
     if (leech > 0 && me.dead === null) {
       const before = me.hp;
@@ -385,7 +388,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       me.hp = Math.min(me.X.me.hp.total, me.hp + taken * e.share * (1 + me.X.me.healsReceived.total) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "guard") {
-      me.guards.push({ key: e.key, armor: e.armor, mr: e.mr, leech: e.leech, until: t + e.lasts });
+      me.guards.push({ key: e.key, armor: e.armor, mr: e.mr, leech: e.leech, cut: e.cut, until: t + e.lasts });
       log.push({ t, who: n, kind: "guard", key: e.key, amount: e.armor || e.mr, until: t + e.lasts });
     } else if (e.kind === "unguard") {
       for (const g of me.guards) if (g.key === e.key && g.until > t) { g.until = t; log.push({ t, who: n, kind: "unguard", key: e.key }); }

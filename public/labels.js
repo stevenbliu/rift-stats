@@ -134,11 +134,13 @@ export const HIDES = {
 
 /**
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
- * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
+ * armor, mr: bonus resists; leech: percent of the caster's damage healed back; cut: percent less damage taken, every
+ * type; seconds: how long. Hecarim W, Bel'Veth E (her life steal counts all her damage: she only strikes while it lasts).
  */
 // stance: 1 for a form's own resists: on from the start (form 0) and after each cast of this ability (the swap back),
 // off at each swap away (R). Jayce's hammer stance.
 export const GUARDS = {
+  Belveth: { E: { cut: "drpercent*100", leech: "totallifesteal", seconds: "totalduration" } },
   Hecarim: { W: { armor: "resistamount", mr: "resistamount", leech: "leechamount", seconds: "buffduration" } },
   Jayce: { R2: { armor: "spell.jaycestancehtg:resists", mr: "spell.jaycestancehtg:resists", stance: 1 } },
 };
@@ -372,6 +374,7 @@ export const LABELS = {
 export const GAPS = {
   Aatrox: [["R", "bonus AD over its duration"]],
   Ambessa: [["P", "buff after each ability"]],
+  Belveth: [["Q", "four directions, cooldowns from attack speed"], ["E", "more strikes with attack speed and at low health"]],
   Diana: [["P", "attack speed after spells"]],
   Elise: [["P", "spider form healing"]],
   Jayce: [["R", "swap bonuses beyond R's own damage"]],

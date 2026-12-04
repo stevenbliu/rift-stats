@@ -393,6 +393,10 @@ All from what the site already collects, per champion, role and patch, for the c
 All computed in the browser from data the champion page already loads, plus the opponent's. Nothing new is stored,
 apart from levels by minute if those are recorded from timelines (a small detail split, like `km`).
 
+Decided (2026-12-03): one pair at a time, computed in the browser when the page opens. No precomputing all ~1,800
+pairs per patch: the Worker's 10 ms CPU can't, the Durable Object's daily time is nearly used by the crawler, and the
+page only ever shows one pair. An all-pairs grid, if wanted later, also runs in the browser (a few seconds).
+
 ## Bel'Veth's Lavender stacks (2026-12-04)
 
 - Each stack is permanent attack speed: 0.1% at level 1, 0.05% more a level and 0.1% more from 6 and 11 (game files),
@@ -403,3 +407,9 @@ apart from levels by minute if those are recorded from timelines (a small detail
 - Live Master+ data (`duel-gaps.mjs 0 Belveth`), fights won before to after vs games won: Viego 11 to 14% (58%),
   Jarvan 11 to 16% (50%), Lee 16 to 19% (52%), Hecarim 17 to 29% (52%), Talon 23 to 27%, Graves 24 to 26%, Kha'Zix
   24 to 30%, Qiyana 23 to 30%. She still loses far too often: the next causes are in TODO.
+- E's damage reduction (20-60% by rank, every damage type) and life steal (20-40%) for its 1.5 s: GUARDS gained `cut`,
+  and her life steal is a guard's leech (it counts all her damage, but she only strikes while E lasts). Fights won:
+  Viego 14 to 21%, Jarvan 16 to 20%, Lee 19 to 26%, Hecarim 29%, Talon 27 to 33%, Graves 26 to 34%, Kha'Zix 30 to
+  34%, Qiyana 30 to 39%. Still losing at even starts up to level 13. Left out, on her side card: Q's four directions
+  (each its own cooldown, shorter with attack speed, W refreshes one), so she casts one Q per cooldown instead of up to
+  four; E's strikes are a fixed 6 at their lowest damage (more with attack speed, up to double at low health).
