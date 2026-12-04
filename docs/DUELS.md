@@ -1,11 +1,12 @@
-# 1v1 duel estimates
+# InvadeOrNot: jungler 1v1s
 
-Who wins a fight between two champions at each level, played well by both, and by how much health.
-An estimate built from popular builds and the calculator's engine, not a promise.
+Should you invade? Who wins a fight between two junglers at each level, played well by both, and by how much health.
+An estimate built from popular jungle builds and the calculator's engine, not a promise. Junglers only: one pool of
+about 45 champions, one role's builds, and the question junglers ask most (invade, contest a camp, fight at the scuttle).
 
 ## The answer it gives
 
-For a pair of champions in a role (A against B), one table per ultimate state:
+For a pair of junglers (A against B), one table per ultimate state:
 
 | Level | B can answer after 0 s | 2 s | 5 s | 7 s | A answers late (B starts) 2 s | 5 s |
 |---|---|---|---|---|---|---|
@@ -28,10 +29,12 @@ For a pair of champions in a role (A against B), one table per ultimate state:
 
 All from what the site already collects, per champion, role and patch, for the chosen rank and player filter.
 
-- **Level to minute:** when a laner usually reaches each level. First from a fixed solo-lane experience table; then
-  measured from timelines (participant frames have the level every minute), which the crawler already reads.
+- **Level to minute:** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
+  4 after a full clear). First from a fixed clear table; then measured from jungler timelines (participant frames have
+  the level every minute), which the crawler already reads for clear times.
 - **Gold at that minute:** the champion's gold per minute (`gpm` in the metrics), plus starting gold.
-- **Items:** walk the most common item order (`path`), with the first two items' component order (`cmp`) and boots
+- **Items:** the jungle pet first (Scorchclaw, Mosstomper or Gustwalker, as the build has it), then walk the most common
+  item order (`path`), with the first two items' component order (`cmp`) and boots
   timing, buying what the gold allows at that minute. Leftover gold buys the next component.
 - **Skill points:** the most common skill taken at each level (`lv`).
 - **Runes and shards:** the most common page and shards for the role.
@@ -42,11 +45,15 @@ All from what the site already collects, per champion, role and patch, for the c
 - **One timeline, both sides:** a two-sided `duel()` in `public/engine.js`, reusing each side's parts, items and runes
   from `simulate()`. Each side's actions change the other's state: health, shields, healing, armor and magic resist
   changes, damage reduction, and crowd control that stops the other side from attacking or casting while it lasts.
-- **Combos:** each champion plays a known combo, then keeps fighting: casts whatever is back, otherwise attacks.
-  Combos are written by hand per champion (like `LABELS`), starting with the most played; others fall back to "best
-  ready ability first". Later: try every order of the opening combo and keep the best, so both sides play well.
-- **Assumed:** every ability hits, both start in range (no kiting or walking), no minions, towers, jungle or summoners
-  at first. Flash and Ignite are next to add (Ignite changes many fights), then Exhaust and Heal.
+- **Combos:** each jungler opens with a known combo, then keeps fighting: casts whatever is back, otherwise attacks.
+  `public/combos.js` has one combo before level 6 and one from 6 for 43 junglers, picked from Mobalytics' combo pages
+  (read 2026-12-03): duel lines only, no Flash, escapes or gank set-ups. Udyr, Taliyah and Zaahen have none published
+  and fall back to "best ready ability first". Jayce, Nidalee and Elise use R (form swap) from level 1. Sylas's stolen
+  ultimate is left out; Kindred and Ekko cast R when low. Later: try every order of the opening combo and keep the
+  best, so both sides play well.
+- **Assumed:** every ability hits, both start in range (no kiting or walking), no camps, minions or summoners at first.
+  Then Smite (both have it: champion damage on the upgraded Smite) and the pet's effect (Scorchclaw burn, Mosstomper
+  shield, Gustwalker speed), then Flash and Ignite.
 - **Time limit:** 30 seconds; whoever has more health then is ahead, shown as not finished.
 
 ## What the engine needs first
@@ -61,7 +68,7 @@ All from what the site already collects, per champion, role and patch, for the c
 ## Checking it
 
 - Headless tests with answers worked out by hand: two champions with only attacks, then one shield, one stun, one heal.
-- Against real results: the crawler records lane matchup win rates. Where the duel estimate and the real win rate
+- Against real results: the crawler records matchup win rates, jungle included. Where the duel estimate and the real win rate
   disagree most, the model is missing something. Show both on the page.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
