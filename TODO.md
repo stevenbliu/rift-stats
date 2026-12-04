@@ -13,7 +13,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **Why Rengar still loses to Lee Sin and Viego at every level** (23-26% of fights vs 54% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Sudden Impact for other junglers that open with a dash or stealth** (Kha'Zix E, Talon, Evelynn, Shaco, Nocturne; `LEAPS_IN`); done when each is checked and listed or left out with the reason.
+- [ ] **Evelynn's camouflage from 6** (arms Sudden Impact, empowers E's dash; neither modeled); done when her level 6+ fights use both with a test.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
 - [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.

@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, LEAPS_IN, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -104,7 +104,8 @@ export function prepare(side, data) {
   const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, isolated(champ.id, a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
-  build.opt = { ...stacksAt(build, data), ...(LEAPS_IN.has(champ.id) && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
+  const dashes = side.dashes ?? DASHES[champ.id] ?? {};
+  build.opt = { ...stacksAt(build, data), ...(dashes.start && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
   const bare = computeStats(build, data);
   const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };
@@ -154,7 +155,7 @@ export function prepare(side, data) {
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -235,7 +236,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

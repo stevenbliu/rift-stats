@@ -435,6 +435,7 @@ export function plainTarget(t, hpPct = 100) {
  *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
  *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
  *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
+ *   dashes: ["E"] casting E (not a recast) is a dash, leap or blink: Sudden Impact is armed from then (DASHES in labels.js).
  *   swings: ["Q"] casting Q resets the attack timer: the next attack can come right after it (Rengar; SWINGS in labels.js).
  *   timed entries with strong count only for an empowered cast (empower), with weak only for a plain one.
  *   needs: { E: { stacks: 4, from: { A: 1, W: 2 } } } the ability waits until the caster's attacks (A) and casts put that
@@ -740,6 +741,7 @@ export function simulate(s) {
     const strong = !recast && s.empower?.by.includes(slot) ? empowered() : false;
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
+    if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
     if (!recast) rearm(slot);

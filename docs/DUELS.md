@@ -388,10 +388,10 @@ All from what the site already collects, per champion, role and patch, for the c
   won: Lee Sin 11/23 (54), Viego 16/24 (54), Jarvan 14/23 (48), Talon 24/39 (55), Hecarim 16/30 (44), Qiyana 26/39
   (53), Graves 27/39 (51), Kha'Zix 33/46 (54); RMS gap 31.5 to 20.6 points. Still out: Bonetooth AD, W's cleanse,
   R's leap and the bush leap's first-hit crit.
-- **Sudden Impact on Rengar's opening leap (2026-12-04, `LEAPS_IN` in labels.js; rune 8143 in effects.js).** Rengar
+- **Sudden Impact on Rengar's opening leap (2026-12-04, `DASHES` in labels.js; rune 8143 in effects.js).** Rengar
   runs Sudden Impact (20-80 true damage by level on the first damaging hit within 4 s of a dash, leap or stealth exit,
   10 s cooldown), but its toggle was off in duels, so it never fired, though every one of his fights opens with the
-  bush or R leap. Junglers in `LEAPS_IN` now start with it armed. The rule also fired every 10 s for as long as the toggle
+  bush or R leap. `DASHES` `start` now starts his fights with it armed. The rule also fired every 10 s for as long as the toggle
   was on (calculator and duels); it now fires only within its 4 s from the start, so once. Known answer: a level 9
   side, attacks for 30 s: one proc of 48.24 at 0 s, none after. Live Master+ data (`duel-gaps.mjs 0 Rengar`), fights
   won before/after vs games won: Lee Sin 23/23 (54), Viego 24/26 (54), Jarvan 23/29 (48), Talon 39/41 (55), Qiyana
@@ -400,7 +400,17 @@ All from what the site already collects, per champion, role and patch, for the c
   Caulfield's, Lee Pickaxe, Caulfield's and a Long Sword): Lee wins with 450 of 1,463 left in 6 s; Lee's Q deals 818
   (both Q1 and Q2 twice), his attacks 644; Rengar's attacks (with his Q) 919, W heals 240. Left out on Rengar's side:
   Bonetooth's AD (not in the files), arriving with more than 1 Ferocity (an empowered first cast), W's cleanse; other
-  leapers (Kha'Zix E, Talon, Evelynn, Shaco, Nocturne) aren't in `LEAPS_IN` yet.
+  leapers: next entry.
+- **Sudden Impact from dash casts (2026-12-04, `DASHES` `by`, engine `dashes`).** Of the listed junglers, 12 run Sudden
+  Impact in their live build (Graves, Qiyana, Kha'Zix, Rengar, Nidalee, Ekko, Kindred, Kayn, Master Yi, Evelynn, Briar,
+  Zed). A cast in `by` (not a recast) arms it for 4 s from the cast: Graves E, Qiyana W and E, Kha'Zix E, Nidalee's
+  Pounce (W2), Ekko E, Kindred Q, Kayn Q, Master Yi Q, Briar Q and W, Zed R, by the texts' "dashes", "leaps", "vaults",
+  "teleports", "pounces". Left out: Zed's W swap (a recast; the W cast's shadow dashes, not Zed), Evelynn (E dashes only
+  when empowered by camouflage, from 6; her camouflage isn't modeled), Kha'Zix R's stealth exit. Known answer: a level 9
+  side, A A Q A with Q a dash: one proc, on the attack after Q. Live Master+ data (`duel-gaps.mjs 0` with the ten
+  dashers), 80 pairs, RMS gap 21.2 to 20.3 points; per champion (RMS before/after): Kha'Zix 14.2/11.6, Graves 8.4/7.1,
+  Qiyana 11.7/10.8, Kindred 36.6/32.6, Zed 33.1/32.2, Nidalee 13.8/13.7; slightly worse where already too high: Kayn
+  17.7/18.7 (Hecarim 60 to 73 vs 45), Briar 19.5/20.1, Ekko 14.8/15.0, Master Yi 24.2/24.5.
 - **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
   King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
   dealt (HealModVsChamps; against champions only). Part 1 of Q, read as a cast part and switched off, is now an on-attack

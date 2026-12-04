@@ -143,10 +143,15 @@ export const HIDES = {
 };
 
 /**
- * Duels only: junglers whose fights open with a dash, leap or stealth exit, so Sudden Impact is armed for its first 4 s.
- * Rengar: the bush leap (passive) or R's leap starts every fight.
+ * Duels only: what arms Sudden Impact (its next damage within 4 s, after a dash, leap, blink, teleport or stealth exit).
+ * start: the fight opens with one (Rengar's bush or R leap); by: casts that dash, leap or blink, by the ability texts
+ * ("dashes", "leaps", "vaults", "teleports", "pounces"). Recasts don't count (Zed's W swap is left out; his W's shadow dashes,
+ * not Zed). Not listed: Evelynn (her E dashes only when empowered by camouflage, from 6), Kha'Zix R's stealth exit.
  */
-export const LEAPS_IN = new Set(["Rengar"]);
+export const DASHES = {
+  Rengar: { start: true }, Graves: { by: ["E"] }, Qiyana: { by: ["W", "E"] }, Khazix: { by: ["E"] }, Nidalee: { by: ["W2"] },
+  Ekko: { by: ["E"] }, Kindred: { by: ["Q"] }, Kayn: { by: ["Q"] }, MasterYi: { by: ["Q"] }, Briar: { by: ["Q", "W"] }, Zed: { by: ["R"] },
+};
 
 /**
  * Duels only: a form a cast turns on (by), which lasts while its bar holds and ends when it runs dry. The bar starts

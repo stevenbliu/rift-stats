@@ -321,6 +321,23 @@ describe("empowered casts (Rengar's Ferocity)", () => {
     expect(side9("LeeSin").build.opt["r8143.on"]).toBeUndefined();
   });
 
+  it("a dash cast arms Sudden Impact for the next hit within 4 s", () => {
+    // Toy side at level 9, A A Q A, Q a dash with no damage: the rune fires on the attack after Q, not on the two before it.
+    const dash = ability("Q", "Dashes forward.");
+    const t = D.prepare({ champ: champ("T", 60, [dash]), level: 9, items: [], runes: [8143], shards: [], ranks: { Q: 1, W: 0, E: 0, R: 0 } }, data);
+    const run = (dashes: string[], actions: string[]) => E.simulate({ build: t.build, data, target: { ...t.me, kind: "champion" }, ranks: t.ranks, parts: t.parts, actions, dashes });
+    const r = run(["Q"], ["A", "A", "Q", "A"]);
+    const procs = r.hits.filter((h: any) => h.label === "Sudden Impact");
+    const attacks = r.hits.filter((h: any) => h.kind === "attack");
+    expect(procs.length).toBe(1);
+    expect(procs[0].t).toBe(attacks[2].t);
+    expect(procs[0].t).toBeGreaterThan(r.casts.find((c: any) => c.key === "Q").t - 1e-9);
+    expect(run([], ["A", "A", "Q", "A"]).hits.filter((h: any) => h.label === "Sudden Impact")).toEqual([]);
+    // Prepared junglers carry their dashes: Kha'Zix E, Briar Q and W; Lee Sin none.
+    const by = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data).dashes;
+    expect([by("Khazix"), by("Briar"), by("LeeSin")]).toEqual([["E"], ["Q", "W"], []]);
+  });
+
   it("Rengar: one hit per Q, his combo's attack after Q is the Q's attack", () => {
     const g = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
     const target = { ...g.me, kind: "champion" };
