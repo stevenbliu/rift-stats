@@ -30,3 +30,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: cooldowns checked against the game files; single values are real, but charged abilities were lost: Rengar Q/W/E and Karthus Q now cast (Karthus won 0% of fights, now 14-31%), Vi E refresh from the files.
 - 2026-12-04: InvadeOrNot: toggled auras tick every second from the start (`TOGGLES`): Karthus E deals its damage (he won 14-31% of fights, now 39-54%); Shyvana's dragon form marked not modeled.
 - 2026-12-04: InvadeOrNot: Rengar's Ferocity (`EMPOWER`): every fourth Q/W/E is empowered, starting from 1 for the bush leap; Rengar gains 3-6 points of fights won vs Talon, Kha'Zix, Qiyana and Jarvan.
+- 2026-12-04: InvadeOrNot: 15 buffs of 12 junglers now start when cast, for their text's seconds (Kindred, Wukong, Rek'Sai, Viego, Briar, Jarvan IV, Karthus, Master Yi, Nidalee, Rengar, Sion, Udyr); they counted for nothing in duels before.

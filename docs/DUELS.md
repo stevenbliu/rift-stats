@@ -274,6 +274,17 @@ All from what the site already collects, per champion, role and patch, for the c
   Ferocity running out between fights. Live Master+ data (`duel-gaps.mjs 0 Rengar`), fights won before/after vs games
   won: Talon 23/26 (55), Kha'Zix 27/33 (55), Qiyana 26/29 (53), Jarvan 23/26 (48); Lee Sin 16, Viego 20, Hecarim 21,
   Graves 31 unchanged (55, 54, 45, 51). Still 20-39 points under; queued.
+- **Buffs timed from the cast (2026-12-04, `cast` in `BUFFS`).** These were dropped in duels (neither always on nor
+  timed) and now start when cast, for the text's seconds: Kindred Q (35%, 4 s), Wukong Q's armor shred (3 s) and E
+  (5 s), Rek'Sai Q (next 3 attacks within 3 s), Viego E (whole Mist, 8 s: he's taken to fight inside it), Briar W
+  (Blood Frenzy, 5 s), Jarvan IV Q's shred (3 s) and E's standard (8 s), Karthus W's shred (5 s), Master Yi R (7 s),
+  Nidalee E (7 s), Rengar Q (next 2 attacks within 5 s) and R's flat shred (4 s), Sion E (4 s), Udyr Q (4 s). Still
+  not timed: Vi W, Sylas P, Bel'Veth P, Ambessa P, Diana's and Skarner Q's empowered attacks (set off by attacks, or
+  no seconds in the text), Evelynn W (shred only with the charm), Sejuani P, Aatrox R (AD on a timer isn't supported).
+  Live Master+ data, fights won before/after vs games won: closer for Rengar (Lee 16/24 of 55, Qiyana 29/40 of 53),
+  Udyr (Lee 7/14 of 60, Hecarim 14/27 of 49), Rek'Sai (Lee 11/23 of 48, Kha'Zix 34/49 of 44), Kindred (Graves 14/23
+  of 52); now too high: Wukong (Lee 27/56 of 51, Rengar 73/89 of 50, Hecarim 50/70 of 54), Briar (Qiyana 34/79 of 57,
+  Graves 39/67 of 49), Jarvan IV (Jayce 70/80 of 52, Hecarim 56/69 of 52), Viego (Talon 59/69 of 45). Queued.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

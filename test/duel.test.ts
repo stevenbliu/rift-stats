@@ -715,6 +715,43 @@ describe("attack speed on a timer (Lee Sin's Flurry)", () => {
   });
 });
 
+describe("other junglers' buffs on a timer from the cast", () => {
+  const timedOf = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+
+  it("seconds and sizes from the texts at Q3 W1 E1 R1: Kindred, Wukong, Rek'Sai, Viego, Rengar, Jarvan IV; none of them all the time", () => {
+    expect(timedOf("Kindred").timed).toEqual([{ slot: "Q", take: {}, give: { as: 0.35 }, seconds: 4 }]);
+    expect(timedOf("MonkeyKing").timed).toEqual([
+      { slot: "Q", take: { armor: 0.2 }, give: {}, seconds: 3 },
+      { slot: "E", take: {}, give: { as: 0.4 }, seconds: 5 },
+    ]);
+    expect(timedOf("RekSai").timed).toEqual([{ slot: "Q", take: {}, give: { as: 0.35 }, seconds: 3, hits: 3 }]);
+    expect(timedOf("Viego").timed).toEqual([{ slot: "E", take: {}, give: { as: 0.3 }, seconds: 8 }]);
+    for (const id of ["Kindred", "MonkeyKing", "RekSai", "Viego"]) expect(timedOf(id).build.extra.as ?? 0, id).toBe(0);
+    // Rengar Q: next two attacks within 5 s; R: 15 flat armor for 4 s. Jarvan IV Q: 18% armor for 3 s, E's standard 20% for 8 s.
+    expect(timedOf("Rengar").timed).toEqual([
+      { slot: "Q", take: {}, give: { as: 0.4 }, seconds: 5, hits: 2 },
+      { slot: "R", take: { armorFlat: 15 }, give: {}, seconds: 4 },
+    ]);
+    expect(timedOf("JarvanIV").timed).toEqual([
+      { slot: "Q", take: { armor: 0.18 }, give: {}, seconds: 3 },
+      { slot: "E", take: {}, give: { as: 0.2 }, seconds: 8 },
+    ]);
+  });
+
+  it("Rek'Sai's Q speeds up three attacks, Wukong's Q shred lasts 3 s from the cast", () => {
+    // The toy side: 0.6 attacks a second, ratio 0.6. Q at 0 takes 0.25 s; with 35% more an attack takes 1 / (0.6 + 0.21) = 1.2346 s.
+    const dummy = () => E.plainTarget({ hp: 100000, armor: 100, mr: 0, kind: "champion" });
+    const X = side(champ("A", 60));
+    const run = (timed: any, seconds = 6) => E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1 }, parts: { Q: [] }, onHit: {}, timed, fight: { seconds, attack: true, casts: [{ key: "Q", cd: 20 }] } });
+    const at = (r: any) => r.hits.filter((h: any) => h.kind === "attack").map((h: any) => +h.t.toFixed(4));
+    // Three faster swings (0.25, 1.4846, 2.7191), but only those within 3 s; then 1.6667 apart.
+    expect(at(run([{ slot: "Q", take: {}, give: { as: 0.35 }, seconds: 3, hits: 3 }]))).toEqual([0.25, 1.4846, 2.7191, 3.9537, 5.6204]);
+    // 20% armor shred until 3 s: 100 armor -> 80, so 60 x 100/180 = 33.33 per attack, then 60 x 100/200 = 30.
+    const dealt = run([{ slot: "Q", take: { armor: 0.2 }, give: {}, seconds: 3 }]).hits.filter((h: any) => h.kind === "attack").map((h: any) => +h.dealt.toFixed(2));
+    expect(dealt).toEqual([33.33, 33.33, 30, 30]);
+  });
+});
+
 describe("marks and form swaps (Nidalee's Hunted)", () => {
   const flat = (e: number) => ({ type: "magic", terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0 });
   const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
