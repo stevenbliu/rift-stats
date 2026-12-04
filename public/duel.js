@@ -4,6 +4,7 @@
 
 import { abilityBuffs, appliesOnHit, computeStats, evaluate, heldFor, partsOf, simulate } from "./engine.js";
 import { BUFFS, HELD, LABELS } from "./labels.js";
+import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
 
@@ -49,6 +50,7 @@ export function prepare(side, data) {
   const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
+  build.opt = { ...stacksAt(build, data), ...side.opt };
   const bare = computeStats(build, data);
   const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, {}, { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };
@@ -61,7 +63,21 @@ export function prepare(side, data) {
   const [pre, post] = COMBOS[champ.id] ?? [];
   const text = ult || form ? post : pre;
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
-  return { id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult };
+  return { id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+}
+
+/**
+ * Rune and item stacks that build up over a game, at the build's minute (the calculator's defaults are for a late game):
+ * Legend stacks about one a minute, Dark Harvest a soul every two minutes, Conditioning from 12 minutes.
+ */
+export function stacksAt(build, data) {
+  const opt = {}, minute = build.minute ?? 10;
+  for (const c of controlsOf(build, data)) {
+    if (c.label === "Legend stacks") opt[c.full] = Math.min(c.max, Math.floor(minute));
+    else if (c.id === "r8128" && c.key === "souls") opt[c.full] = Math.floor(minute / 2);
+    else if (c.id === "r8429") opt[c.full] = minute >= 12 ? 1 : 0;
+  }
+  return opt;
 }
 
 /** One side's fight against the other, as events on its own clock: hit, heal, shield, cc. */
@@ -138,7 +154,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
 
 /** When a jungler usually reaches each level, in minutes: a fixed estimate until timelines measure it. */
 export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.5, 5.8, 7, 8.2, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20.5, 22.5, 25];
-const PETS = new Set([1101, 1102, 1103]);
+const PETS = new Set([1101, 1102, 1103, 1105, 1106, 1107]);
 
 const top = (o, keep = () => true) => Object.entries(o ?? {}).filter(([k]) => keep(k)).sort((a, b) => b[1][0] - a[1][0])[0]?.[0];
 
@@ -159,10 +175,14 @@ function mainPath(path, keystone) {
   }
 }
 
+/** When junglers go back to shop, in minutes: after the first clear, then every 3.5 minutes or so. A fixed estimate. */
+export const RECALLS = [3.6, 7.5, 11, 14.5, 18, 21.5, 25];
+
 /**
  * What a jungler has at a level, from its role row (/api/champion): skill points, the most common rune page and shards,
- * and the items its gold per minute buys by then, in the most common order, components first.
- * Returns { level, minute, gold, items, runes, shards, ranks }.
+ * and what it bought at its last recall: the most common item order for that keystone, each item through its recipe
+ * (the recorded component order for the first three, the game's recipe otherwise), as far as the gold goes.
+ * Returns { level, minute, recall, gold (earned by the recall), budget (after the pet), items, runes, shards, ranks }.
  */
 export function jungleBuild(row, level, data) {
   const minute = LEVEL_MINUTE[level];
@@ -182,27 +202,48 @@ export function jungleBuild(row, level, data) {
   const shards = [0, 1, 2].map((slot) => Number(top(row.sh, (k) => k.startsWith(`${slot}:`))?.split(":")[1])).filter(Boolean);
   const m = row.m ?? {};
   const gpm = m.secs ? m.gold / (m.secs / 60) : 400;
-  const gold = Math.round(500 + Math.max(0, gpm - 120) * minute); // 500 to start; the average includes passive gold from 1:05
+  const recall = RECALLS.filter((r) => r <= minute + 1e-9).at(-1) ?? null;
+  const gold = Math.round(500 + Math.max(0, gpm - 120) * (recall ?? 0)); // 500 to start; the average includes passive gold from 1:05
   const start = (top(row.st) ?? "").split("-").map(Number).find((id) => PETS.has(id));
-  const items = start ? [start] : [];
-  let left = gold - (start ? data.items[start]?.gold ?? 450 : 0);
-  for (const [n, id] of mainPath(row.path, runes[0]).entries()) {
-    const item = data.items[id];
-    if (!item) continue;
-    const cmp = top(row.cmp, (k) => k.startsWith(`${n + 1}|${id}|`));
-    const parts = cmp ? cmp.split("|")[2].split(">").map(Number).filter((p) => data.items[p]) : [];
-    const bought = [];
-    for (const p of parts) {
-      if (left < data.items[p].gold) break;
-      left -= data.items[p].gold;
-      bought.push(p);
+  const budget = gold - (start ? data.items[start]?.gold ?? 450 : 0);
+  const { items } = shop(start ? [start] : [], budget, mainPath(row.path, runes[0]), row.cmp, data.items);
+  return { level, minute, recall, gold, budget, items, runes, shards, ranks };
+}
+
+/**
+ * Buys finished items in order with the gold there is: each through its components, so a half-bought item leaves its
+ * parts in the bag. cmp: recorded component orders, "n|item|a>b>c" for the nth item finished.
+ */
+export function shop(bag, gold, path, cmp, items) {
+  const cost = (id) => items[id]?.gold ?? Infinity;
+  let left = gold;
+  const parts = (id, nth) => {
+    const said = nth && top(cmp, (k) => k.startsWith(`${nth}|${id}|`));
+    const list = said ? said.split("|")[2].split(">").map(Number) : [];
+    const from = items[id]?.from ?? [];
+    // The recorded order first, then whatever else the recipe needs.
+    const rest = [...from];
+    for (const p of list) { const at = rest.indexOf(p); if (at >= 0) rest.splice(at, 1); }
+    return [...list.filter((p) => from.includes(p)), ...rest];
+  };
+  /** Buys one item; true when it's in the bag. */
+  const buy = (id, nth = 0) => {
+    if (!items[id]) return false;
+    const held = [];
+    for (const p of parts(id, nth)) {
+      const at = bag.indexOf(p);
+      if (at >= 0) { held.push(bag.splice(at, 1)[0]); continue; }
+      if (!buy(p)) { bag.push(...held); return false; }
+      held.push(bag.splice(bag.lastIndexOf(p), 1)[0]);
     }
-    const rest = item.gold - bought.reduce((s, p) => s + data.items[p].gold, 0);
-    if (bought.length === parts.length && left >= rest) { left -= rest; items.push(id); continue; }
-    items.push(...bought);
-    break;
-  }
-  return { level, minute, gold, items, runes, shards, ranks };
+    const rest = cost(id) - held.reduce((n, p) => n + cost(p), 0);
+    if (left < rest) { bag.push(...held); return false; }
+    left -= rest;
+    bag.push(id);
+    return true;
+  };
+  for (const [n, id] of path.entries()) if (!buy(id, n + 1)) break;
+  return { items: bag, left };
 }
 
 /** Both junglers at one level, every head start, with and without ultimates: what the page shows for one pair. */

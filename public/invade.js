@@ -4,6 +4,7 @@
 import { gameData } from "./abilities.js";
 import { COMBOS } from "./combos.js";
 import { LEVEL_MINUTE, duel, jungleBuild, needed, prepare } from "./duel.js";
+import { SHARDS } from "./engine.js";
 
 const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
 const HEADS = [-5, -3, -1, 0, 1, 3, 5]; // B first ... A first
@@ -86,7 +87,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <thead><tr><th>Level</th>${HEADS.map((h) => `<th class="iv-h">${headLabel(h)}</th>`).join("")}</tr>
         <tr class="iv-sub"><th></th><th colspan="3">${name(S.b)} starts first</th><th></th><th colspan="3">${name(S.a)} starts first</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b><small class="muted">${clock(LEVEL_MINUTE[r.level])}</small></th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
-    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits; no Smite, Flash or Ignite yet. Builds are each champion's most common jungle build, with the gold of that minute.</p></div>`;
+    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits; no Smite, Flash or Ignite yet. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
   }
 
   function sideCard(X, c, n, id) {
@@ -94,7 +95,9 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     return `<div class="iv-card ${n ? "b" : "a"}">
       <div class="iv-who">${icon(id)}<b>${name(id)}</b><span class="muted">${["Q", "W", "E", "R"].map((s) => `${s}${X.ranks[s] ?? 0}`).join(" ")}</span></div>
       <div class="iv-hp" role="img" aria-label="${Math.round(c.left[n])} of ${Math.round(c.max[n])} health left"><i style="width:${(100 * c.left[n]) / c.max[n]}%"></i><span>${Math.round(c.left[n])} / ${Math.round(c.max[n])}</span></div>
-      <div class="iv-items">${X.build.items.map(itemIcon).join("") || `<span class="muted">No items yet</span>`}<span class="iv-gap"></span>${X.build.runes.slice(0, 1).map(runeIcon).join("")}</div>
+      <div class="iv-items">${X.build.items.map(itemIcon).join("") || `<span class="muted">Only the starting items</span>`}</div>
+      <small class="muted">${X.recall === null ? "Before the first recall" : `Bought at ${clock(X.recall)} with ${Math.round(X.budget).toLocaleString()} gold`}</small>
+      <div class="iv-runes">${X.build.runes.map(runeIcon).join("")}<span class="iv-shards" data-tip="${esc(X.build.shards.map((id) => SHARDS[id]?.[0] ?? id).join(" · "))}">${X.build.shards.length} shards</span></div>
       <div class="iv-combo">${keys.length ? keys.map((k) => `<span class="key ${k === "AA" || k === "EAA" ? "aa" : ""}">${k === "EAA" ? "AA+" : k}</span>`).join("") : `<span class="muted">Best ready ability first</span>`}</div>
     </div>`;
   }

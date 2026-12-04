@@ -58,6 +58,14 @@ All from what the site already collects, per champion, role and patch, for the c
   the level every minute), which the crawler already reads for clear times.
 - **Gold at that minute:** 500 to start plus (gold per minute - 120) for each minute; the average includes the passive
   gold, which starts at 1:05. Less 450 for the pet.
+- **Shopping (built):** only at recalls (`RECALLS`: 3:36, 7:30, 11:00, then every 3.5 minutes), with the gold earned by
+  then. Each item in the keystone's most common order is bought through its recipe: the recorded component order for
+  the first three items, the game's recipe (`from` in items.json) otherwise, sub-components included; a half-bought item
+  leaves its parts in the bag. Before the first recall a jungler has only its pet. Audit of all 46 junglers on live
+  Master+ data: Lee Sin at level 6 has Long Sword and Pickaxe, Eclipse by 11; Jarvan IV Tiamat at 6, Profane Hydra by 11.
+- **Runes (built):** the most common full page and shards, every rune's rule applied; only Shield Bash has a gap. Stacks
+  that grow over a game follow the minute (`stacksAt`): Legend runes one a minute, Dark Harvest a soul every two minutes,
+  Conditioning from 12 minutes. Conqueror, Lethal Tempo and item stacks build up during the fight.
 - **Items:** the jungle pet first (Scorchclaw, Mosstomper or Gustwalker, as the build has it), then walk the most common
   item order (`path`), with the first two items' component order (`cmp`) and boots
   timing, buying what the gold allows at that minute. Leftover gold buys the next component.

@@ -18,7 +18,7 @@ const made: any = {
     1: { name: "Leech", gold: 1, stats: { lifesteal: 0.5 }, text: "", vals: {} },
     2: { name: "Grit", gold: 1, stats: { tenacity: 0.5 }, text: "", vals: {} },
     10: { name: "Part", gold: 300, stats: {}, text: "", vals: {} }, 11: { name: "Part", gold: 400, stats: {}, text: "", vals: {} },
-    12: { name: "Whole", gold: 1000, stats: {}, text: "", vals: {} }, 13: { name: "Next", gold: 1100, stats: {}, text: "", vals: {} },
+    12: { name: "Whole", gold: 1000, stats: {}, text: "", vals: {}, from: [10, 11] }, 13: { name: "Next", gold: 1100, stats: {}, text: "", vals: {} },
   }, runes: {}, shards: {},
 };
 const ability = (slot: string, text: string, nums: any = {}, cd = 20) => ({ slot, name: slot, ranks: 5, text, nums, cd: [cd, cd, cd, cd, cd] });
@@ -107,12 +107,25 @@ describe("a jungler at a level", () => {
     expect(b.items[0]).toBe(1101);
   });
 
-  it("buys components first, then the item, with the gold of that minute", () => {
-    // 500 to start plus (520 - 120) a minute, less 450 for the pet: 50 at level 1, 750 at 2, 1370 at 4.
-    expect(at(1).items).toEqual([1101]);
-    expect(at(2).items).toEqual([1101, 10, 11]);
-    expect(at(4).items).toEqual([1101, 12]);
-    expect(at(11).items).toEqual([1101, 12, 13]);
+  it("shops only at recalls, with the gold earned by then", () => {
+    // 500 to start plus (520 - 120) a minute, less 450 for the pet. No recall before 3:36: only the pet.
+    for (const level of [1, 2, 4]) expect(at(level)).toMatchObject({ recall: null, items: [1101] });
+    expect(at(6)).toMatchObject({ recall: 3.6, budget: 500 + 400 * 3.6 - 450, items: [1101, 12] }); // 1,490: Whole, not Next
+    expect(at(8)).toMatchObject({ recall: 7.5, items: [1101, 12, 13] });
+  });
+
+  it("buys through recipes, in the recorded order, keeping what it already has", () => {
+    const its = made.items;
+    expect(D.shop([], 500, [12], {}, its).items).toEqual([10]); // 300 for the first part; 400 more doesn't fit
+    expect(D.shop([], 500, [12], { "1|12|11>10": [5, 2] }, its).items).toEqual([11]);
+    expect(D.shop([10], 700, [12], {}, its)).toEqual({ items: [12], left: 0 });
+    expect(D.shop([], 2100, [12, 13], {}, its)).toEqual({ items: [12, 13], left: 0 });
+  });
+
+  it("stacks runes by the minute", () => {
+    const build = { level: 9, minute: 9.5, items: [], runes: [8010, 9104, 8128, 8429] };
+    const opt = D.stacksAt(build, data);
+    expect(Object.entries(opt).filter(([k]) => k !== "r8010.n")).toEqual([["r9104.n", 9], ["r8128.souls", 4], ["r8429.on", 0]]);
   });
 });
 
