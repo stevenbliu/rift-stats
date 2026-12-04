@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
+    "dev:live": "wrangler dev --test-scheduled --var LIVE_DATA:https://rift-stats.stevenbliu.workers.dev",
     "db:migrate:local": "wrangler d1 migrations apply rift-stats --local",
     "db:migrate:remote": "wrangler d1 migrations apply rift-stats --remote",
     "game-data": "node scripts/game-data.mjs",

@@ -69,6 +69,8 @@ npm run dev      # http://localhost:8787
 
 With no API key the site runs in **sample mode**: player lookups return made-up data and the crawler stays off.
 
+To see real champion stats and builds without a key, run `npm run dev:live` instead: champion lists, champion pages and InvadeOrNot copy their numbers from the live site (`LIVE_DATA`), while player lookups stay made up. Nothing is written to the live database; each copy is one request to the live site, cached 5 minutes.
+
 To use real data, copy `.dev.vars.example` to `.dev.vars` and paste your key from <https://developer.riotgames.com>. Dev keys expire every 24 hours.
 
 While `npm run dev` is running, start the crawler with:

@@ -1234,7 +1234,7 @@ async function start() {
 
   const banner = $("#banner");
   if (status.sampleMode) {
-    banner.textContent = "Sample mode: no Riot API key is set, so player lookups show made-up data and the crawler is off.";
+    banner.textContent = `Sample mode: no Riot API key is set, so player lookups show made-up data and the crawler is off.${status.liveData ? ` Champion stats are copied from ${status.liveData}.` : ""}`;
     banner.hidden = false;
   } else if (status.crawler?.state === "key_rejected") {
     const last = status.crawler.lastMatchAt;

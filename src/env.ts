@@ -3,6 +3,8 @@ export interface Env {
   ASSETS: Fetcher;
   /** Secret. Absent = sample mode (fake player data, crawler off). */
   RIOT_API_KEY?: string;
+  /** Local preview only: in sample mode, copy champion stats from this site (the live one) instead of the local database. */
+  LIVE_DATA?: string;
   PLATFORM: string;
   /** Servers to crawl, comma separated. Defaults to PLATFORM. */
   CRAWL_PLATFORMS?: string;

@@ -35,6 +35,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   if (req.method !== "GET") return fail(405, "GET only");
   try {
+    if (env.LIVE_DATA && !env.RIOT_API_KEY && LIVE_PATHS.has(url.pathname)) return await liveCopy(env.LIVE_DATA, url);
     switch (url.pathname) {
       case "/api/status": return await status(env);
       case "/api/crawler": return await crawler(env);
@@ -53,6 +54,18 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
     console.error(e);
     return fail(500, "Something went wrong");
   }
+}
+
+/** What a local preview copies from the live site with LIVE_DATA: champion stats, so pages show real builds. */
+const LIVE_PATHS = new Set(["/api/status", "/api/champions", "/api/champion"]);
+async function liveCopy(base: string, url: URL) {
+  const from = new URL(url.pathname + url.search, base);
+  if (from.protocol !== "https:") return fail(500, "LIVE_DATA must be an https address");
+  const res = await fetch(from, { headers: { accept: "application/json" } });
+  if (!res.ok) return fail(502, `The live site answered ${res.status}`);
+  const body = (await res.json()) as Record<string, unknown>;
+  // Player lookups and the crawler stay local and made up, so the page still says sample mode.
+  return json(url.pathname === "/api/status" ? { ...body, sampleMode: true, liveData: from.origin } : body, 200, 300);
 }
 
 async function status(env: Env) {
