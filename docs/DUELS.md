@@ -217,6 +217,17 @@ All from what the site already collects, per champion, role and patch, for the c
   E, Wukong E and Q's shred, Rek'Sai Q, Kindred Q, Nidalee E, Vi W, Sylas P, Rengar Q and R's shred, Udyr Q, Master Yi R,
   Briar W, Skarner Q, Bel'Veth P, Ambessa P, Diana's empowered attacks, Jarvan IV Q's shred and E's aura, Evelynn W,
   Karthus W, Sion E, Sejuani P, Aatrox R.
+- **Qiyana still trailing (2026-12-04).** After the W attack speed fix: Lee 27% of fights vs 50% of games, Hecarim
+  33/48, Viego 34/47. Found and fixed: the shop stopped at the first recipe part it couldn't afford, so a jungler whose
+  recorded order starts with a dear part walked in with gold unspent (Qiyana at level 6: 600 of 1,430 spent, Lee 1,225
+  of 1,250). It now skips that part for the cheaper ones after it (Qiyana 950 at level 6; the next finished item still
+  waits). Live Master+ data after (`duel-gaps.mjs 0 Qiyana`): Lee 27/50 (same), Hecarim 36/48 (33), Viego 34/47, Jarvan
+  40/47 (39), Graves 41/48, Sylas 50/54, Talon 47/47, Jayce 61/54. Not gold: with no items and no runes Lee still wins
+  the even start at levels 3, 6, 9 and 13 (level 3: 155 health left of 834). At level 3 their attacks and spells come
+  to about the same (799 vs 803 damage); Lee's two W shields (60 each, 8 s apart) decide it. What the model leaves out
+  of Qiyana's side: every fight starts in range, so Wild Q's stealth, Ice Q's root (no kiting) and walking out of Lee's
+  reach between cooldowns count for nothing, and R's terrain stun is a flat 1 s. Her data has one cooldown for Q, W and
+  R (7, 7, 120 s) where the texts may scale by rank; not checked against the game.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

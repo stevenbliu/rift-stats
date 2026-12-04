@@ -280,6 +280,13 @@ describe("a jungler at a level", () => {
     expect(D.shop([], 2100, [12, 13], {}, its)).toEqual({ items: [12, 13], left: 0 });
   });
 
+  it("buys the parts it can afford when the next one in order doesn't fit", () => {
+    // Recorded order 11 (400) then 10 (300), 350 gold: 11 doesn't fit, 10 does, 50 left.
+    expect(D.shop([], 350, [12], { "1|12|11>10": [5, 2] }, made.items)).toEqual({ items: [10], left: 50 });
+    // Already holding 11: 300 buys 10, the whole still needs 300 more.
+    expect(D.shop([11], 300, [12], {}, made.items)).toEqual({ items: [10, 11], left: 0 });
+  });
+
   it("stacks runes by the minute", () => {
     const build = { level: 9, minute: 9.5, items: [], runes: [8010, 9104, 8128, 8429] };
     const opt = D.stacksAt(build, data);

@@ -429,7 +429,8 @@ export function jungleBuild(row, level, data, champ) {
 
 /**
  * Buys finished items in order with the gold there is: each through its components, so a half-bought item leaves its
- * parts in the bag. cmp: recorded component orders, "n|item|a>b>c" for the nth item finished.
+ * parts in the bag. A part that doesn't fit is skipped for the cheaper ones after it; the next item waits.
+ * cmp: recorded component orders, "n|item|a>b>c" for the nth item finished.
  */
 export function shop(bag, gold, path, cmp, items) {
   const cost = (id) => items[id]?.gold ?? Infinity;
@@ -447,14 +448,15 @@ export function shop(bag, gold, path, cmp, items) {
   const buy = (id, nth = 0) => {
     if (!items[id]) return false;
     const held = [];
+    let short = false; // a part didn't fit: the cheaper ones after it are still bought, as players do
     for (const p of parts(id, nth)) {
       const at = bag.indexOf(p);
       if (at >= 0) { held.push(bag.splice(at, 1)[0]); continue; }
-      if (!buy(p)) { bag.push(...held); return false; }
+      if (!buy(p)) { short = true; continue; }
       held.push(bag.splice(bag.lastIndexOf(p), 1)[0]);
     }
     const rest = cost(id) - held.reduce((n, p) => n + cost(p), 0);
-    if (left < rest) { bag.push(...held); return false; }
+    if (short || left < rest) { bag.push(...held); return false; }
     left -= rest;
     bag.push(id);
     return true;
