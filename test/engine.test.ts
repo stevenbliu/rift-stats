@@ -450,8 +450,9 @@ describe("the game data", () => {
         }
         // A number set by hand (Jayce's Hyper Charge: to the attack speed cap) isn't read from the text.
         const hand = new Set(Object.entries<any>(slots).flatMap(([slot, l]) => l.flatMap((b: any, i: number) => (Object.values(b.give ?? {}).some((v) => typeof v === "number") ? [`${slot}${i}`] : []))));
-        for (const level of [1, 18]) for (const { key, give, take } of own(id, {}, { level }).list) {
-          for (const [k, v] of Object.entries<number>(give)) { if (hand.has(key)) continue; if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
+        for (const level of [1, 18]) for (const { key, give, take, max } of own(id, {}, { level }).list) {
+          // Per-stack attack speed (Bel'Veth's Lavender: 0.1% a stack at level 1) is small for each stack.
+          for (const [k, v] of Object.entries<number>(give)) { if (hand.has(key)) continue; if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(max > 10 ? 0.0005 : 0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
           for (const [k, v] of Object.entries<number>(take)) { expect(v, `${id} ${key} ${k}`).toBeGreaterThan(0.05); expect(v, `${id} ${key} ${k}`).toBeLessThan(k.endsWith("Flat") ? 100 : 0.6); }
         }
       }

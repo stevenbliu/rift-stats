@@ -258,8 +258,7 @@ All from what the site already collects, per champion, role and patch, for the c
   is still missing.
 - **Abilities that wait for what they need (2026-12-04, `NEEDS` in labels.js, engine `needs`).** Bel'Veth R's active
   eats Void Coral, which only a champion or epic monster takedown leaves, so in a 1v1 it is never cast (opening and
-  fight); its passive true damage on attacks still counts. Lavender stacks (her passive attack speed from takedowns)
-  are still not counted. Sejuani E needs four frost stacks: one an attack, two from W (both swings apply them, per its
+  fight); its passive true damage on attacks still counts. Lavender stacks: see below. Sejuani E needs four frost stacks: one an attack, two from W (both swings apply them, per its
   text); her combo Q AA W AA E reaches four, and an opening skips an E cast early. Level 9, no items, ranks Q5 W1 E2
   R1 (Sejuani Q1 W5 E3): Sejuani's E went from 18 casts in 30 s to 9; Bel'Veth vs Graves from a win with 326 left to
   a loss (Graves 732 left), vs Lee Sin from 601 left to a loss (559); Sejuani still beats Lee (743 to 376 left) and
@@ -393,3 +392,14 @@ All from what the site already collects, per champion, role and patch, for the c
 
 All computed in the browser from data the champion page already loads, plus the opponent's. Nothing new is stored,
 apart from levels by minute if those are recorded from timelines (a small detail split, like `km`).
+
+## Bel'Veth's Lavender stacks (2026-12-04)
+
+- Each stack is permanent attack speed: 0.1% at level 1, 0.05% more a level and 0.1% more from 6 and 11 (game files),
+  0.7% at 9. One per large monster or large minion, two per champion or epic takedown.
+- `countsAt(id, minute)` in duel.js estimates 2.5 stacks a minute from 1:30 (about two large camps a minute plus a
+  takedown every few minutes): 21 at minute 10, so 14.7% bonus attack speed at level 9. The minute is the side's
+  (jungleBuild's estimate for the level). BUFFS P1 is the per-stack buff, max 200, so the calculator can set it too.
+- Live Master+ data (`duel-gaps.mjs 0 Belveth`), fights won before to after vs games won: Viego 11 to 14% (58%),
+  Jarvan 11 to 16% (50%), Lee 16 to 19% (52%), Hecarim 17 to 29% (52%), Talon 23 to 27%, Graves 24 to 26%, Kha'Zix
+  24 to 30%, Qiyana 23 to 30%. She still loses far too often: the next causes are in TODO.

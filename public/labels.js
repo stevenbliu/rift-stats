@@ -190,7 +190,7 @@ export const BUFFS = {
   Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
   Ambessa: { P: [as("calc_attack_speed")] },
   Ashe: { Q: [as("bonusas")] },
-  Belveth: { P: [as("sheenspeedperstack")] },
+  Belveth: { P: [as("sheenspeedperstack"), as("attackspeedperstack", { max: 200 })] }, // P1: Lavender stacks, one per count
   Blitzcrank: { W: [as("attackspeedmod*100")] },
   Braum: { W: [armorMr("grantedbraumarmor", "grantedbraummr")] },
   Briar: { W: [as("berserkas*100", { cast: "berserkduration" })] },
@@ -372,7 +372,6 @@ export const LABELS = {
 export const GAPS = {
   Aatrox: [["R", "bonus AD over its duration"]],
   Ambessa: [["P", "buff after each ability"]],
-  Belveth: [["P", "Lavender stacks from takedowns"]],
   Diana: [["P", "attack speed after spells"]],
   Elise: [["P", "spider form healing"]],
   Jayce: [["R", "swap bonuses beyond R's own damage"]],

@@ -106,7 +106,7 @@ export function prepare(side, data) {
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   build.opt = { ...stacksAt(build, data), ...side.opt };
   const bare = computeStats(build, data);
-  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, {}, { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
+  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
   const [pre, post] = side.combos ?? COMBOS[champ.id] ?? [];
@@ -199,6 +199,16 @@ export function petOf(build, data, stage) {
  * Rune and item stacks that build up over a game, at the build's minute (the calculator's defaults are for a late game):
  * Legend stacks about one a minute, Dark Harvest a soul every two minutes, Conditioning from 12 minutes.
  */
+/**
+ * Stacks a champion's passive has built by a minute, as counts for BUFFS entries ("P1": the passive's second buff).
+ * Bel'Veth's Lavender: one per large monster or large minion, two per champion or epic takedown. An estimate of
+ * 2.5 a minute from 1:30 (about two large camps a minute and a takedown every few minutes) until timelines measure it.
+ */
+export function countsAt(id, minute) {
+  if (id === "Belveth") return { P1: Math.max(0, Math.floor(2.5 * (minute - 1.5))) };
+  return {};
+}
+
 export function stacksAt(build, data) {
   const opt = {}, minute = build.minute ?? 10;
   for (const c of controlsOf(build, data)) {

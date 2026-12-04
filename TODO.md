@@ -12,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Bel'Veth's Lavender stacks** (permanent attack speed from takedowns by the minute; she starts every duel at 0 now); done when a test shows them at minute 10.
+- [ ] **Why Bel'Veth still loses 70-86% of fights** (real 44-58% of games, with Lavender stacks in); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Lee Sin Q2 grows with missing health** (to double at low health; the `grow` label does it); done when a test shows it against a hurt target.
 - [ ] **Shyvana's dragon form** (R needs a full fury bar; bonus health and dragon E/W after); done when the fury bar is from the game files and a test shows her swap.
 - [ ] **Rengar's empowered Q attack speed and Q's attack reset** (he loses more since Q stopped counting an attack twice); done when a test shows both.

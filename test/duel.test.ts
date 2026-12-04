@@ -185,6 +185,16 @@ describe("abilities that wait for what they need", () => {
     expect(r.log.filter((e: any) => e.who === 0 && e.key === "A").length).toBeGreaterThan(0);
   });
 
+  it("Bel'Veth starts with her Lavender stacks: 21 at minute 10, each 0.7% attack speed at level 9", () => {
+    // 2.5 a minute from 1:30: floor(2.5 x 8.5) = 21. A stack is 0.1% at level 1, 0.05% more a level and 0.1% more
+    // from 6: 0.7% at 9. 21 x 0.7% = 14.7% bonus attack speed, times her 0.67 ratio, over a Bel'Veth with none.
+    expect(D.countsAt("Belveth", 10)).toEqual({ P1: 21 });
+    expect(D.countsAt("Belveth", 1)).toEqual({ P1: 0 });
+    const at = (minute: number) => D.prepare({ champ: read("champions/Belveth"), level: 9, minute, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data).me.as.total;
+    expect(at(10) - at(1)).toBeCloseTo(0.67 * 0.147, 4);
+    expect(D.countsAt("LeeSin", 10)).toEqual({});
+  });
+
   it("Sejuani casts E only after four frost stacks: Q AA W AA E in her combo, then every four attacks or W + two", () => {
     const s = prep("Sejuani", { Q: 1, W: 5, E: 3, R: 1 });
     expect(s.needs).toEqual({ E: { stacks: 4, from: { A: 1, W: 2 } } });
