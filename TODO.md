@@ -12,10 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Two-sided fight engine.** `duel()` on one timeline with shields, healing, damage reduction and crowd control on both sides. Done when hand-worked tests pass (attacks only, then one shield, one stun, one heal).
-- [ ] **Play the combos** in `public/combos.js` (43 junglers, from Mobalytics), then "best ready ability first". Done when each opens with its combo in a test.
-- [ ] **Each jungler at a level.** Jungle levels by minute, gold, items (with the pet), skill points and runes from popular jungle builds. Done when it matches the champion page's build for a few junglers.
-- [ ] **InvadeOrNot page.** Level by head start (A first, B first), "A by 20 HP" per cell, four ultimate states, headline "smallest head start to win". Done when checked in dark, light and phone.
+- [ ] **Recasts that deal damage** (Aatrox Q2 and Q3, Evelynn Q, Lee Sin Q2 timing). Done when each recast's damage lands at its own time in a test.
+- [ ] **Silences, roots and shield lengths** in duels: silences stop casts only, shields end. Done when each shows in a test.
 - [ ] **Smite and pets** in duels: Smite's champion damage, Scorchclaw burn, Mosstomper shield, Gustwalker speed. Done when each shows in a test.
 - [ ] **Flash and Ignite** in duels. Done when Ignite's damage and healing cut show in a test.
 - [ ] **Combos for Udyr, Taliyah, Zaahen** (none published yet). Done when written and tested.

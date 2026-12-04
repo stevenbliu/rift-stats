@@ -1,0 +1,177 @@
+// InvadeOrNot: one pair of junglers, every level, every head start. Computed here in the browser from both champions'
+// most common jungle builds; nothing is stored.
+
+import { gameData } from "./abilities.js";
+import { COMBOS } from "./combos.js";
+import { LEVEL_MINUTE, duel, jungleBuild, needed, prepare } from "./duel.js";
+
+const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
+const HEADS = [-5, -3, -1, 0, 1, 3, 5]; // B first ... A first
+const ULTS = [[true, true, "Both"], [true, false, "Only A"], [false, true, "Only B"], [false, false, "Neither"]];
+const JUNGLERS = [...Object.keys(COMBOS), "Udyr", "Taliyah", "Zaahen"];
+
+const clock = (min) => `${Math.floor(min)}:${String(Math.round((min % 1) * 60)).padStart(2, "0")}`;
+
+/** Draws the page into view. query: the site's filters (tier, patch, server, players) for the builds. */
+export async function viewInvade({ view, params, dd, esc, api, query }) {
+  document.title = "InvadeOrNot · Rift Stats";
+  view.innerHTML = `<div class="invade"><h1>InvadeOrNot</h1><p class="empty">Loading…</p></div>`;
+  const root = view.querySelector(".invade"); // listeners go here, so they leave with the page
+  const [items, runeFile, ver] = await Promise.all(["items", "runes", "version"].map(gameData));
+  const data = { items, runes: Object.fromEntries(runeFile.trees.flatMap((t) => t.slots.flat().map((r) => [r.id, r]))), shards: runeFile.shards };
+  const byId = Object.fromEntries(Object.entries(dd.champs).map(([key, c]) => [c.id, { ...c, key }]));
+  const list = JUNGLERS.filter((id) => byId[id] && ver.champions.includes(id)).sort((a, b) => (byId[a].name < byId[b].name ? -1 : 1));
+  const pickOr = (v, d) => (list.includes(v) ? v : d);
+  const S = { a: pickOr(params.get("a"), "LeeSin"), b: pickOr(params.get("b"), "JarvanIV"), u: Math.min(3, Math.max(0, Number(params.get("u")) || 0)), cell: params.get("c") || "6:0" };
+  if (S.b === S.a) S.b = list.find((id) => id !== S.a);
+
+  const icon = (id, cls = "icon") => `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${dd.v}/img/champion/${id}.png" alt="" width="36" height="36">`;
+  const itemIcon = (id) => (items[id] ? `<img class="icon xs" src="https://ddragon.leagueoflegends.com/cdn/${dd.v}/img/item/${items[id].icon}" alt="" data-tip="${esc(items[id].name)}" width="22" height="22">` : "");
+  const runeIcon = (id) => (data.runes[id] ? `<img class="icon xs" src="https://ddragon.leagueoflegends.com/cdn/img/${data.runes[id].icon}" alt="" data-tip="${esc(data.runes[id].name)}" width="22" height="22">` : "");
+  const name = (id) => esc(byId[id]?.name ?? id);
+  const save = () => history.replaceState(null, "", `#/invade?a=${S.a}&b=${S.b}&u=${S.u}&c=${S.cell}`);
+
+  const sides = {}; // id -> { champ, row }
+  async function load(id) {
+    if (sides[id]) return sides[id];
+    const [champ, res] = await Promise.all([gameData(`champions/${id}`), api(`/api/champion?id=${byId[id].key}&${query}`)]);
+    return (sides[id] = { champ, row: res.roles?.find((r) => r.role === "JUNGLE") ?? null });
+  }
+
+  let table = null;
+  function compute(a, b) {
+    const [ua, ub] = ULTS[S.u];
+    return LEVELS.map((level) => {
+      const ult = level >= 6;
+      const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data), ult: ult && ua }, data);
+      const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data), ult: ult && ub }, data);
+      const cells = HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) }));
+      return { level, A, B, cells, need: needed(cells) };
+    });
+  }
+
+  const pickers = () => `<div class="iv-pick">
+      <label class="iv-side a">${icon(S.a, "icon lg")}<select id="iv-a" aria-label="Your jungler">${list.map((id) => `<option value="${id}" ${id === S.a ? "selected" : ""}>${name(id)}</option>`).join("")}</select></label>
+      <button class="iv-swap" id="iv-swap" aria-label="Swap sides" data-tip="Swap sides">⇄</button>
+      <label class="iv-side b"><select id="iv-b" aria-label="Enemy jungler">${list.map((id) => `<option value="${id}" ${id === S.b ? "selected" : ""}>${name(id)}</option>`).join("")}</select>${icon(S.b, "icon lg")}</label>
+    </div>
+    <div class="bar"><span class="muted">Ultimates ready</span><div class="tabs" role="group" aria-label="Ultimates ready">${ULTS.map(([, , l], n) => `<button data-ult="${n}" aria-pressed="${S.u === n}">${l === "Only A" ? `Only ${name(S.a)}` : l === "Only B" ? `Only ${name(S.b)}` : l}</button>`).join("")}</div></div>`;
+
+  /** "Lee Sin by 230": the winner's color, stronger the more health is left. */
+  function cell(r, c) {
+    const key = `${r.level}:${c.head}`;
+    if (c.winner === null) return `<td><button class="iv-cell even" data-cell="${key}" aria-pressed="${S.cell === key}" data-tip="Even">=</button></td>`;
+    const share = c.left[c.winner] / c.max[c.winner];
+    const tip = `${c.winner ? name(S.b) : name(S.a)} wins with ${Math.round(c.left[c.winner])} of ${Math.round(c.max[c.winner])} health${c.finished ? ` after ${c.time.toFixed(1)} s` : ", not over in 30 s (ahead on health)"}`;
+    return `<td><button class="iv-cell ${c.winner ? "b" : "a"} ${c.finished ? "" : "open"}" style="--s:${(0.15 + 0.85 * Math.min(1, share * 1.6)).toFixed(2)}" data-cell="${key}" aria-pressed="${S.cell === key}" data-tip="${esc(tip)}">${icon(c.winner ? S.b : S.a, "icon xs")}<b>${Math.round(c.left[c.winner])}</b></button></td>`;
+  }
+
+  const headLabel = (h) => (h === 0 ? `<span class="iv-even">Even</span>` : `${icon(h > 0 ? S.a : S.b, "icon xs")}<span>${Math.abs(h)} s</span>`);
+  function headline(rows) {
+    const even = (w) => rows.filter((r) => r.cells.find((c) => c.head === 0).winner === w).map((r) => r.level);
+    const span = (ls) => (!ls.length ? "no level" : ls.length === rows.length ? "every level" : `level${ls.length > 1 ? "s" : ""} ${ls.join(", ")}`);
+    const r = rows.find((x) => x.level === Number(S.cell.split(":")[0])) ?? rows[3];
+    const [na, nb] = r.need;
+    const line = (n, who, other) => (n === null ? `${who} can't win at level ${r.level}, even starting ${HEADS.at(-1)} s early`
+      : n < 0 ? `${who} wins at level ${r.level} even when ${other} starts ${-n} s early`
+      : n === 0 ? `${who} wins at level ${r.level} from an even start` : `${who} needs ${other} held back ${n} s at level ${r.level}`);
+    return `<div class="iv-head">
+      <div class="iv-verdict a"><b>${name(S.a)}</b> wins an even fight at ${span(even(0))}</div>
+      <div class="iv-verdict b"><b>${name(S.b)}</b> wins an even fight at ${span(even(1))}</div>
+      <p class="muted">${line(na, name(S.a), name(S.b))}. ${line(nb, name(S.b), name(S.a))}.</p></div>`;
+  }
+
+  function grid(rows) {
+    return `<div class="card"><div class="tscroll"><table class="iv-table">
+      <thead><tr><th>Level</th>${HEADS.map((h) => `<th class="iv-h">${headLabel(h)}</th>`).join("")}</tr>
+        <tr class="iv-sub"><th></th><th colspan="3">${name(S.b)} starts first</th><th></th><th colspan="3">${name(S.a)} starts first</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b><small class="muted">${clock(LEVEL_MINUTE[r.level])}</small></th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
+    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits; no Smite, Flash or Ignite yet. Builds are each champion's most common jungle build, with the gold of that minute.</p></div>`;
+  }
+
+  function sideCard(X, c, n, id) {
+    const keys = X.combo ? X.combo.split(" ") : [];
+    return `<div class="iv-card ${n ? "b" : "a"}">
+      <div class="iv-who">${icon(id)}<b>${name(id)}</b><span class="muted">${["Q", "W", "E", "R"].map((s) => `${s}${X.ranks[s] ?? 0}`).join(" ")}</span></div>
+      <div class="iv-hp" role="img" aria-label="${Math.round(c.left[n])} of ${Math.round(c.max[n])} health left"><i style="width:${(100 * c.left[n]) / c.max[n]}%"></i><span>${Math.round(c.left[n])} / ${Math.round(c.max[n])}</span></div>
+      <div class="iv-items">${X.build.items.map(itemIcon).join("") || `<span class="muted">No items yet</span>`}<span class="iv-gap"></span>${X.build.runes.slice(0, 1).map(runeIcon).join("")}</div>
+      <div class="iv-combo">${keys.length ? keys.map((k) => `<span class="key ${k === "AA" || k === "EAA" ? "aa" : ""}">${k === "EAA" ? "AA+" : k}</span>`).join("") : `<span class="muted">Best ready ability first</span>`}</div>
+    </div>`;
+  }
+
+  /** Both health lines over the fight. */
+  function chart(r, c) {
+    const W = 560, H = 150, pad = 28;
+    const end = Math.max(1, c.time);
+    const pts = [0, 1].map((n) => {
+      let hp = c.max[n], shield = 0;
+      const out = [[0, hp]];
+      for (const e of c.log) {
+        if (e.kind === "hit" && e.who !== n) { const soak = Math.min(shield, e.amount); shield -= soak; hp -= e.amount - soak; out.push([e.t, Math.max(0, hp)]); }
+        else if (e.who === n && e.kind === "heal") { hp += e.amount; out.push([e.t, hp]); }
+        else if (e.who === n && e.kind === "shield") shield += e.amount;
+      }
+      out.push([end, Math.max(0, hp)]);
+      return out;
+    });
+    const top = Math.max(...c.max);
+    const X = (t) => pad + (t / end) * (W - pad - 8), Y = (v) => 8 + (1 - v / top) * (H - 28);
+    const line = (p) => p.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    const ccs = c.log.filter((e) => e.kind === "cc").map((e) => `<rect class="iv-cc ${e.who ? "b" : "a"}" x="${X(e.t)}" y="${H - 18}" width="${Math.max(2, X(e.t + e.amount) - X(e.t))}" height="5" rx="2"><title>${esc(`${e.who ? name(S.b) : name(S.a)} ${e.key}: ${e.word} ${e.amount.toFixed(2)} s`)}</title></rect>`).join("");
+    const ticks = Array.from({ length: Math.floor(end) + 1 }, (_, i) => i).filter((i) => i % (end > 12 ? 5 : 2) === 0);
+    return `<svg class="iv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Health over the fight">
+      <line class="axis" x1="${pad}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}"/>
+      ${ticks.map((i) => `<text x="${X(i)}" y="${H - 2}" text-anchor="middle">${i}s</text>`).join("")}
+      <path class="a" d="${line(pts[0])}"/><path class="b" d="${line(pts[1])}"/>${ccs}</svg>
+      <div class="legend"><span><i class="a"></i>${name(S.a)}</span><span><i class="b"></i>${name(S.b)}</span><span><i class="cc"></i>Stunned, knocked up and the like</span></div>`;
+  }
+
+  function detail(rows) {
+    const [l, h] = S.cell.split(":").map(Number);
+    const r = rows.find((x) => x.level === l) ?? rows[3];
+    const c = r.cells.find((x) => x.head === h) ?? r.cells[3];
+    const start = c.head === 0 ? "Even start" : `${c.head > 0 ? name(S.a) : name(S.b)} starts ${Math.abs(c.head)} s early`;
+    return `<div class="card iv-detail"><h2>Level ${r.level} <span class="muted">${start} · ${c.finished ? `over in ${c.time.toFixed(1)} s` : "not over in 30 s"}</span></h2>
+      <div class="iv-cards">${sideCard(r.A, c, 0, S.a)}${sideCard(r.B, c, 1, S.b)}</div>${chart(r, c)}</div>`;
+  }
+
+  async function draw() {
+    let a, b;
+    try {
+      [a, b] = await Promise.all([load(S.a), load(S.b)]);
+    } catch (e) {
+      root.innerHTML = `<h1>InvadeOrNot</h1>${pickers()}<p class="empty error">${esc(e.message || e)}</p>`;
+      return;
+    }
+    if (!location.hash.startsWith("#/invade")) return;
+    const missing = [[S.a, a], [S.b, b]].filter(([, s]) => !s.row).map(([id]) => name(id));
+    if (missing.length) {
+      root.innerHTML = `<h1>InvadeOrNot</h1>${pickers()}<p class="empty">No jungle games recorded for ${missing.join(" or ")} with these filters.</p>`;
+      return;
+    }
+    table = compute(a, b);
+    paint();
+  }
+  function paint() {
+    root.innerHTML = `<h1>InvadeOrNot</h1>${pickers()}${headline(table)}<div class="iv-grid">${grid(table)}${detail(table)}</div>`;
+  }
+
+  root.addEventListener("change", (e) => {
+    if (e.target.id === "iv-a" || e.target.id === "iv-b") {
+      S[e.target.id === "iv-a" ? "a" : "b"] = e.target.value;
+      if (S.a === S.b) S[e.target.id === "iv-a" ? "b" : "a"] = list.find((id) => id !== S.a);
+      save(); draw();
+    }
+  });
+  root.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.id === "iv-swap") { [S.a, S.b] = [S.b, S.a]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
+    else if (t.dataset.ult) { S.u = Number(t.dataset.ult); save(); draw(); }
+    else if (t.dataset.cell && table) {
+      S.cell = t.dataset.cell; save();
+      paint();
+    }
+  });
+  await draw();
+}

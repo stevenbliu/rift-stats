@@ -1,0 +1,149 @@
+// InvadeOrNot's fights: answers worked out by hand on made-up champions, then real junglers for sense.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+// @ts-ignore plain JavaScript
+import * as D from "../public/duel.js";
+
+const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}.json`, "utf8"));
+const items = read("items"), runeFile = read("runes");
+const data: any = { items, runes: Object.fromEntries(runeFile.trees.flatMap((t: any) => t.slots.flat()).map((r: any) => [r.id, r])), shards: runeFile.shards };
+
+// Level 1: 600 health, 30 armor (so damage is 100/130), 0.6 attacks a second (one every 1.667 s).
+const champ = (id: string, ad: number, abilities: any[] = []) => ({
+  id, name: id, res: "Mana", adaptive: "ad", abilities,
+  stats: { hp: 600, hpL: 100, mana: 300, manaL: 40, armor: 30, armorL: 4, mr: 30, mrL: 1, ad, adL: 3, as: 0.6, asRatio: 0.6, asL: 2, ms: 330, range: 175, hpRegen: 3, hpRegenL: 0.5, manaRegen: 7, manaRegenL: 0.7, critDamage: 2 },
+});
+const made: any = {
+  items: {
+    1: { name: "Leech", gold: 1, stats: { lifesteal: 0.5 }, text: "", vals: {} },
+    2: { name: "Grit", gold: 1, stats: { tenacity: 0.5 }, text: "", vals: {} },
+    10: { name: "Part", gold: 300, stats: {}, text: "", vals: {} }, 11: { name: "Part", gold: 400, stats: {}, text: "", vals: {} },
+    12: { name: "Whole", gold: 1000, stats: {}, text: "", vals: {} }, 13: { name: "Next", gold: 1100, stats: {}, text: "", vals: {} },
+  }, runes: {}, shards: {},
+};
+const ability = (slot: string, text: string, nums: any = {}, cd = 20) => ({ slot, name: slot, ranks: 5, text, nums, cd: [cd, cd, cd, cd, cd] });
+const side = (c: any, o: any = {}) => D.prepare({ champ: c, level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, ...o }, made);
+const HIT_A = 60 / 1.3, HIT_B = 100 / 1.3;
+
+describe("a fight on one clock", () => {
+  it("attacks only: the harder hitter wins, by what is left after 8 hits each", () => {
+    // B kills with its 8th attack at 7 x 1.667 s; A, first on ties, has landed 8 by then.
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100)), made);
+    expect(r.winner).toBe(1);
+    expect(r.finished).toBe(true);
+    expect(r.time).toBeCloseTo(7 / 0.6, 6);
+    expect(r.left[1]).toBeCloseTo(600 - 8 * HIT_A, 6);
+  });
+
+  it("a head start holds the other side back for that long", () => {
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100)), made, { head: 2 });
+    expect(r.log.find((e: any) => e.who === 1).t).toBeCloseTo(2, 6);
+    expect(r.time).toBeCloseTo(2 + 7 / 0.6, 6);
+    expect(r.left[1]).toBeCloseTo(600 - 9 * HIT_A, 6); // A fits in a ninth attack
+    // The mirror: B starts first.
+    expect(D.duel(side(champ("A", 60)), side(champ("B", 100)), made, { head: -2 }).log[0].who).toBe(1);
+  });
+
+  it("a stun holds the other side until it ends, shortened by tenacity", () => {
+    const stun = ability("Q", "Hits the target, <status>Stunning</status> it for 1.5 seconds.");
+    const A = side(champ("A", 60, [stun]));
+    const r = D.duel(A, side(champ("B", 100)), made);
+    expect(r.log.find((e: any) => e.kind === "cc")).toMatchObject({ who: 0, t: 0, amount: 1.5 });
+    expect(r.log.find((e: any) => e.who === 1).t).toBeCloseTo(1.5, 6);
+    const gritty = D.duel(A, side(champ("B", 100), { items: [2] }), made);
+    expect(gritty.log.find((e: any) => e.who === 1).t).toBeCloseTo(0.75, 6);
+  });
+
+  it("a shield soaks damage first", () => {
+    // B shields for 100 at 0 (a quarter second to cast), so its attacks come at 0.25 + 1.667 n; A lands 8 before B's 8th.
+    const shield = ability("W", "Gains <shield>@Amount@ Shield</shield>.", { amount: { e: 100 } });
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100, [shield])), made);
+    expect(r.log.find((e: any) => e.kind === "shield")).toMatchObject({ who: 1, amount: 100 });
+    expect(r.winner).toBe(1);
+    expect(r.left[1]).toBeCloseTo(600 - (8 * HIT_A - 100), 6);
+  });
+
+  it("life steal heals as the hits land, never past full health", () => {
+    // B heals half of each 76.9 hit after A's 46.2: 7 heals land before the 8th hit ends it.
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100), { items: [1] }), made);
+    expect(r.left[1]).toBeCloseTo(600 - 8 * HIT_A + 7 * HIT_B * 0.5, 6);
+    const healed = side(champ("C", 100), { items: [1] });
+    const even = D.duel(healed, side(champ("D", 1)), made, { seconds: 3 });
+    expect(even.log.filter((e: any) => e.who === 0 && e.kind === "heal").every((e: any) => e.amount <= 1 / 1.3 + 1e-9)).toBe(true);
+  });
+
+  it("calls a fight nobody finishes by the share of health left", () => {
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100)), made, { seconds: 5 });
+    expect([r.finished, r.winner, r.time]).toEqual([false, 1, 5]);
+  });
+});
+
+describe("crowd control from ability texts", () => {
+  it("reads lengths, defaults displacements, and skips slows and immunities", () => {
+    const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");
+    expect(D.ccOf(j4, 1, {})).toMatchObject({ seconds: 0.75, moved: true });
+    expect(D.ccOf(ability("Q", "<status>Knocks Back</status> the target."), 1, {})).toMatchObject({ seconds: 0.5, moved: true });
+    expect(D.ccOf(ability("Q", "<status>Slows</status> by 30% for 2 seconds."), 1, {})).toBeNull();
+    expect(D.ccOf(ability("Q", "Becomes immune to <status>Stuns</status> for 3 seconds."), 1, {})).toBeNull();
+    expect(D.ccOf(ability("Q", "<status>Stuns</status> for @Dur@ seconds.", { dur: { e: ["rank", 1, 1.25, 1.5] } }), 2, {})).toMatchObject({ seconds: 1.25 });
+  });
+});
+
+describe("a jungler at a level", () => {
+  const row = {
+    lv: { "1Q": [90, 50], "1W": [10, 5], "2W": [80, 40], "3E": [70, 30], "4Q": [60, 30], "5Q": [60, 30], "6R": [60, 30] },
+    pg: { "8010-9111-9104-8014|8304-8347": [50, 25] }, sh: { "0:5005": [9, 4], "1:5008": [9, 4], "2:5001": [9, 4] },
+    st: { "1101-2003": [40, 20], "1102-2003": [5, 2] },
+    path: { "8010|12": [30, 15], "8010|12>13": [20, 10], "8010|13": [5, 2] }, cmp: { "1|12|10>11": [8, 4] },
+    m: { secs: 60 * 10, gold: 520 * 10 }, // 520 gold a minute
+  };
+  const at = (level: number) => D.jungleBuild(row, level, { ...made, items: { ...made.items, 1101: { gold: 450, stats: {} } }, runes: data.runes });
+
+  it("takes the most common skill at each level, page, shards and pet", () => {
+    const b = at(6);
+    expect(b.ranks).toEqual({ Q: 3, W: 1, E: 1, R: 1 });
+    expect(b.runes).toEqual([8010, 9111, 9104, 8014, 8304, 8347]);
+    expect(b.shards).toEqual([5005, 5008, 5001]);
+    expect(b.items[0]).toBe(1101);
+  });
+
+  it("buys components first, then the item, with the gold of that minute", () => {
+    // 500 to start plus (520 - 120) a minute, less 450 for the pet: 50 at level 1, 750 at 2, 1370 at 4.
+    expect(at(1).items).toEqual([1101]);
+    expect(at(2).items).toEqual([1101, 10, 11]);
+    expect(at(4).items).toEqual([1101, 12]);
+    expect(at(11).items).toEqual([1101, 12, 13]);
+  });
+});
+
+describe("real junglers", () => {
+  const real = (id: string, ult = true, level = 9) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 2, R: 1 }, ult }, data);
+
+  it("open with their combo, before and from level 6", () => {
+    expect(real("LeeSin").opening).toEqual(["Q", "W", "R", "Q", "A", "E", "A"]);
+    expect(real("LeeSin", false).opening).toEqual(["W", "A", "A", "E", "A", "E", "A", "Q", "Q"]);
+    expect(real("Jayce", false).opening).toContain("R"); // a form swap, not an ultimate
+  });
+
+  it("plays both combos in the log and someone wins", () => {
+    const r = D.duel(real("LeeSin"), real("JarvanIV"), data);
+    const keys = (who: number) => r.log.filter((e: any) => e.who === who && e.kind === "hit").map((e: any) => e.key);
+    expect(keys(0).slice(0, 2)).toEqual(["Q", "Q"]);
+    expect(keys(1)[0]).toBe("E");
+    expect(r.log.some((e: any) => e.who === 1 && e.kind === "cc" && e.key === "Q")).toBe(true);
+    expect(r.finished).toBe(true);
+  });
+
+  it("a longer head start never hurts the one starting", () => {
+    for (const [a, b] of [["LeeSin", "JarvanIV"], ["Graves", "Hecarim"], ["Viego", "Khazix"]]) {
+      const margin = (head: number) => { const r = D.duel(real(a), real(b), data, { head }); return r.winner === 0 ? r.left[0] : -r.left[1]; };
+      const m = [0, 2, 5].map(margin);
+      expect(m[1] >= m[0] - 1 && m[2] >= m[1] - 1, `${a} v ${b}: ${m}`).toBe(true);
+    }
+  });
+
+  it("smallest head start to win", () => {
+    expect(D.needed([{ head: -1, winner: 1, finished: true }, { head: 0, winner: 1, finished: true }, { head: 2, winner: 0, finished: true }, { head: 3, winner: 0, finished: true }])).toEqual([2, 0]);
+    expect(D.needed([{ head: 0, winner: 1, finished: false }])).toEqual([null, null]);
+  });
+});

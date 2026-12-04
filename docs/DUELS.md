@@ -25,18 +25,44 @@ For a pair of junglers (A against B), one table per ultimate state:
 - A yes or no where it's clear (a margin far from 0, and the same with small changes to the build); a margin otherwise.
   No win percentage until the estimates are checked against real lane results.
 
+## Built (2026-12-03)
+
+- **Page:** `#/invade?a=LeeSin&b=JarvanIV&u=0&c=6:0` ([public/invade.js](../public/invade.js)). Pick two junglers; a table of
+  levels 2, 3, 4, 6, 8, 9, 11, 13, 16, 18 by head start (B 5/3/1 s first, even, A 1/3/5 s first); four ultimate states;
+  a headline per side; the chosen cell's builds, combos and both health lines over the fight with crowd control marked.
+- **One pair at a time, in the browser:** both champions' jungle rows from `/api/champion`, then 10 levels x 7 head starts
+  x the chosen ultimate state = 70 fights. Each side's own fight is simulated once per level and reused for every head
+  start, so a page is 20 simulations plus merging. Nothing new is stored or computed on the server.
+- **How the merge works** ([public/duel.js](../public/duel.js)): `simulate()` plays each side's combo and then its fight
+  against the other at full health (`opening`, `endless`), giving events on its own clock: hits, heals (life steal and
+  omnivamp per hit), shields, and crowd control at each cast. The events of both sides are then played in time order. A
+  hit takes shields first, then health. Crowd control that stops attacks and casts (stun, knock-up, suppress, charm, fear,
+  taunt, sleep, pull) holds the other side: everything it does next waits until it can act. Tenacity shortens all but
+  knock-ups, pulls and suppression. A head start is the same hold at the start. First death ends it; at 30 s the larger
+  share of health left is ahead, shown with a dashed border.
+- **Crowd control lengths** come from the ability text ("for @X@ seconds" after the `<status>` tag); without one,
+  displacements count 0.5 s and the rest 1 s, at most 2.5 s.
+- **Combo steps:** an ability still on cooldown when the combo calls it again is a recast and only takes a quarter
+  second (Lee Sin Q2 lands its damage with Q1).
+- **Lee Sin vs Jarvan IV, Master+, live data:** Jarvan wins even fights at 2 to 4, Lee from 6 on; at 6 Lee wins by a few
+  health from even and loses if Jarvan starts 3 s early. Head starts move margins the way they should (tested on three pairs).
+- **Not yet:** Smite, pets, summoners, silences, roots, shield lengths, recast damage, damage reduction from the
+  target's abilities, missing-health damage against the other side's healing. In TODO.
+
 ## What each side has at a level
 
 All from what the site already collects, per champion, role and patch, for the chosen rank and player filter.
 
 - **Level to minute:** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
-  4 after a full clear). First from a fixed clear table; then measured from jungler timelines (participant frames have
+  4 after a full clear). First from a fixed clear table (`LEVEL_MINUTE`: 1:45, 2:18, 3:18, 4:30, 5:48, ... 18 at 25:00); then measured from jungler timelines (participant frames have
   the level every minute), which the crawler already reads for clear times.
-- **Gold at that minute:** the champion's gold per minute (`gpm` in the metrics), plus starting gold.
+- **Gold at that minute:** 500 to start plus (gold per minute - 120) for each minute; the average includes the passive
+  gold, which starts at 1:05. Less 450 for the pet.
 - **Items:** the jungle pet first (Scorchclaw, Mosstomper or Gustwalker, as the build has it), then walk the most common
   item order (`path`), with the first two items' component order (`cmp`) and boots
   timing, buying what the gold allows at that minute. Leftover gold buys the next component.
-- **Skill points:** the most common skill taken at each level (`lv`).
+- **Skill points:** the most common skill taken at each level (`lv`); levels not recorded take R at 6/11/16, then the
+  most common max order (`mx`).
 - **Runes and shards:** the most common page and shards for the role.
 - **Stacks:** none at first (Mejai's, Nasus Q, Veigar): a later option by minute.
 

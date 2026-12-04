@@ -1203,6 +1203,11 @@ async function route() {
       leave = await m.viewCalculator({ view, params: new URLSearchParams(query), dd, esc, version: dd.v });
       return;
     }
+    if (parts[0] === "invade") {
+      const m = await import("/invade.js");
+      await m.viewInvade({ view, params: new URLSearchParams(query), dd, esc, api, query: `tier=${state.tier}&patch=${patchParam()}&server=${state.server}&players=${state.players}` });
+      return;
+    }
     if (parts[0] === "crawler") {
       const m = await import("/crawler.js");
       leave = await m.viewCrawler({ view, esc, api, champImg, champName: (id) => champ(id).name, platforms: status.platforms || {} });

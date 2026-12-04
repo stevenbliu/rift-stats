@@ -736,6 +736,46 @@ describe("calculator", () => {
   });
 });
 
+describe("InvadeOrNot", () => {
+  beforeEach(() => store(db, DATA));
+
+  it("fights one pair of junglers at every level and head start", async () => {
+    const page = await open("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0");
+    ok(page);
+    expect(page.querySelectorAll(".iv-table tbody tr").length).toBe(10);
+    expect(page.querySelectorAll(".iv-cell").length).toBe(70);
+    expect(page.querySelectorAll(".iv-cell").filter((c) => / [ab] /.test(` ${c.getAttribute("class")} `)).length, page.querySelectorAll(".iv-cell").map((c) => c.getAttribute("class")).join("|")).toBeGreaterThan(60);
+    expect($(page, ".iv-head").textContent).toMatch(/Lee Sin wins an even fight at .*Xin Zhao wins an even fight at/s);
+    expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 6 Even start · /);
+    expect(page.querySelectorAll(".iv-card").length).toBe(2);
+    expect($(page, ".iv-card .iv-combo").textContent).toBe("QWRQAAEAA"); // Lee Sin's combo from level 6
+    expect(page.querySelectorAll(".iv-chart path").length).toBe(2);
+
+    $(page, 'button[data-cell="2:-3"]').click();
+    expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=0&c=2:-3");
+    expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 2 Xin Zhao starts 3 s early/);
+    expect($(page, ".iv-card .iv-combo").textContent).toBe("WAAAAEAAEAAQQ"); // before level 6
+    ok(page);
+
+    $(page, 'button[data-ult="3"]').click();
+    await page.settle();
+    expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=3&c=2:-3");
+    ok(page);
+
+    $(page, "#iv-swap").click();
+    await page.settle();
+    expect(page.location.hash).toBe("#/invade?a=XinZhao&b=LeeSin&u=3&c=2:3");
+    expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 2 Xin Zhao starts 3 s early/);
+    ok(page);
+  });
+
+  it("says when a jungler has no jungle games, and survives a bad address", async () => {
+    ok(await open("#/invade?a=Nobody&b=LeeSin&u=x&c=zz"));
+    const page = await open("#/invade?a=LeeSin&b=Zed");
+    ok(page);
+  });
+});
+
 describe("crawler page", () => {
   it("shows what the crawler is doing and stops asking once left", async () => {
     let asked = 0;
