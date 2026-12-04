@@ -115,7 +115,9 @@ export function prepare(side, data) {
     for (const c of conditions) for (const [i, o] of Object.entries(c.parts?.[key] ?? {})) l[key][i] = { ...l[key][i], ...o };
     return l;
   };
-  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, relabel(a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
+  // How far the opening cast flies (DISTANCE), unless a condition sets it (Hecarim arriving at full charge).
+  const reach = Object.assign({ ...(side.distance ?? DISTANCE[champ.id]) }, ...conditions.map((c) => c.distance ?? {}));
+  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, relabel(a.key)), reach[a.key])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   const dashes = side.dashes ?? DASHES[champ.id] ?? {};
@@ -273,7 +275,8 @@ export function countsAt(id, minute) {
  * the start once that ability is learned (Evelynn's camouflage from 6); form: the FORM_ONLY name it takes, so that form's
  * paragraphs count; excludes: keys of the side's conditions it can't go with (switching it on switches them off);
  * burst: { by, share, seconds, again } the engine's burst, share and seconds read from that ability's text; parts: overrides of ISOLATED by ability and part; drain: { by, share, parts: { Q: [[part, plus]] } },
- * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal.
+ * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal;
+ * distance: { E: share } the opening cast's share of the way from minimum to maximum damage, over DISTANCE's (1: from full range).
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
@@ -282,6 +285,8 @@ export const CONDITIONS = {
   Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
     { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } }],
+  Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
+  Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

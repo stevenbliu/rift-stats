@@ -607,6 +607,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a
   round mid-game count, not measured; the range Marks give (75 at 4) isn't modeled, as duels don't model range.
+- Hecarim's Full charge and Nidalee's Long javelin (2026-12-04, `distance` in a condition): the opening cast's share of
+  the way from minimum to maximum damage, over DISTANCE's halfway. Hecarim runs in from afar and lands E fully charged;
+  Nidalee opens with a javelin from full range (1,300 units). Known answers (level 1, rank 1, 0 resists): Hecarim's E 45
+  to 60, Nidalee's first Q 148.75 to 227.5, her next one 70 either way. Live Master+ (`COND=charge duel-gaps.mjs 0
+  Hecarim`, `COND=longthrow ... Nidalee`), RMS gap over the usual 8 opponents: Hecarim 14.6 to 14.3, Nidalee 12.3 to 12.4.
+  Both stay off by default: too small to change the default, and not every fight opens from range.
 - Bel'Veth's true form (2026-12-04, `buffs` and `need` in a condition): she ate a Void Coral before the fight. BUFFS
   Belveth R0 gives R's max health (100/250/400 + 1.5 bonus AD + 1.5 AP) and total attack speed (6/13/20%, engine
   `asMult`, multiplying total attack speed before the cap); the condition turns R0 on and adds 1 Lavender (P1), only

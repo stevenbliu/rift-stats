@@ -1382,6 +1382,23 @@ describe("damage that grows with distance", () => {
     expect(e(fight(H, 1))).toBeCloseTo(45, 6);
     expect(D.withDistance(H.parts.E.slice(0, -1), 0)).toEqual(H.parts.E.slice(0, -1));
   });
+
+  it("Full charge (CONDITIONS): Hecarim's opening E deals its maximum, 60 at rank 1; unlearned E, no toggle", () => {
+    const at = (conditions: string[], ranks: any = { E: 1 }) => D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks, guards: {}, ramps: {}, conditions }, data);
+    const e = (r: any) => r.hits.filter((h: any) => h.slot === "E").reduce((n: number, h: any) => n + h.dealt, 0);
+    expect(at(["charge"]).parts.E.at(-1)).toMatchObject({ on: "first", times: 1 });
+    expect(e(fight(at(["charge"]), 1))).toBeCloseTo(60, 6);
+    expect(e(fight(at([]), 1))).toBeCloseTo(45, 6);
+    expect(at(["charge"], { Q: 1 }).parts.E.at(-1)?.text).toBe("distance"); // the default halfway stays when E isn't learned
+    expect(at(["charge"], { Q: 1 }).parts.E.at(-1)?.times).toBe(0.5);
+  });
+
+  it("Long javelin (CONDITIONS): Nidalee's opening Q from full range deals 227.5 at rank 1, then the minimum 70", () => {
+    const at = (conditions: string[]) => D.prepare({ champ: read("champions/Nidalee"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1 }, conditions }, data);
+    expect(q(fight(at(["longthrow"]), 1))).toBeCloseTo(227.5, 6);
+    expect(q(fight(at(["longthrow"]), 6.5))).toBeCloseTo(227.5 + 70, 6);
+    expect(q(fight(at([]), 1))).toBeCloseTo(148.75, 6);
+  });
 });
 
 describe("toggled auras", () => {
