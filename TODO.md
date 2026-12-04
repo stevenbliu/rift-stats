@@ -12,12 +12,12 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Shyvana's dragon form** (R needs a full fury bar; bonus health and dragon E/W after); done when the fury bar is from the game files and a test shows her swap.
 - [ ] **Rengar's empowered Q attack speed and Q's attack reset** (he loses more since Q stopped counting an attack twice); done when a test shows both.
 - [ ] **Why Rengar still loses 61-84% of fights** (real 45-55% of games; empowered Q attack speed, Bonetooth, R leap are out); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
 - [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.
+- [ ] **Why Shyvana now wins too many fights** (54-79% vs 40-53% of games since dragon form; full fury bar assumed, E trail 2 s); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Karthus beats Taliyah** (100% of fights vs 59% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
 - [ ] **Why Lee Sin beats Qiyana, Jayce and Graves** (66-74% of fights vs 50-52% of games); done when the next cause is fixed or listed in DUELS.md.

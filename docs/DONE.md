@@ -50,3 +50,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Bel'Veth's Q (first target, full) and E strikes (12-24%) apply on-hit effects, R's true damage included; Viego/Lee/Jarvan fights 30-36% to 39-43%.
 - 2026-12-04: InvadeOrNot: why Bel'Veth loses to Viego, Jarvan IV and Lee Sin looked into (gap script now plays best orders like the page; next cause listed in DUELS.md).
 - 2026-12-04: InvadeOrNot: fight share weighted by time at each level tried in duel-gaps.mjs (30 and 15 min); fixes Bel'Veth vs Jarvan/Lee/Viego (-12 to -2..0) but 80-pair RMS gap 17.2 to 18.5-18.7; proposal (keep equal) in DUELS.md and Needs Steven.
+- 2026-12-04: InvadeOrNot: Shyvana's dragon form (`DRAGON`): fury bar from the game files (100, -6.67/s, +1.25 a strike, x3 in form), R's bonus health, dragon Q bite, E pulse and trail, W heal of her own missing health; her fights won 13-43% to 54-79% (real 40-53%).

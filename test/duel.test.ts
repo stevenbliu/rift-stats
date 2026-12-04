@@ -1151,10 +1151,74 @@ describe("toggled auras", () => {
     expect(K.opening).not.toContain("E");
   });
 
-  it("Shyvana's R: once, in the opening, without dragon form (not modeled: fury)", () => {
+  it("Shyvana's R: once, in the opening (it turns on dragon form, below)", () => {
     const S = D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 3, E: 1, R: 1 } }, data);
     expect(S.opening.filter((k: string) => k === "R")).toHaveLength(1);
     expect(S.casts.map((c: any) => c.key)).not.toContain("R");
+  });
+});
+
+describe("a form that lasts while its bar holds (Shyvana's Dragon Form)", () => {
+  const R = ability("R", "Transforms.", {}, 0);
+  const bite = ability("Q", "Deals <physicalDamage>@D@ physical damage</physicalDamage>. Bites for <trueDamage>@B@ true damage</trueDamage>.", { d: { e: 10 }, b: { e: 5 } }, 20);
+  const form = (abilities: any[], dragon: any) => side(champ("A", 60, [R, ...abilities]), { ranks: { Q: 1, W: 0, E: 0, R: 1 }, combos: ["", "R"], dragon: { by: "R", bar: 100, mult: 3, health: 0, parts: [], ...dragon } });
+  const run = (X: any, seconds = 30) => E.simulate({
+    build: X.build, data: made, target: E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" }), ranks: X.ranks, parts: X.parts, onHit: X.onHit,
+    opening: X.opening, fight: { seconds, attack: true, casts: X.casts }, endless: true, dragon: X.dragon,
+  });
+
+  it("drains 10 a second and fills 1 x 3 per attack: attacks at 0.25 + 5/3 k leave 100 - 41/3 k, dry at 11.917 + 4.333/10 = 12.35", () => {
+    // R at 0 (a quarter second), the first attack at 0.25 tops the bar at 100; after the 7th more it holds 13/3.
+    const r = run(form([], { drain: 10, gain: 1 }));
+    expect(r.forms).toEqual([{ t: 0, until: expect.closeTo(0.25 + 35 / 3 + 13 / 30, 6) }]);
+  });
+
+  it("keeps going past the fight when strikes fill faster than it drains", () => {
+    expect(run(form([], { drain: 1, gain: 1 })).forms).toEqual([{ t: 0, until: Infinity }]);
+  });
+
+  it("the form's own parts count only in it: the bite at 0.25 (in form), not at 20.25 (the bar ran dry at 10)", () => {
+    const r = run(form([bite], { drain: 10, gain: 0, parts: [["Q", 1]] }));
+    expect(r.forms[0].until).toBeCloseTo(10, 6);
+    const q = r.hits.filter((h: any) => h.slot === "Q");
+    expect(q.filter((h: any) => h.type === "physical").map((h: any) => h.t)).toEqual([0.25, 20.25].map((v) => expect.closeTo(v, 6)));
+    expect(q.filter((h: any) => h.type === "true").map((h: any) => h.t)).toEqual([expect.closeTo(0.25, 6)]);
+  });
+
+  it("200 bonus health from 0 to 10 s: A lasts 800 / 76.9 = 11 of B's hits instead of 8, the cap back to 600 at 10", () => {
+    // B hits 76.9 every 5/3 s from 0; at 10 A has 800 - 7 x 76.9 = 261.5 (under 600, kept). The 11th hit (16.667 s)
+    // kills; A's attacks at 0.25 + 5/3 k land 10 times by then.
+    const A = form([], { drain: 10, gain: 0, health: 200 });
+    const r = D.duel(A, side(champ("B", 100)), made);
+    expect(r.log.filter((e: any) => e.who === 0 && ["grow", "shrink"].includes(e.kind)).map((e: any) => [e.kind, +e.t.toFixed(3), e.amount])).toEqual([["grow", 0, 200], ["shrink", 10, 200]]);
+    expect(r.winner).toBe(1);
+    expect(r.time).toBeCloseTo(50 / 3, 6);
+    expect(r.max[0]).toBe(600);
+    expect(r.left[1]).toBeCloseTo(600 - 10 * HIT_A, 6);
+  });
+
+  it("Shyvana reads the bar from the game files and her bonus health from R: 150 at rank 1", () => {
+    const S = D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(S.dragon).toMatchObject({ by: "R", bar: 100, drain: expect.closeTo(6.667, 3), gain: 1.25, mult: 3, health: 150 });
+    const down = D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, ult: false }, data);
+    expect(down.dragon).toBeNull();
+  });
+
+  it("Shyvana's swap at level 6: R grows her 150, then the bite (true), the pulse and the W heal of her own missing health", () => {
+    const S = D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    const B = side(champ("B", 100));
+    const r = D.duel(S, B, data, { head: -2 }); // B hits first, so the W heal has missing health to work on
+    const grow = r.log.find((e: any) => e.who === 0 && e.kind === "grow");
+    expect(grow).toMatchObject({ key: "R", amount: 150, t: expect.closeTo(2, 6) });
+    expect(r.log.some((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q")).toBe(true);
+    // W heals 60-100 by level (71.8 at 6) + 4-8% (5.2%) of the missing health: here what B landed before the W.
+    const w = r.log.find((e: any) => e.who === 0 && e.kind === "heal" && e.key === "W");
+    const taken = r.log.filter((e: any) => e.who === 1 && e.kind === "hit" && e.t < w.t - 1e-9).reduce((v: number, e: any) => v + e.amount, 0);
+    expect(taken).toBeGreaterThan(0);
+    expect(w.amount).toBeCloseTo(60 + (40 * 5) / 17 + (0.04 + (0.04 * 5) / 17) * taken, 3);
+    // Without R: no growth and no heal (the heal is dragon-only).
+    const human = D.duel(D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, ult: false }, data), B, data, { head: -2 });
+    expect(human.log.filter((e: any) => e.who === 0 && ["grow", "heal"].includes(e.kind) && e.key !== "vamp")).toEqual([]);
   });
 });
 

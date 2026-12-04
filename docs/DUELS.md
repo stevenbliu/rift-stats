@@ -271,10 +271,21 @@ All from what the site already collects, per champion, role and patch, for the c
   (`duel-gaps.mjs 0 Karthus`), fights won vs games won: Lee Sin 39/50 (was 14-31% everywhere), Kha'Zix 50/60,
   Jarvan 53/60, Graves 50/43, Hecarim 49/56, Qiyana 54/51, Talon 46/47, Taliyah 100/59 (queued).
   Not modeled: Karthus's passive (casting for 7 s after death).
-- **Shyvana's dragon form: not modeled (2026-12-04).** R costs Dragon Fury, which her attacks and abilities build
-  (1.25 per strike, double in dragon form; the full bar isn't in the data). Her post-6 combo opens with R once (its
-  damage and flee), then she fights in human form: no bonus health, no dragon E pulse or burning trail, no wider W.
-  Queued: find the fury bar and gain from the game files and swap forms like Nidalee.
+- **Shyvana's dragon form (2026-12-04, `DRAGON` in labels.js, engine `dragon`).** R turns on Dragon Form, which lasts
+  while her Dragon Fury holds. From the game files (shyvana.bin): a bar of 10 segments of 10 (100), FuryDrainPerSecond
+  6.67 (15 s from full with no strikes), Fury_Generation 1.25 per strike (an attack, or a cast that deals damage),
+  FuryDragonFormMult 3 in the form (the tooltip's +200%). The engine starts the bar full at R's cast, drains it by the
+  second, fills it per strike and ends the form when it runs dry. While it lasts: R's bonus health (150/250/350, current
+  and maximum; the cap goes back at the end, health above it is lost), Q's bite (1.5x Q's damage as true damage), E's
+  pulse (1.25x E + 6.25% max health) and 2 s of its trail, and W's heal (60-100 by level + 4-8% of her own missing
+  health, worked out in the duel where her health is known; engine heals carry `missing`). Assumed: with R up she starts
+  the fight with a full bar (her clear fills it; fury from the clear isn't modeled), and the target stays in E's trail.
+  The other side's damage that scales with her maximum health uses her human health.
+  Level 6, even start vs Lee Sin: before, Lee won with 347 left; after, Shyvana wins with 484 of 1,150 left (Q 138 to
+  454 with the bites, E 74 to 187); the form never ran dry in 30 s. Live Master+ data (`duel-gaps.mjs 0 Shyvana`),
+  fights won before/after vs games won: Lee 13/56 (46), Viego 17/54 (50), Jarvan 21/61 (52), Wukong 14/63 (45),
+  Talon 36/69 (53), Hecarim 33/77 (48), Graves 34/73 (42), Sylas 43/79 (40). From too few to too many: she now wins
+  every even start from level 6. Queued.
 - **Rengar's Ferocity (2026-12-04, `EMPOWER` in labels.js, engine `empower`).** Each Q, W or E gives 1 Ferocity
   (R doesn't); at 4 (the passive's MaxFerocity) the next Q, W or E is empowered: it deals the text's Max Ferocity
   damage instead (the second part each ability's reader finds) and spends all four without gaining one. He starts a

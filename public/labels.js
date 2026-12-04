@@ -138,6 +138,19 @@ export const HIDES = {
 };
 
 /**
+ * Duels only: a form a cast turns on (by), which lasts while its bar holds and ends when it runs dry. The bar starts
+ * full at the cast, drains by the second and fills by strike (an attack, or a cast that deals damage), mult times more
+ * in the form. health: the name of the bonus health it gives (by's text, at by's rank). parts: [slot, index] of the
+ * form's own parts (off in the text), which count only in the form, times: how many times ("E2": 2 s of a trail).
+ * self: heal parts whose missing health is the caster's own. Shyvana's Dragon Form, from the game files (shyvana.bin,
+ * 2026-12-04): a fury bar of 10 segments of 10, FuryDrainPerSecond 6.67, Fury_Generation 1.25, FuryDragonFormMult 3.
+ * Assumed: with R up she starts the fight with a full bar (her clear fills it), and the target stays in E's trail.
+ */
+export const DRAGON = {
+  Shyvana: { by: "R", bar: 100, drain: 20 / 3, gain: 1.25, mult: 3, health: "calc_bonus_health", parts: [["Q", 2], ["W", 3], ["E", 1], ["E", 2]], times: { E2: 2 }, self: [["W", 3]] },
+};
+
+/**
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
  * armor, mr: bonus resists; leech: percent of the caster's damage healed back; cut: percent less damage taken, every
  * type; seconds: how long. Hecarim W, Bel'Veth E (her life steal counts all her damage: she only strikes while it lasts).
@@ -398,7 +411,7 @@ export const GAPS = {
   Naafiri: [["P", "Prey Drive's length (3 s assumed)"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
   Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "cleanse"], ["R", "leap"]],
-  Shyvana: [["R", "dragon form"]],
+  Shyvana: [["R", "fury from the clear (full bar assumed)"], ["E", "dragon trail (2 s in it assumed)"]],
   Skarner: [["Q", "buff set off by attacks"]],
   Sylas: [["P", "attacks after spells"], ["R", "stolen ultimate"]],
   Vi: [["W", "every third hit's buff"]],

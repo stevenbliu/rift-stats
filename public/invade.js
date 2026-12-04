@@ -177,9 +177,12 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     const W = 560, H = 150, pad = 28;
     const end = Math.max(1, c.time);
     const pts = [0, 1].map((n) => {
-      let hp = c.max[n], shield = 0;
+      // c.max is the health cap at the end: take back what a form gave (grow) or took away (shrink) on the way.
+      let hp = c.log.reduce((v, e) => (e.who !== n ? v : e.kind === "grow" ? v - e.amount : e.kind === "shrink" ? v + e.amount : v), c.max[n]), shield = 0, cap = hp;
       const out = [[0, hp]];
       for (const e of c.log) {
+        if (e.who === n && e.kind === "grow") { cap += e.amount; hp += e.amount; out.push([e.t, hp]); continue; }
+        if (e.who === n && e.kind === "shrink") { cap -= e.amount; hp = Math.min(hp, cap); out.push([e.t, hp]); continue; }
         if (e.kind === "hit" && e.who !== n) { const soak = Math.min(shield, e.amount); shield -= soak; hp -= e.amount - soak; out.push([e.t, Math.max(0, hp)]); }
         else if (e.who === n && e.kind === "heal") { hp += e.amount; out.push([e.t, hp]); }
         else if (e.who === n && e.kind === "shield") shield += e.amount;
@@ -187,7 +190,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       out.push([end, Math.max(0, hp)]);
       return out;
     });
-    const top = Math.max(...c.max);
+    const top = Math.max(...pts.flat().map(([, v]) => v));
     const X = (t) => pad + (t / end) * (W - pad - 8), Y = (v) => 8 + (1 - v / top) * (H - 28);
     const line = (p) => p.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join("");
     const ccs = c.log.filter((e) => e.kind === "cc").map((e) => `<rect class="iv-cc ${e.who ? "b" : "a"}${e.silence ? " silence" : ""}" x="${X(e.t)}" y="${H - 18}" width="${Math.max(2, X(e.t + e.amount) - X(e.t))}" height="5" rx="2"><title>${esc(`${e.who ? name(S.b) : name(S.a)} ${e.key}: ${e.word} ${e.amount.toFixed(2)} s`)}</title></rect>`).join("");

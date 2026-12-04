@@ -510,7 +510,11 @@ export function simulate(s) {
       for (const f of effects) f.rule.damaged?.(sim, hit, f);
       return hit.dealt;
     },
-    heal(amount, label) { if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) * (1 + sim.me.healsReceived.total) }); },
+    /** missing: a share of the healer's own missing health on top, worked out where its health is known (duels). */
+    heal(amount, label, missing = 0) {
+      const f = (1 + sim.me.healPower.total) * (1 + sim.me.healsReceived.total);
+      if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * f, ...(missing > 0 && { missing: missing * f }) });
+    },
     shield(amount, label) { if (amount > 0) sim.shields.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) * (1 + sim.me.shieldsReceived.total) }); },
   };
   const effects = effectsOf(build, data);
@@ -630,6 +634,34 @@ export function simulate(s) {
     }
     return null;
   };
+  /**
+   * A form a cast turns on (s.dragon: Shyvana's Dragon Form): its bar starts full, drains by the second and fills by
+   * strike; bonus health and the form's own parts while it lasts. sim.forms: [{ t, until }].
+   */
+  const D = s.dragon;
+  sim.forms = [];
+  const inForm = () => {
+    const f = sim.state.form;
+    if (!f) return false;
+    if (f.fury - D.drain * (sim.t - f.at) > 1e-9) return true;
+    const end = f.at + f.fury / D.drain;
+    sim.forms.at(-1).until = end;
+    sim.state.form = null;
+    if (sim.lifts.dragon) { sim.lifts.dragon.until = end; sim.settle(); }
+    return false;
+  };
+  const struck = () => {
+    if (!D || !inForm()) return;
+    const f = sim.state.form;
+    f.fury = Math.min(D.bar, f.fury - D.drain * (sim.t - f.at) + D.gain * D.mult);
+    f.at = sim.t;
+  };
+  const transform = () => {
+    sim.state.form = { fury: D.bar, at: sim.t };
+    sim.forms.push({ t: sim.t, until: Infinity });
+    if (D.health) { sim.lifts.dragon = { give: { hp: D.health }, until: Infinity }; sim.recompute(); }
+  };
+  const formed = (slot, i) => !!D?.parts.some(([k, n]) => k === slot && n === i);
   const attack = () => {
     sim.settle();
     charged.clear();
@@ -656,6 +688,7 @@ export function simulate(s) {
     const sums = new Map();
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
+    struck();
     firsts();
     onHits();
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
@@ -716,17 +749,26 @@ export function simulate(s) {
     }
     let first = true;
     const low = sim.x(rank).low; // parts marked low count only against a target below half health when the cast starts
+    if (D && slot === D.by && !recast) transform();
+    const dragon = !!D && inForm();
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
-      const c = p.on === "cast" && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : now(slot, p)) : null;
+      const form = formed(slot, i);
+      if (form && !dragon) continue;
+      const c = p.on === "cast" && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : form ? { part: p, times: D.times?.[`${slot}${i}`] ?? 1 } : now(slot, p)) : null;
       if (!c?.times) continue;
-      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
-      if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
+      // The caster's own missing health (Shyvana's dragon W heal): the share goes with the heal, the rest is worked out here.
+      const own = p.type === "heal" && D?.self?.some(([k, n]) => k === slot && n === i);
+      const part = own ? { ...c.part, terms: c.part.terms.filter((t) => t.of !== "missingHp") } : c.part;
+      const missing = own ? c.part.terms.filter((t) => t.of === "missingHp").reduce((v, t) => v + evaluate(t.e, sim.x(rank)) * t.scale, 0) * c.times : 0;
+      const amount = partAmount(part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
+      if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot, missing);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
         sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first, aoe: s.aoe?.[slot] });
         first = false;
       }
     }
+    if (!first) struck();
     if (!first) firsts();
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first) abilityOnHits(slot);
@@ -873,6 +915,7 @@ export function simulate(s) {
     else cast(a);
   }
   sim.action = "";
+  if (D) inForm(); // a form that ran dry since the last strike ends then
   if (!s.fight) for (const f of effects) f.rule.end?.(sim, f);
 
   const byType = { physical: 0, magic: 0, true: 0 };
@@ -880,7 +923,7 @@ export function simulate(s) {
   const dealt = byType.physical + byType.magic + byType.true;
   const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0) * (1 + sim.me.healsReceived.total);
   return {
-    total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields, casts: sim.casts,
+    total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields, casts: sim.casts, forms: sim.forms,
     left: sim.target.currentHp, time: Math.max(0, sim.t), died: sim.died, me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },
     notes: effects.flatMap((f) => (f.rule.unmodeled ? [`${f.name}: ${f.rule.unmodeled}`] : [])),
   };

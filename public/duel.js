@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -147,13 +147,22 @@ export function prepare(side, data) {
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100, ...(g.cut && { cut: g.cut / 100 }) } }), {});
   const hides = side.hides ?? named(HIDES[champ.id]);
+  const dragon = side.dragon ?? dragonOf(DRAGON[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
   const recovers = Object.entries(side.recovers ?? named(RECOVERS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, share: (r.share ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
   // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { gaps, hides, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+}
+
+/** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
+function dragonOf(spec, abilities, ranks, x) {
+  const a = spec && abilities.find((y) => y.key === spec.by);
+  if (!a || !(ranks[spec.by] > 0)) return null;
+  const v = typeof spec.health === "string" ? a.nums[spec.health] : null;
+  return { ...spec, health: v ? evaluate(v.e, { ...x, rank: ranks[spec.by] }) : Number(spec.health ?? 0) };
 }
 
 /** EMPOWER with max read from the passive's text when it names a number. */
@@ -226,7 +235,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, needs: X.needs, mark: X.mark, empower: X.empower,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
@@ -237,7 +246,12 @@ function timeline(X, Y, data, seconds) {
     const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
     if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
-  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action) });
+  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.missing && { missing: h.missing }) });
+  // A form's bonus health (Shyvana's Dragon Form): on at the cast, off when its bar runs dry.
+  for (const f of r.forms ?? []) if (X.dragon?.health > 0) {
+    events.push({ t: f.t, kind: "grow", amount: X.dragon.health, key: X.dragon.by, cast: true });
+    if (f.until < Infinity) events.push({ t: f.until, kind: "shrink", amount: X.dragon.health, key: X.dragon.by, cast: true });
+  }
   for (const s of r.shields) {
     const ability = spell(s.action) ? X.abilities.find((a) => a.key === s.action[0]) : null;
     events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action, cast: !!ability, lasts: ability ? shieldSeconds(ability, X.ranks[ability.key], x) : SHIELD_SECONDS });
@@ -296,7 +310,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const events = timeline(X, n ? A : B, data, seconds);
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
-      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null, wounds: -1,
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, top: X.me.hp.total, dead: null, wounds: -1,
       taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
@@ -334,7 +348,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const leech = me.guards.filter((g) => g.until > t).reduce((v, g) => v + g.leech, 0);
     if (leech > 0 && me.dead === null) {
       const before = me.hp;
-      me.hp = Math.min(me.X.me.hp.total, me.hp + amount * leech * (1 + me.X.me.healsReceived.total) * healing(me, t));
+      me.hp = Math.min(me.top, me.hp + amount * leech * (1 + me.X.me.healsReceived.total) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: "leech", amount: me.hp - before });
     }
     foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
@@ -379,14 +393,20 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       log.push({ t, who: n, kind: "ignite", key: "Ignite", amount: e.amount, until: t + IGNITE.ticks });
     } else if (e.kind === "heal") {
       const before = me.hp;
-      me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * healing(me, t));
+      me.hp = Math.min(me.top, me.hp + (e.amount + (e.missing ?? 0) * Math.max(0, me.top - me.hp)) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "recover") {
       // A share of the damage taken in the last window seconds, the cast's own moment included (Rengar's W).
       const taken = me.taken.filter((h) => h.t > t - e.window + 1e-9 && h.t <= t + 1e-9).reduce((v, h) => v + h.amount, 0);
       const before = me.hp;
-      me.hp = Math.min(me.X.me.hp.total, me.hp + taken * e.share * (1 + me.X.me.healsReceived.total) * healing(me, t));
+      me.hp = Math.min(me.top, me.hp + taken * e.share * (1 + me.X.me.healsReceived.total) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
+    } else if (e.kind === "grow") {
+      me.top += e.amount; me.hp += e.amount;
+      log.push({ t, who: n, kind: "grow", key: e.key, amount: e.amount });
+    } else if (e.kind === "shrink") {
+      me.top -= e.amount; me.hp = Math.min(me.hp, me.top);
+      log.push({ t, who: n, kind: "shrink", key: e.key, amount: e.amount });
     } else if (e.kind === "guard") {
       me.guards.push({ key: e.key, armor: e.armor, mr: e.mr, leech: e.leech, cut: e.cut, until: t + e.lasts });
       log.push({ t, who: n, kind: "guard", key: e.key, amount: e.armor || e.mr, until: t + e.lasts });
@@ -405,7 +425,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       log.push({ t, who: n, kind: "cc", key: e.key, amount: seconds, word: e.word, silence: e.silence });
     }
   }
-  const left = sides.map((s) => Math.max(0, s.hp)), max = sides.map((s) => s.X.me.hp.total);
+  const left = sides.map((s) => Math.max(0, s.hp)), max = sides.map((s) => s.top);
   const dead = sides.findIndex((s) => s.dead !== null);
   const time = dead >= 0 ? sides[dead].dead : seconds;
   // Not finished: whoever has the larger share of health left is ahead.
