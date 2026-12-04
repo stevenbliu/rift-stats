@@ -253,6 +253,18 @@ All from what the site already collects, per champion, role and patch, for the c
   R1 (Sejuani Q1 W5 E3): Sejuani's E went from 18 casts in 30 s to 9; Bel'Veth vs Graves from a win with 326 left to
   a loss (Graves 732 left), vs Lee Sin from 601 left to a loss (559); Sejuani still beats Lee (743 to 376 left) and
   Graves (485 to 245). Not compared with real win rates yet.
+- **Toggled auras (2026-12-04, `TOGGLES` in labels.js, duel `aura` events).** Karthus E (Defile, 0.5 s toggle) was
+  dropped as a cast under 1 s, and in his level 1-5 combo dealt one second of damage once. Now a toggle is never cast:
+  it switches on when the side can first act (after a head start or crowd control) and deals its per-second damage then
+  and every second after, through stuns and silences, worked out at the side's stats against the target's resists
+  (Karthus W's shred, runes' damage increases and mana drain not counted). Live Master+ data after
+  (`duel-gaps.mjs 0 Karthus`), fights won vs games won: Lee Sin 39/50 (was 14-31% everywhere), Kha'Zix 50/60,
+  Jarvan 53/60, Graves 50/43, Hecarim 49/56, Qiyana 54/51, Talon 46/47, Taliyah 100/59 (queued).
+  Not modeled: Karthus's passive (casting for 7 s after death).
+- **Shyvana's dragon form: not modeled (2026-12-04).** R costs Dragon Fury, which her attacks and abilities build
+  (1.25 per strike, double in dragon form; the full bar isn't in the data). Her post-6 combo opens with R once (its
+  damage and flee), then she fights in human form: no bonus health, no dragon E pulse or burning trail, no wider W.
+  Queued: find the fury bar and gain from the game files and swap forms like Nidalee.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

@@ -787,3 +787,45 @@ describe("damage that grows with distance", () => {
     expect(D.withDistance(H.parts.E.slice(0, -1), 0)).toEqual(H.parts.E.slice(0, -1));
   });
 });
+
+describe("toggled auras", () => {
+  // A toggle like Karthus E: 50 magic damage a second, against 30 magic resist 50/1.3 a tick.
+  const aura = ability("E", "<toggle>Toggle: </toggle>Creates an aura, dealing <magicDamage>@Dps@ magic damage</magicDamage> per second to nearby enemies.", { dps: { e: 50 } }, 0.5);
+  const A = () => side(champ("A", 0, [aura]), { toggles: ["E"] });
+  const TICK = 50 / 1.3;
+  const ticks = (r: any) => r.log.filter((e: any) => e.who === 0 && e.key === "E").map((e: any) => +e.t.toFixed(3));
+
+  it("ticks every second from the start, never cast", () => {
+    // B's 8th attack kills A at 7 / 0.6 = 11.667 s; the aura has ticked at 0, 1, ... 11: 12 ticks.
+    const X = A();
+    expect(X.casts.map((c: any) => c.key)).toEqual([]);
+    expect(X.opening).not.toContain("E");
+    const r = D.duel(X, side(champ("B", 100)), made);
+    expect(r.winner).toBe(1);
+    expect(ticks(r)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(r.left[1]).toBeCloseTo(600 - 12 * TICK, 6);
+  });
+
+  it("starts when the side can act, then keeps ticking through a stun", () => {
+    const stun = ability("Q", "Hits the target, <status>Stunning</status> it for 1.5 seconds.", {}, 20);
+    // B two seconds ahead: on at 2.
+    expect(ticks(D.duel(A(), side(champ("B", 100)), made, { head: -2 })).slice(0, 3)).toEqual([2, 3, 4]);
+    // Even start: on at 0 (A first on ties); B's stun at 0 holds A until 1.5, but the tick at 1 still lands.
+    const r = D.duel(A(), side(champ("B", 100, [stun])), made);
+    expect(r.log.find((e: any) => e.kind === "cc")).toMatchObject({ who: 1, t: 0, amount: 1.5 });
+    expect(ticks(r).slice(0, 3)).toEqual([0, 1, 2]);
+  });
+
+  it("Karthus's E is an aura in duels: 30 + 20% AP a second at rank 1", () => {
+    const K = D.prepare({ champ: read("champions/Karthus"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(K.auras.map((a: any) => a.key)).toEqual(["E"]);
+    expect(K.casts.map((c: any) => c.key)).not.toContain("E");
+    expect(K.opening).not.toContain("E");
+  });
+
+  it("Shyvana's R: once, in the opening, without dragon form (not modeled: fury)", () => {
+    const S = D.prepare({ champ: read("champions/Shyvana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 3, E: 1, R: 1 } }, data);
+    expect(S.opening.filter((k: string) => k === "R")).toHaveLength(1);
+    expect(S.casts.map((c: any) => c.key)).not.toContain("R");
+  });
+});

@@ -89,6 +89,13 @@ export const NEEDS = {
   Sejuani: { E: { stacks: 4, from: { A: 1, W: 2 } } },
 };
 
+/**
+ * Duels only: toggled auras, on for the whole fight from the moment the side can act. Their per-second damage ticks once
+ * a second and keeps ticking through crowd control; they are not cast. Karthus E (Defile): 0.5 s toggle, magic damage per
+ * second to nearby enemies. Mana drain is not counted (no mana in duels).
+ */
+export const TOGGLES = { Karthus: ["E"] };
+
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
 export const RANKED_BY_R = { Nidalee: ["Q2", "W2", "E2"] };
 

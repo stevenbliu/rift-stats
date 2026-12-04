@@ -28,3 +28,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: buffs on a timer in duels (attack speed for seconds or attacks, started by listed casts); Lee Sin's Flurry, 40% for two attacks after any cast.
 - 2026-12-04: InvadeOrNot: why Qiyana trails Lee, Hecarim and Viego: the shop now buys the parts it can afford after one that doesn't fit (Qiyana spent 600 of 1,430 at level 6); the rest is her kit's range play, listed in DUELS.md.
 - 2026-12-04: InvadeOrNot: cooldowns checked against the game files; single values are real, but charged abilities were lost: Rengar Q/W/E and Karthus Q now cast (Karthus won 0% of fights, now 14-31%), Vi E refresh from the files.
+- 2026-12-04: InvadeOrNot: toggled auras tick every second from the start (`TOGGLES`): Karthus E deals its damage (he won 14-31% of fights, now 39-54%); Shyvana's dragon form marked not modeled.

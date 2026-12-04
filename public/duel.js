@@ -2,8 +2,8 @@
 // calculator's simulate(); here they are merged in time order: damage against the other's health and shields, healing,
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
-import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
+import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
+import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -110,7 +110,8 @@ export function prepare(side, data) {
   // Form swappers: each R in the combo swaps form, and Q, W and E then mean the other form's ("Q2") where it has one.
   // After the combo R swaps back and forth: Q, W and E are the first form's, Q2, W2 and E2 the other's.
   let other = false;
-  const needs = side.needs ?? NEEDS[champ.id] ?? {};
+  const toggles = new Set((side.toggles ?? TOGGLES[champ.id] ?? []).filter((k) => ranks[k] > 0));
+  const needs = { ...(side.needs ?? NEEDS[champ.id]), ...Object.fromEntries([...toggles].map((k) => [k, { never: true }])) };
   const has = (k) => abilities.some((a) => a.key === k);
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).map((k) => {
     if (form && k === "R") { other = !other; return k; }
@@ -139,7 +140,9 @@ export function prepare(side, data) {
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
-  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
+  const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
+  return { auras, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -213,6 +216,16 @@ function timeline(X, Y, data, seconds) {
   }
   // Smite once, at the start (one charge kept for the camps), and Scorchclaw's burn on the first hit, then each refill.
   if (X.pet?.stage >= 1) events.push({ t: 0, kind: "hit", amount: SMITE_DAMAGE, key: "Smite", type: "true", cast: false });
+  // A toggled aura: on when the side can first act, a second's damage then and every second after (duel()).
+  for (const a of X.auras ?? []) {
+    const k = { physical: "armor", magic: "mr" }, xr = { ...x, rank: X.ranks[a.key] };
+    const byType = new Map();
+    for (const p of a.parts) {
+      const res = k[p.type] ? effectiveResist(target[k[p.type]].total, k[p.type] === "armor" ? { pen: me.armorPen.total, flatPen: me.lethality.total } : { pen: me.magicPenPct.total, flatPen: me.magicPen.total }) : 0;
+      byType.set(p.type, (byType.get(p.type) ?? 0) + partAmount(p, xr) * p.times * mitigation(res));
+    }
+    for (const [type, amount] of byType) if (amount > 0) events.push({ t: 0, kind: "aura", amount, key: a.key, type, cast: true });
+  }
   if (X.ignite) events.push({ t: 0, kind: "ignite", amount: IGNITE.base + IGNITE.perLevel * X.level, key: "Ignite", cast: false });
   if (X.pet?.kind === "scorch" && X.pet.stage >= 2) {
     let ready = 0;
@@ -301,7 +314,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const dot = dots.reduce((a, d) => (!a || d.t < a.t ? d : a), null);
     if (dot && dot.t <= seconds && (!best || dot.t < best.t)) {
       dots.splice(dots.indexOf(dot), 1);
-      if (strike(dot.n, dot.t, dot.amount, dot.key, "true")) break;
+      if (strike(dot.n, dot.t, dot.amount, dot.key, dot.type ?? "true")) break;
       continue;
     }
     if (!best || !(best.t <= seconds)) break;
@@ -313,6 +326,9 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     if (e.kind === "hit") {
       if (strike(n, t, e.amount, e.key, e.type)) break;
       if (e.burn) for (let k = 1; k <= BURN.ticks; k++) dots.push({ t: t + k, n, amount: e.burn / BURN.ticks, key: "Scorchclaw" });
+    } else if (e.kind === "aura") {
+      if (strike(n, t, e.amount, e.key, e.type)) break;
+      for (let k = t + 1; k <= seconds + 1e-9; k++) dots.push({ t: k, n, amount: e.amount, key: e.key, type: e.type });
     } else if (e.kind === "ignite") {
       for (let k = 1; k <= IGNITE.ticks; k++) dots.push({ t: t + k, n, amount: e.amount / IGNITE.ticks, key: "Ignite" });
       foe.wounds = Math.max(foe.wounds, t + IGNITE.ticks);
