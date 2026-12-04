@@ -525,6 +525,21 @@ describe("conditions: abilities cast before the fight", () => {
     expect(casts[0].t).toBeGreaterThan(1.9);
     expect(r.log.length).toBeGreaterThan(0);
   });
+
+  it("Kindred's 4 Marks: Q's attack speed 35% + 4 x 5% = 55%, E's pounce 5% + 4 x 0.5% = 7% of missing health, W's bites 1.5% + 4 x 1% = 5.5%", () => {
+    const at = (conditions: string[] = []) => D.prepare({ champ: read("champions/Kindred"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 1, R: 1 }, conditions }, data);
+    const off = at(), on = at(["marks"]);
+    expect([off.stacks, on.stacks]).toEqual([{}, { "{64290302}": 4 }]);
+    const qAs = (X: any) => X.timed.find((t: any) => t.slot === "Q").give.as;
+    expect([qAs(off), qAs(on)].map((v) => +v.toFixed(4))).toEqual([0.35, 0.55]);
+    const share = (X: any, slot: string, token: string) => E.evaluate(X.abilities.find((a: any) => a.key === slot).nums[token].e, { rank: X.ranks[slot], level: 9, me: X.me, target: {}, stacks: X.stacks });
+    expect([share(off, "E", "percentbitedamage"), share(on, "E", "percentbitedamage")].map((v) => +v.toFixed(4))).toEqual([0.05, 0.07]);
+    expect([share(off, "W", "percentwolfdamage"), share(on, "W", "percentwolfdamage")].map((v) => +v.toFixed(4))).toEqual([0.015, 0.055]);
+    // In a fight the Marks reach the hits: more damage to the same Lee Sin.
+    const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    const dealt = (X: any) => E.simulate({ build: X.build, data, target: { ...lee().me, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, timed: X.timed, opening: X.opening, recasts: X.recasts, stacks: X.stacks, fight: { seconds: 6, attack: true, casts: X.casts }, endless: true }).total;
+    expect(dealt(on)).toBeGreaterThan(dealt(off));
+  });
 });
 
 describe("crowd control from ability texts", () => {

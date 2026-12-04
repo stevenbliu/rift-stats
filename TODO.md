@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, Bel'Veth's R after a takedown, Kindred's marks, Evelynn camouflaged); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, Bel'Veth's R after a takedown, Evelynn camouflaged); done when one more is on the page with a test.
+- [ ] **Measure Kindred's 4 Marks on live data** (`COND=marks duel-gaps.mjs 0 Kindred`); done when the gap change is in DUELS.md.
 - [ ] **Evelynn's camouflage from 6** (arms Sudden Impact, empowers E's dash; neither modeled); done when her level 6+ fights use both with a test.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.

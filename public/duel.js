@@ -107,7 +107,10 @@ export function prepare(side, data) {
   const dashes = side.dashes ?? DASHES[champ.id] ?? {};
   build.opt = { ...stacksAt(build, data), ...(dashes.start && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
   const bare = computeStats(build, data);
-  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
+  // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
+  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key));
+  const stacks = Object.assign({ ...side.stacks }, ...conditions.map((c) => c.counts ?? {}));
+  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics, stacks });
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
   const [pre, post] = side.combos ?? COMBOS[champ.id] ?? [];
@@ -133,10 +136,10 @@ export function prepare(side, data) {
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
-  // Conditions the page can switch on (CONDITIONS): abilities cast just before the fight, for their stacks.
+  // Abilities cast just before the fight, for their stacks.
   const before = {};
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
-  for (const c of (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key))) {
+  for (const c of conditions) {
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
@@ -162,7 +165,7 @@ export function prepare(side, data) {
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { before, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, stacks, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -229,10 +232,12 @@ export function countsAt(id, minute) {
 /**
  * Conditions a jungler can arrive with, switched on per side on the page (the fight's default is off).
  * cast: abilities used ago seconds before the fight, so they start on cooldown; stacks: each of them adds a stack to
- * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4).
+ * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4);
+ * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off).
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
+  Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
 export function stacksAt(build, data) {
@@ -252,7 +257,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
+    opening: X.opening, recasts: X.recasts, before: X.before, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

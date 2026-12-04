@@ -595,4 +595,8 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   fights than arriving with 1: RMS gap 21.2 to 29.6 (Lee 23 to 17%, Viego 26 to 17%, Kha'Zix 43 to 21%). Free of the
   cooldowns it was 13.7, so the cost is what decides it; in game he stacks well before he arrives (longer `ago`) and
   Ferocity's out-of-combat decay isn't in the files.
+- Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
+  read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
+  Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a
+  round mid-game count, not measured; the range Marks give (75 at 4) isn't modeled, as duels don't model range.
 
