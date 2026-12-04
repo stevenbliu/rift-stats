@@ -96,6 +96,17 @@ export const NEEDS = {
  */
 export const TOGGLES = { Karthus: ["E"] };
 
+/**
+ * Duels only: casts that build stacks until the next one is empowered (engine `empower`). max: the stacks, or the name
+ * of a number in the passive's text; start: stacks when the duel starts; by: the abilities that gain one and can be
+ * empowered; parts: which of each one's parts the empowered cast deals instead. Rengar's Ferocity: 1 per Q, W or E, at 4
+ * the next is empowered; he opens with a leap from a bush, which gives 1. Empowered Q's attack speed, W's cleanse and
+ * E's root (roots don't stop a fight here) and the move speed are not counted.
+ */
+export const EMPOWER = {
+  Rengar: { max: "maxferocity", start: 1, by: ["Q", "W", "E"], parts: { Q: [1], W: [1], E: [1] } },
+};
+
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
 export const RANKED_BY_R = { Nidalee: ["Q2", "W2", "E2"] };
 

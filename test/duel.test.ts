@@ -189,6 +189,48 @@ describe("abilities that wait for what they need", () => {
   });
 });
 
+describe("empowered casts (Rengar's Ferocity)", () => {
+  // True damage, so each hit is the part's own number. Part 0 is the normal cast, part 1 the empowered one (times 0).
+  const two = (n: number, m: number) => [{ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 }, { type: "true", terms: [{ e: m, scale: 1 }], on: "cast", times: 0 }];
+  const play = (empower: any) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1, W: 1, E: 1 }, onHit: {},
+    parts: { Q: two(100, 300), W: two(50, 150), E: two(20, 60) }, actions: ["Q", "W", "E", "Q", "W"], empower,
+  });
+  const spec = { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1], W: [1], E: [1] } };
+
+  it("from 1 stack, Q W E fill the bar and the second Q is empowered, spending all four", () => {
+    // Q 1->2 (100), W 2->3 (50), E 3->4 (20), Q empowered 4->0 (300 instead of 100), W 0->1 (50): 520.
+    const r = play(spec);
+    expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 50, 20, 300, 50]);
+    expect(r.casts.map((c: any) => !!c.empowered)).toEqual([false, false, false, true, false]);
+    expect(r.total).toBe(520);
+  });
+
+  it("from 0 stacks the fifth cast is the empowered one, and without it the parts are the plain ones", () => {
+    expect(play({ ...spec, start: 0 }).hits.map((h: any) => h.dealt)).toEqual([100, 50, 20, 100, 150]); // the fifth cast, a W, is the empowered one
+    expect(play(undefined).total).toBe(320);
+  });
+
+  it("Rengar: 4 Ferocity from the text, his combo empowers the second Q with the text's empowered damage", () => {
+    const g = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    expect(g.empower).toMatchObject({ max: 4, start: 1, by: ["Q", "W", "E"] });
+    const target = { ...g.me, kind: "champion" };
+    const r = E.simulate({
+      build: g.build, data, target, ranks: g.ranks, parts: g.parts, onHit: g.onHit, timed: g.timed,
+      opening: g.opening, recasts: g.recasts, fight: { seconds: 6, attack: true, casts: g.casts }, endless: true, empower: g.empower,
+    });
+    // Opening R Q AA E W Q ...: from the bush leap's 1, Q, E and W make 4, so the second Q is empowered.
+    const qs = r.casts.filter((c: any) => c.key === "Q");
+    expect(qs.map((c: any) => !!c.empowered).slice(0, 2)).toEqual([false, true]);
+    const qHits = r.hits.filter((h: any) => h.action === "Q");
+    const x = { rank: 5, level: 9, me: r.me, target, melee: true };
+    expect(qHits[0].raw).toBeCloseTo(E.partAmount(g.parts.Q[0], x), 6);
+    expect(qHits[1].raw).toBeCloseTo(E.partAmount(g.parts.Q[1], x), 6);
+    expect(qHits[1].raw).toBeGreaterThan(qHits[0].raw);
+  });
+});
+
 describe("recasts", () => {
   // True damage, so the numbers are the parts' own.
   const part = (n: number) => ({ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 });

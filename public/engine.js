@@ -427,6 +427,9 @@ export function plainTarget(t, hpPct = 100) {
  *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
  *     for seconds; while marked, the abilities in more deal that fraction more, and those in cd are ready again after
  *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
+ *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack, starting from start;
+ *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
+ *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
  *   reset slot (Qiyana's passive and W). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
@@ -625,7 +628,9 @@ export function simulate(s) {
     if (rank < 1) return;
     const moved = recast ? null : (s.recasts?.[slot] ?? []).filter((r) => r.moved).flatMap((r) => r.parts ?? []);
     const skip = (i) => (recast ? !!recast.spec.parts && !recast.spec.parts.includes(i) : moved.includes(i));
-    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0 });
+    const strong = !recast && s.empower?.by.includes(slot) ? empowered() : false;
+    const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
+    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot);
     if (!recast) rearm(slot);
@@ -638,7 +643,7 @@ export function simulate(s) {
     let first = true;
     const low = sim.x(rank).low; // parts marked low count only against a target below half health when the cast starts
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
-      const c = p.on === "cast" && !skip(i) && (!p.low || low) ? now(slot, p) : null;
+      const c = p.on === "cast" && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : now(slot, p)) : null;
       if (!c?.times) continue;
       const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
@@ -681,6 +686,13 @@ export function simulate(s) {
       }
     }
     sim.t = Math.min(start + seconds, until);
+  };
+  /** A cast that builds or spends empower stacks (Ferocity): true when this one is empowered. */
+  const empowered = () => {
+    const e = s.empower, n = sim.state.empower ?? e.start ?? 0;
+    if (n >= e.max - 1e-9) { sim.state.empower = 0; return true; }
+    sim.state.empower = Math.min(e.max, n + 1);
+    return false;
   };
   /** Whether the target carries the mark now (Hunted). */
   const hunted = () => !!s.mark && sim.t < (sim.state.marked ?? -1) - 1e-9;

@@ -265,6 +265,15 @@ All from what the site already collects, per champion, role and patch, for the c
   (1.25 per strike, double in dragon form; the full bar isn't in the data). Her post-6 combo opens with R once (its
   damage and flee), then she fights in human form: no bonus health, no dragon E pulse or burning trail, no wider W.
   Queued: find the fury bar and gain from the game files and swap forms like Nidalee.
+- **Rengar's Ferocity (2026-12-04, `EMPOWER` in labels.js, engine `empower`).** Each Q, W or E gives 1 Ferocity
+  (R doesn't); at 4 (the passive's MaxFerocity) the next Q, W or E is empowered: it deals the text's Max Ferocity
+  damage instead (the second part each ability's reader finds) and spends all four without gaining one. He starts a
+  duel at 1, from the bush leap that opens it. His post-6 combo R Q AA E W Q ... empowers the second Q. Not counted:
+  empowered Q's attack speed, W's cleanse and heal (W's heal of damage taken isn't read at all), E's root (roots don't
+  stop a fight here), the move speed, Bonetooth Necklace's AD from takedowns, R's leap damage on top of the cast, and
+  Ferocity running out between fights. Live Master+ data (`duel-gaps.mjs 0 Rengar`), fights won before/after vs games
+  won: Talon 23/26 (55), Kha'Zix 27/33 (55), Qiyana 26/29 (53), Jarvan 23/26 (48); Lee Sin 16, Viego 20, Hecarim 21,
+  Graves 31 unchanged (55, 54, 45, 51). Still 20-39 points under; queued.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

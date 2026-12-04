@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, EMPOWER, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -126,6 +126,7 @@ export function prepare(side, data) {
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
+  const empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
   // Numbers named in GUARDS and RAMPS, read from the ability's text at its rank.
@@ -142,7 +143,14 @@ export function prepare(side, data) {
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
   // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
-  return { auras, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { auras, empower, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+}
+
+/** EMPOWER with max read from the passive's text when it names a number. */
+function empowerOf(spec, abilities, x) {
+  if (!spec) return null;
+  const v = typeof spec.max === "string" ? abilities.find((a) => a.slot === "P")?.nums[spec.max] : null;
+  return { ...spec, max: v ? evaluate(v.e, { ...x, rank: 1 }) * (v.x ?? 1) : Number(spec.max) };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -198,7 +206,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, needs: X.needs, mark: X.mark,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, needs: X.needs, mark: X.mark, empower: X.empower,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
