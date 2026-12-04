@@ -12,7 +12,9 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Single-value cooldowns** (Qiyana Q, W 7 s and R 120 s at every rank): find which champions' data lost per-rank cooldowns; done when they read from the texts or are listed in DUELS.md, with a test.
+- [ ] **Bel'Veth R and Sejuani E wait for what they need** (void coral, four frost stacks; cast every 1-1.5 s now); done when each waits and a test covers it.
+- [ ] **Karthus E's aura and Shyvana's dragon form** (0.5 s toggle and fury, dropped now); done when each deals its damage in a duel or is marked not modeled, with a test.
+- [ ] **Rengar's Ferocity** (empowered Q/W/E at 4 stacks, bush leap opening); done when a test shows an empowered cast.
 - [ ] **Time the other junglers' buffs** (Viego E, Wukong E, Rek'Sai Q, Kindred Q, Vi W... listed in DUELS.md) with `cast`/`hits`; done when each has its seconds from the text and a test covers two.
 - [ ] **Why Lee Sin beats Jayce and Naafiri** (79% and 73% of fights vs ~50% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.

@@ -33,11 +33,15 @@ export const RECASTS = {
 };
 
 /**
- * Abilities with charges: how many, and the seconds one charge takes to come back, by rank (the game data leaves the
- * refresh out, @AmmoRechargeTime@, and gives a 1 s cooldown). Wiki, patch 26.12. Zyra W's seeds do nothing in a duel.
+ * Abilities with charges: how many, and the seconds one charge takes to come back, by rank. Our data has only the
+ * cooldown between casts (0 to 1 s); the refresh is the game files' mMaxAmmo and mAmmoRechargeTime (16.23). Rengar's
+ * Q, W and E are one charge each, so the refresh is their real cooldown. Zyra W's seeds and Ivern W's brush do
+ * nothing in a duel.
  */
 export const CHARGES = {
-  Vi: { E: { charges: 2, refresh: [14, 12.5, 11, 9.5, 8] } },
+  Vi: { E: { charges: 2, refresh: [12, 11, 10, 9, 8] } },
+  Rengar: { Q: { charges: 1, refresh: [6, 5.5, 5, 4.5, 4] }, W: { charges: 1, refresh: [16, 14.5, 13, 11.5, 10] }, E: { charges: 1, refresh: [10] } },
+  Karthus: { Q: { charges: 2, refresh: [1] } },
 };
 
 /**

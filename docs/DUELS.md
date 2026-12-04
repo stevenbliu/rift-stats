@@ -226,8 +226,25 @@ All from what the site already collects, per champion, role and patch, for the c
   the even start at levels 3, 6, 9 and 13 (level 3: 155 health left of 834). At level 3 their attacks and spells come
   to about the same (799 vs 803 damage); Lee's two W shields (60 each, 8 s apart) decide it. What the model leaves out
   of Qiyana's side: every fight starts in range, so Wild Q's stealth, Ice Q's root (no kiting) and walking out of Lee's
-  reach between cooldowns count for nothing, and R's terrain stun is a flat 1 s. Her data has one cooldown for Q, W and
-  R (7, 7, 120 s) where the texts may scale by rank; not checked against the game.
+  reach between cooldowns count for nothing, and R's terrain stun is a flat 1 s. Her one cooldown for Q, W and R (7, 7,
+  120 s) is right: the game files give the same at every rank (see the cooldown check below).
+- **Cooldowns checked against the game files (2026-12-04).** Every listed jungler's Q, W, E and R cooldowns compared
+  with CommunityDragon's 16.23 files (`Cooldown` per rank, `mMaxAmmo`, `mAmmoRechargeTime`). Our data (Data Dragon)
+  matches the files' `Cooldown` everywhere; the older `cooldownTime` differs for Zaahen Q and W, Lee Sin W, Nocturne R
+  and Zac E and is stale. One value at every rank is real for Udyr, Taliyah E, Lee Sin W and E, Jarvan IV W, Hecarim Q
+  and W, Viego W, Qiyana Q, W and R, Kha'Zix Q and W, Nidalee Q and E, Kindred Q, Lillia E, Shaco W and E, Cho'Gath Q,
+  Master Yi E and R, Elise Q and W, Xin Zhao E, Zyra E, Nocturne Q, Evelynn Q and E, Rek'Sai W and E, Zac W, Briar E,
+  Nunu W, Karthus W and Zed Q. Lost: abilities with charges, whose real wait is the recharge (the data's cooldown is
+  the 0-1 s between casts, and the duel drops casts under 1 s). Fixed in `CHARGES`: Rengar Q, W, E (one charge each:
+  6/5.5/5/4.5/4, 16/14.5/13/11.5/10, 10 s; he fought with R and attacks only) and Karthus Q (two charges, 1 s; he
+  never cast it). Vi E's refresh is the files' 12/11/10/9/8 s, not the wiki's 14/12.5/11/9.5/8. Jayce W and Master
+  Yi W have no cooldown in the files (Data Dragon's 10 s is used). Left as is: Zyra W and Ivern W (nothing in a duel),
+  Talon E and Vi W (0 s, no damage cast). Suspect, queued: Bel'Veth R (1 s, needs void coral) and Sejuani E (1.5 s,
+  needs her passive's frost stacks) are cast nearly every second; Karthus E (0.5 s toggle aura) and Shyvana R (fury,
+  0 s) are dropped. Live Master+ data after (`duel-gaps.mjs 0 Rengar Karthus Vi`), fights won: Karthus 0% everywhere
+  to 14-31% (93% vs Taliyah), real 43-60%; Rengar vs Lee 6 to 16, Hecarim 10 to 21, Jarvan 13 to 23, Wukong 13 to 26,
+  Graves 27 to 31 (real 45-55%); Vi unchanged within a point. Rengar's passive (bush leap, Ferocity's empowered casts)
+  is still missing.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

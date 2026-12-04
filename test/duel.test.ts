@@ -124,10 +124,21 @@ describe("charges", () => {
     expect(play(["E", "E", "E"])).toEqual([0, 0.25, 14, 28]); // the third E in the combo only took time
   });
 
-  it("Vi's E: two charges, 14 s at rank 1, from CHARGES", () => {
-    const vi = read("champions/Vi");
-    const X = D.prepare({ champ: vi, level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
-    expect(X.casts.find((c: any) => c.key === "E")).toMatchObject({ cd: 14, charges: 2 });
+  const castsOf = (id: string, ranks: any) =>
+    D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks }, data).casts;
+
+  it("Vi's E: two charges, 12 s at rank 1 (game files), from CHARGES", () => {
+    expect(castsOf("Vi", { Q: 3, W: 1, E: 1, R: 1 }).find((c: any) => c.key === "E")).toMatchObject({ cd: 12, charges: 2 });
+  });
+
+  it("Rengar's Q, W and E: 0.25 s in the data, one charge each with the real cooldown", () => {
+    // Was dropped as under 1 s: Rengar fought with R and attacks only. Q rank 3 = 5 s, W rank 1 = 16 s, E rank 2 = 10 s.
+    const c = castsOf("Rengar", { Q: 3, W: 1, E: 2, R: 1 });
+    expect(c.map((x: any) => [x.key, x.cd, x.charges])).toEqual([["Q", 5, 1], ["W", 16, 1], ["E", 10, 1], ["R", 100, undefined]]);
+  });
+
+  it("Karthus's Q: two charges back 1 s apart (was 0 s and never cast)", () => {
+    expect(castsOf("Karthus", { Q: 3, W: 1, E: 1, R: 1 }).find((c: any) => c.key === "Q")).toMatchObject({ cd: 1, charges: 2 });
   });
 });
 
