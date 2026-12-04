@@ -1460,6 +1460,18 @@ describe("Bel'Veth's E strikes", () => {
     expect(X.gaps.map(([k]: any) => k)).not.toContain("Q");
   });
 
+  it("Lee Sin's Q cooldown runs from Q1, not from Q2 (patch 8.11: the recast window counts toward the cooldown)", () => {
+    const X = D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 1, R: 1 } }, data);
+    const casts = X.casts.filter((c: any) => c.key === "Q");
+    // Q1, then Q2 2 s later (inside its 3 s window); rank 5 Q, no haste: the next Q1 is 6 s after the first one.
+    const r = E.simulate({ build: X.build, data, target: E.plainTarget({ hp: 1e7, armor: 0, mr: 0, kind: "champion" }, 100), ranks: X.ranks, parts: X.parts, onHit: X.onHit, recasts: X.recasts, opening: ["Q", "wait2", "Q"], fight: { seconds: 6.5, attack: false, casts }, endless: true });
+    const qs = r.hits.filter((h: any) => h.action === "Q").map((h: any) => h.t);
+    expect(qs).toHaveLength(4); // Q1, Q2, Q1, Q2 within 6.5 s
+    expect(qs[1] - qs[0]).toBeCloseTo(2.25, 2); // Q1 takes its 0.25 s cast time, then the wait
+    expect(qs[2] - qs[0]).not.toBeCloseTo(qs[1] - qs[0] + 6, 1); // not 6 s after Q2
+    expect(qs[2] - qs[0]).toBeCloseTo(6, 2);
+  });
+
   it("the real E carries both: 6 strikes, perAs 40, grows to double", () => {
     const X = D.prepare({ champ: read("champions/Belveth"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
     const e = X.parts.E.filter((p: any) => p.times);

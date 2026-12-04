@@ -425,8 +425,8 @@ All from what the site already collects, per champion, role and patch, for the c
   to 31%, Hecarim 30 to 39% (44), Qiyana 29 to 50%, Graves 36 to 49% (51), Kha'Zix 43 to 56% (54), Talon 39 to 56%
   (55). Not adopted: in game the casts that stack it put Q, W and E on cooldown (not modeled), and whether Ferocity
   holds out of combat long enough is unconfirmed. Proposed, needs Steven: start at 4 with the stacking casts' cooldowns
-  running. Lee and Viego stay 20+ points under even then; left after: Lee's Q1 and Q2 both twice in 6 s (818 at
-  level 9) and W's cleanse.
+  running. Lee and Viego stay 20+ points under even then; left after: W's cleanse (Lee's Q twice in 6 s is right, see
+  "Lee Sin's Q cooldown starts on Q1").
 - **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
   King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
   dealt (HealModVsChamps; against champions only). Part 1 of Q, read as a cast part and switched off, is now an on-attack
@@ -567,3 +567,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
 - So Bel'Veth's gap was the measure, not the model, only for those three; neither weighting is better overall. The
   biggest gaps (Rengar's 30-45 points, Wukong vs Rengar +41, Hecarim vs Lee -29) don't move with any weighting: they
   are the model. Proposal: keep equal weights on the page; keep the 30-minute weighting as a column in the script.
+
+## Lee Sin's Q cooldown starts on Q1 (2026-12-04)
+
+- Question: Lee's Q dealt 818 at level 9 vs Rengar in a 6 s fight because Q1 and Q2 both land twice. Is that right, or
+  does the cooldown wait for Q2 (or the end of its 3 s window)?
+- The files give only the cooldown (10/9/8/7/6) and `ReactivateTime` 3. The wiki's ability text says nothing; its
+  patch history (V8.11, Sonic Wave, Safeguard and Tempest) says "Cooldown reduction now also applies for the duration
+  of the reactivation time": the window is part of the cooldown, so the cooldown runs from Q1. Read from that note,
+  not checked in the practice tool.
+- The engine already does this (`spend` at the first cast; a recast takes only its cast time). Known answer
+  (test/duel.test.ts): level 9, rank 5 Q, no haste, Q1 at 0, Q2 at 2.25 s, the next Q1 at 6.0 s, not 8.25 s. Nothing
+  changed in the duels; Lee's 818 stands, so his edge over Rengar is elsewhere (Rengar's side, listed above).

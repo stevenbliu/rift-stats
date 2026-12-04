@@ -55,3 +55,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Sudden Impact armed by Rengar's opening leap (`DASHES` start) and firing once within its 4 s (was every 10 s while on); his fights won 23-46% to 23-51% (real 44-55%), RMS gap 20.6 to 18.5.
 - 2026-12-04: InvadeOrNot: Sudden Impact armed for 4 s by dash casts (`DASHES` by: Graves, Qiyana, Kha'Zix, Nidalee, Ekko, Kindred, Kayn, Master Yi, Briar, Zed); 80-pair RMS gap 21.2 to 20.3.
 - 2026-12-04: InvadeOrNot: Rengar's R leap stays first in the best-order search (only Q, E, W trade); next cause of his Lee/Viego gap listed in DUELS.md (Ferocity he arrives with; decision under Needs Steven).
+- 2026-12-04: InvadeOrNot: Lee Sin's Q cooldown starts on Q1 (wiki patch 8.11); the engine already did, now a known-answer test.
