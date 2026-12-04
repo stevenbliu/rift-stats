@@ -12,3 +12,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot combos for Udyr, Taliyah and Zaahen (from ability texts), Zaahen's Q recast; crowd control on monsters only no longer counts (Taliyah Q).
 - 2026-12-04: InvadeOrNot: Udyr ranks R like Q, W and E (from level 1, up to 6), keeps it with "ultimates down", and his combo uses it.
 - 2026-12-04: InvadeOrNot levels by minute: the crawler records jungle level-up times (`lm`), the duel page uses them from 20 games (fixed table otherwise, marked "~"); clock no longer prints "5:60".
+- 2026-12-04: InvadeOrNot compares the model with real games: "Fights won" next to "Real games won" for the pair, and a check of A against its usual jungle opponents sorted by the gap.

@@ -134,8 +134,14 @@ All from what the site already collects, per champion, role and patch, for the c
 ## Checking it
 
 - Headless tests with answers worked out by hand: two champions with only attacks, then one shield, one stun, one heal.
-- Against real results: the crawler records matchup win rates, jungle included. Where the duel estimate and the real win rate
-  disagree most, the model is missing something. Show both on the page.
+- Against real results (built 2026-12-04): the crawler records lane-opponent win rates, jungle included (`vs` in the
+  jungle row). The page shows "Fights won" (A's share of the 70 cells in the table for the chosen ultimate setting, a
+  draw counting half) next to "Real games won" (A's row against B, else B's row turned around), marked "too few to tell"
+  under 30 games. A button checks A against its usual jungle opponents (listed junglers with at least 5 games or 1% of
+  A's games, most games first, up to 8), computed in the browser one pair after another only when asked, sorted by the
+  gap between the two shares. The two aren't the same quantity (a duel isn't a game), so the gap is a pointer to look
+  at, not an error size: a pair where the model gives one side most fights while real games lean the other way is where
+  to look for what the model is missing.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

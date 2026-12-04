@@ -743,6 +743,20 @@ describe("InvadeOrNot", () => {
     expect([clock(1.75), clock(5.999), clock(100 / 60), clock(25)]).toEqual(["1:45", "6:00", "1:40", "25:00"]);
   });
 
+  it("finds the real record, the model's share and the usual opponents", async () => {
+    const { realRecord, modelShare, usualOpponents } = await import("../public/invade.js");
+    expect(realRecord({ vs: { 5: [10, 6] } }, null, "64", "5")).toEqual({ g: 10, w: 6 });
+    expect(realRecord({ vs: { 5: [0, 0] } }, { vs: { 64: [10, 6] } }, "64", "5")).toEqual({ g: 10, w: 4 }); // B's row turned around
+    expect(realRecord(null, { vs: {} }, "64", "5")).toBe(null);
+    expect(modelShare([{ cells: [{ winner: 0 }, { winner: 1 }] }, { cells: [{ winner: null }, { winner: 0 }] }])).toBe(0.625); // 2.5 of 4
+    expect(modelShare([])).toBe(0.5);
+    // 1,000 games: at least 10 against an opponent; unknown keys and the champion itself are left out.
+    const row = { games: 1000, vs: { 1: [9, 5], 2: [10, 3], 3: [50, 20], 4: [100, 50], 7: [80, 40] } };
+    expect(usualOpponents(row, { 1: "A", 2: "B", 3: "C", 4: "Self" }, "Self")).toEqual([{ id: "C", g: 50, w: 20 }, { id: "B", g: 10, w: 3 }]);
+    expect(usualOpponents(row, { 2: "B", 3: "C" }, "Self", 1)).toEqual([{ id: "C", g: 50, w: 20 }]);
+    expect(usualOpponents(null, {}, "Self")).toEqual([]);
+  });
+
   beforeEach(() => store(db, DATA));
 
   it("fights one pair of junglers at every level and head start", async () => {
@@ -777,6 +791,30 @@ describe("InvadeOrNot", () => {
     await page.settle();
     expect(page.location.hash).toBe("#/invade?a=XinZhao&b=LeeSin&u=3&c=2:3");
     expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 2 Xin Zhao starts 3 s early/);
+    ok(page);
+  });
+
+  it("puts the fights next to real games, and checks the usual opponents on request", async () => {
+    const page = await open("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0");
+    ok(page);
+    const real = $(page, ".iv-real").textContent!;
+    expect(real).toMatch(/Fights won\s*\d+%/);
+    expect(real).toMatch(/Real games won\s*50%\s*2 games, too few to tell/); // from Xin Zhao's row: 1 win in 2
+    expect($(page, ".iv-trust .iv-check").textContent).toMatch(/Check Lee Sin against usual opponents/);
+    $(page, "#iv-check").click();
+    await page.settle();
+    ok(page);
+    const rows = page.querySelectorAll("button.iv-trow");
+    expect(rows.map((r) => r.getAttribute("data-opp"))).toEqual(["Zed"]); // Ahri isn't a jungler, Lee Sin is himself
+    expect(rows[0].textContent).toMatch(/Zed\s*(\d+%|No jungle games)\s*25%/); // 10 wins in 40 games
+    rows[0].click();
+    await page.settle();
+    expect(page.location.hash).toBe("#/invade?a=LeeSin&b=Zed&u=0&c=6:0");
+    expect(page.querySelectorAll("button.iv-trow").length).toBe(1); // still there for the same jungler
+    ok(page);
+    $(page, "#iv-swap").click();
+    await page.settle();
+    expect($(page, "#iv-check")).toBeTruthy(); // another jungler: ask again
     ok(page);
   });
 

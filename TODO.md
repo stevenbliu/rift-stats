@@ -12,7 +12,9 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Compare with real jungle matchup win rates.** Show both side by side and list the pairs that disagree most.
+- [ ] **Biggest model-vs-real gaps on live data.** Run the usual-opponents check for Lee Sin, Jarvan IV, Graves, Hecarim, Viego and Kha'Zix; done when the top gaps and what each is missing are in docs/DUELS.md and each cause is a queue line.
+- [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
+- [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 
 ### Code health
 - [ ] **Split `public/app.js` into one module per page** (champion, builds, lists), loaded on demand like the calculator and crawler. Done when `app.js` keeps only routing and shared helpers and `npm run check` passes.

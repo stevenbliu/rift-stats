@@ -11,6 +11,30 @@ const HEADS = [-5, -3, -1, 0, 1, 3, 5]; // B first ... A first
 const ULTS = [[true, true, "Both"], [true, false, "Only A"], [false, true, "Only B"], [false, false, "Neither"]];
 const JUNGLERS = Object.keys(COMBOS);
 
+/** A's real jungle record against B: A's row first, else B's row turned around. { g, w } with w A's wins, or null. */
+export function realRecord(rowA, rowB, keyA, keyB) {
+  const own = rowA?.vs?.[keyB];
+  if (own?.[0]) return { g: own[0], w: own[1] };
+  const theirs = rowB?.vs?.[keyA];
+  return theirs?.[0] ? { g: theirs[0], w: theirs[0] - theirs[1] } : null;
+}
+
+/** Share of the table's fights A wins, a draw counting half. */
+export function modelShare(rows) {
+  const cells = rows.flatMap((r) => r.cells);
+  return cells.length ? cells.reduce((s, c) => s + (c.winner === 0 ? 1 : c.winner === null ? 0.5 : 0), 0) / cells.length : 0.5;
+}
+
+/** A's usual jungle opponents among the listed junglers: [{ id, g, w }], most games first. keyToId: champion key -> id. */
+export function usualOpponents(row, keyToId, self, max = 8) {
+  const least = Math.max(5, Math.round((row?.games ?? 0) * 0.01));
+  return Object.entries(row?.vs ?? {}).map(([k, [g, w]]) => ({ id: keyToId[k], g, w }))
+    .filter((x) => x.id && x.id !== self && x.g >= least).sort((a, b) => b.g - a.g).slice(0, max);
+}
+
+const pill = (share, few = false) => `<span class="wrp ${few ? "few" : share >= 0.52 ? "win" : share <= 0.48 ? "loss" : ""}">${Math.round(share * 100)}%</span>`;
+const FEW = 30; // games: fewer than this and a real win rate is mostly noise
+
 export const clock = (min) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /** Draws the page into view. query: the site's filters (tier, patch, server, players) for the builds. */
@@ -22,6 +46,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
   const data = { items, runes: Object.fromEntries(runeFile.trees.flatMap((t) => t.slots.flat().map((r) => [r.id, r]))), shards: runeFile.shards };
   const byId = Object.fromEntries(Object.entries(dd.champs).map(([key, c]) => [c.id, { ...c, key }]));
   const list = JUNGLERS.filter((id) => byId[id] && ver.champions.includes(id)).sort((a, b) => (byId[a].name < byId[b].name ? -1 : 1));
+  const keyToId = Object.fromEntries(list.map((id) => [byId[id].key, id]));
   const pickOr = (v, d) => (list.includes(v) ? v : d);
   const S = { a: pickOr(params.get("a"), "LeeSin"), b: pickOr(params.get("b"), "JarvanIV"), u: Math.min(3, Math.max(0, Number(params.get("u")) || 0)), cell: params.get("c") || "6:0" };
   if (S.b === S.a) S.b = list.find((id) => id !== S.a);
@@ -39,7 +64,8 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     return (sides[id] = { champ, row: res.roles?.find((r) => r.role === "JUNGLE") ?? null });
   }
 
-  let table = null;
+  let table = null, trust = null; // trust: the usual opponents' rows, once asked for
+  const record = (x, y) => realRecord(sides[x]?.row, sides[y]?.row, byId[x].key, byId[y].key);
   function compute(a, b) {
     const [ua, ub] = ULTS[S.u];
     return LEVELS.map((level) => {
@@ -79,7 +105,41 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     return `<div class="iv-head">
       <div class="iv-verdict a"><b>${name(S.a)}</b> wins an even fight at ${span(even(0))}</div>
       <div class="iv-verdict b"><b>${name(S.b)}</b> wins an even fight at ${span(even(1))}</div>
-      <p class="muted">${line(na, name(S.a), name(S.b))}. ${line(nb, name(S.b), name(S.a))}.</p></div>`;
+      <p class="muted">${line(na, name(S.a), name(S.b))}. ${line(nb, name(S.b), name(S.a))}.</p>${real(rows)}</div>`;
+  }
+
+  /** The model's share of fights next to the real jungle games between the two. */
+  function real(rows) {
+    const m = modelShare(rows), r = record(S.a, S.b);
+    const games = r ? `${pill(r.w / r.g, r.g < FEW)}<small class="muted">${r.g.toLocaleString()} games${r.g < FEW ? ", too few to tell" : ""}</small>` : `<small class="muted">No games between them yet</small>`;
+    return `<div class="iv-real" data-tip="${esc(`${name(S.a)}'s share of the ${rows.length * HEADS.length} fights in the table, and ${name(S.a)}'s win rate in real games where both jungled`)}">
+      <span>${icon(S.a, "icon xs")}<span class="muted">Fights won</span>${pill(m)}</span><span><span class="muted">Real games won</span>${games}</span></div>`;
+  }
+
+  /** A against its usual opponents: fights won in the model, games won for real, biggest gap first. */
+  function trustCard() {
+    if (!trust) return `<div class="card iv-trust"><button class="iv-check" id="iv-check">${icon(S.a, "icon xs")} Check ${name(S.a)} against usual opponents</button></div>`;
+    if (!trust.length) return `<div class="card iv-trust"><p class="empty">${name(S.a)} has no usual jungle opponents with enough games.</p></div>`;
+    return `<div class="card iv-trust"><h2>${icon(S.a, "icon xs")} ${name(S.a)}: model vs real <span class="muted">biggest gap first</span></h2>
+      <div class="iv-tlist"><div class="iv-trow colhead"><span></span><span>Fights won</span><span>Games won</span><span>Gap</span></div>
+      ${trust.map((x) => `<button class="iv-trow" data-opp="${x.id}" data-tip="${esc(`${x.g.toLocaleString()} games against ${name(x.id)}`)}">
+        <span class="n">${icon(x.id, "icon xs")}${name(x.id)}</span>${x.model === null ? `<span class="muted">No jungle games</span>` : pill(x.model)}${pill(x.w / x.g, x.g < FEW)}
+        <b class="gap">${x.model === null ? "–" : `${x.model >= x.w / x.g ? "+" : "−"}${Math.round(Math.abs(x.model - x.w / x.g) * 100)}`}</b></button>`).join("")}</div>
+      <p class="muted note">Fights won: ${name(S.a)}'s share of the table's fights (this ultimate setting). Games won: real games where both jungled. A big gap is something the model is missing, or few games.</p></div>`;
+  }
+
+  async function check() {
+    const a = sides[S.a], opps = usualOpponents(a.row, keyToId, S.a);
+    const out = [];
+    for (const o of opps) {
+      const b = await load(o.id).catch(() => null);
+      out.push({ ...o, model: b?.row ? modelShare(compute(a, b)) : null });
+      await new Promise((r) => setTimeout(r, 0)); // let the page breathe between pairs
+    }
+    if (!location.hash.startsWith("#/invade") || sides[S.a] !== a) return;
+    const gap = (x) => (x.model === null ? -1 : Math.abs(x.model - x.w / x.g));
+    trust = out.sort((x, y) => gap(y) - gap(x));
+    paint();
   }
 
   /** When each side reaches the level: one clock (the earlier), both on hover, "~" when either is the fixed estimate. */
@@ -164,21 +224,25 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     paint();
   }
   function paint() {
-    root.innerHTML = `<h1>InvadeOrNot</h1>${pickers()}${headline(table)}<div class="iv-grid">${grid(table)}${detail(table)}</div>`;
+    root.innerHTML = `<h1>InvadeOrNot</h1>${pickers()}${headline(table)}<div class="iv-grid">${grid(table)}${detail(table)}</div>${trustCard()}`;
   }
 
   root.addEventListener("change", (e) => {
     if (e.target.id === "iv-a" || e.target.id === "iv-b") {
+      const was = S.a;
       S[e.target.id === "iv-a" ? "a" : "b"] = e.target.value;
       if (S.a === S.b) S[e.target.id === "iv-a" ? "b" : "a"] = list.find((id) => id !== S.a);
+      if (S.a !== was) trust = null;
       save(); draw();
     }
   });
   root.addEventListener("click", (e) => {
     const t = e.target.closest("button");
     if (!t) return;
-    if (t.id === "iv-swap") { [S.a, S.b] = [S.b, S.a]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
-    else if (t.dataset.ult) { S.u = Number(t.dataset.ult); save(); draw(); }
+    if (t.id === "iv-check") { t.disabled = true; t.textContent = "Checking…"; check(); }
+    else if (t.dataset.opp) { S.b = t.dataset.opp; save(); draw(); }
+    else if (t.id === "iv-swap") { trust = null; [S.a, S.b] = [S.b, S.a]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
+    else if (t.dataset.ult) { trust = null; S.u = Number(t.dataset.ult); save(); draw(); }
     else if (t.dataset.cell && table) {
       S.cell = t.dataset.cell; save();
       paint();
