@@ -894,6 +894,15 @@ describe("attack speed on a timer (Lee Sin's Flurry)", () => {
     expect(X.timed).toEqual([{ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: { as: 0.4 }, seconds: 3, hits: 2 }]);
     expect(X.build.extra.as ?? 0).toBe(0);
   });
+
+  it("Bel'Veth's passive gives 20% for 3 s after any cast (game files: lerp 0.2 to 0.2), not all the time", () => {
+    const at = (level: number) => D.prepare({ champ: read("champions/Belveth"), level, counts: {}, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    for (const level of [1, 6, 18]) {
+      const X = at(level);
+      expect(X.timed.find((t: any) => t.slot === "P"), `level ${level}`).toEqual({ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: { as: 0.2 }, seconds: 3 });
+      expect(X.build.extra.as ?? 0, `level ${level}`).toBe(0); // no Lavender stacks set, so nothing always on
+    }
+  });
 });
 
 describe("other junglers' buffs on a timer from the cast", () => {

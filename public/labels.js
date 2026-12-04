@@ -197,7 +197,7 @@ export const BUFFS = {
   Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
   Ambessa: { P: [as("calc_attack_speed")] },
   Ashe: { Q: [as("bonusas")] },
-  Belveth: { P: [as("sheenspeedperstack"), as("attackspeedperstack", { max: 200 })] }, // P1: Lavender stacks, one per count
+  Belveth: { P: [as("sheenspeedperstack", { cast: "sheenduration", by: ["Q", "W", "E", "R"] }), as("attackspeedperstack", { max: 200 })] }, // P0: 3 s after any cast; P1: Lavender stacks, one per count
   Blitzcrank: { W: [as("attackspeedmod*100")] },
   Braum: { W: [armorMr("grantedbraumarmor", "grantedbraummr")] },
   Briar: { W: [as("berserkas*100", { cast: "berserkduration" })] },

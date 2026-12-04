@@ -289,7 +289,7 @@ All from what the site already collects, per champion, role and patch, for the c
   (5 s), Rek'Sai Q (next 3 attacks within 3 s), Viego E (whole Mist, 8 s: he's taken to fight inside it), Briar W
   (Blood Frenzy, 5 s), Jarvan IV Q's shred (3 s) and E's standard (8 s), Karthus W's shred (5 s), Master Yi R (7 s),
   Nidalee E (7 s), Rengar Q (next 2 attacks within 5 s) and R's flat shred (4 s), Sion E (4 s), Udyr Q (4 s). Still
-  not timed: Vi W, Sylas P, Bel'Veth P, Ambessa P, Diana's and Skarner Q's empowered attacks (set off by attacks, or
+  not timed: Vi W, Sylas P, Ambessa P, Diana's and Skarner Q's empowered attacks (set off by attacks, or
   no seconds in the text), Evelynn W (shred only with the charm), Sejuani P, Aatrox R (AD on a timer isn't supported).
   Live Master+ data, fights won before/after vs games won: closer for Rengar (Lee 16/24 of 55, Qiyana 29/40 of 53),
   Udyr (Lee 7/14 of 60, Hecarim 14/27 of 49), Rek'Sai (Lee 11/23 of 48, Kha'Zix 34/49 of 44), Kindred (Graves 14/23
@@ -427,3 +427,11 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   on the strikes (wiki: 12-24% of them) are not modeled. Fights won, before to after: Viego 20 to 23%, Jarvan 17 to
   20%, Lee 21 to 23%, Hecarim 24 to 27%, Talon 30 to 34%, Graves 30 to 39%, Kha'Zix 34 to 39%, Qiyana 31 to 40%.
   Next suspect: whether her passive's attack speed after a cast is timed or always on.
+- Passive after a cast (game files: Ghosted and `SheenSpeedPerStack` attack speed for `SheenDuration` 3 s after any
+  ability; the value is `lerp 0.2 0.2`, so a flat 20% at every level, not the 20-100% a level curve would give). Before,
+  it was neither always on nor timed, so duels dropped it; now BUFFS P0 is `cast: "sheenduration"`, `by` Q W E R, like
+  Lee Sin's Flurry without the attack limit. Ghosted (move speed through units) isn't modeled. Fights won, before to
+  after (`duel-gaps.mjs 0 Belveth`): Viego 23 to 30% (58% of games), Jarvan 20 to 26% (50), Lee 23 to 30% (52),
+  Hecarim 27 to 39% (53), Talon 34 to 37% (53), Graves 39 to 44% (49), Kha'Zix 39 to 40% (48), Qiyana 40 to 47% (44).
+  Still 20-28 points under against Viego, Jarvan and Lee; next suspects: on-hit effects on E's strikes, W's knock-up
+  and slow, and her Q's damage to the target only once per dash.
