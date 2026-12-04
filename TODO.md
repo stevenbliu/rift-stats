@@ -12,7 +12,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Silences, roots and shield lengths** in duels: silences stop casts only, shields end. Done when each shows in a test.
 - [ ] **Smite and pets** in duels: Smite's champion damage, Scorchclaw burn, Mosstomper shield, Gustwalker speed. Done when each shows in a test.
 - [ ] **Flash and Ignite** in duels. Done when Ignite's damage and healing cut show in a test.
 - [ ] **Combos for Udyr, Taliyah, Zaahen** (none published yet). Done when written and tested.

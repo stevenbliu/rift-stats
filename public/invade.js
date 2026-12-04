@@ -120,13 +120,13 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     const top = Math.max(...c.max);
     const X = (t) => pad + (t / end) * (W - pad - 8), Y = (v) => 8 + (1 - v / top) * (H - 28);
     const line = (p) => p.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join("");
-    const ccs = c.log.filter((e) => e.kind === "cc").map((e) => `<rect class="iv-cc ${e.who ? "b" : "a"}" x="${X(e.t)}" y="${H - 18}" width="${Math.max(2, X(e.t + e.amount) - X(e.t))}" height="5" rx="2"><title>${esc(`${e.who ? name(S.b) : name(S.a)} ${e.key}: ${e.word} ${e.amount.toFixed(2)} s`)}</title></rect>`).join("");
+    const ccs = c.log.filter((e) => e.kind === "cc").map((e) => `<rect class="iv-cc ${e.who ? "b" : "a"}${e.silence ? " silence" : ""}" x="${X(e.t)}" y="${H - 18}" width="${Math.max(2, X(e.t + e.amount) - X(e.t))}" height="5" rx="2"><title>${esc(`${e.who ? name(S.b) : name(S.a)} ${e.key}: ${e.word} ${e.amount.toFixed(2)} s`)}</title></rect>`).join("");
     const ticks = Array.from({ length: Math.floor(end) + 1 }, (_, i) => i).filter((i) => i % (end > 12 ? 5 : 2) === 0);
     return `<svg class="iv-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Health over the fight">
       <line class="axis" x1="${pad}" x2="${W - 8}" y1="${Y(0)}" y2="${Y(0)}"/>
       ${ticks.map((i) => `<text x="${X(i)}" y="${H - 2}" text-anchor="middle">${i}s</text>`).join("")}
       <path class="a" d="${line(pts[0])}"/><path class="b" d="${line(pts[1])}"/>${ccs}</svg>
-      <div class="legend"><span><i class="a"></i>${name(S.a)}</span><span><i class="b"></i>${name(S.b)}</span><span><i class="cc"></i>Stunned, knocked up and the like</span></div>`;
+      <div class="legend"><span><i class="a"></i>${name(S.a)}</span><span><i class="b"></i>${name(S.b)}</span><span><i class="cc"></i>Stunned, knocked up and the like</span>${c.log.some((e) => e.silence) ? `<span><i class="cc silence"></i>Silenced: no spells</span>` : ""}</div>`;
   }
 
   function detail(rows) {

@@ -710,10 +710,12 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .iv-chart path.a { stroke: var(--win-fill); }
 .iv-chart path.b { stroke: var(--loss-fill); }
 .iv-cc { fill: var(--t-cc); opacity: 0.85; }
+.iv-cc.silence { opacity: 0.4; }
 .iv-detail .legend { padding: 4px 16px 14px; font-size: 12px; }
 .iv-detail .legend i.a { background: var(--win-fill); }
 .iv-detail .legend i.b { background: var(--loss-fill); }
 .iv-detail .legend i.cc { background: var(--t-cc); }
+.iv-detail .legend i.cc.silence { opacity: 0.4; }
 @media (max-width: 1100px) { .iv-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .iv-head, .iv-cards { grid-template-columns: 1fr; }

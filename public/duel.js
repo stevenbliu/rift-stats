@@ -12,27 +12,45 @@ export const SECONDS = 30;
 
 // ---------- crowd control ----------
 
-/** Crowd control that stops attacks and casts. Roots, slows and silences don't: both sides start in range. */
+/** Crowd control that stops attacks and casts. Roots and slows don't: both sides start in range. Silences stop casts only. */
 const STOPS = /^(stun|knock|airborne|suppress|charm|fear|flee|taunt|asleep|sleep|polymorph|pull|drag|berserk)/i;
 const MOVED = /^(knock|airborne|pull|drag|suppress)/i; // tenacity doesn't shorten these
+const SILENCE = /^silenc/i;
 const strip = (s) => s.replace(/<[^>]+>/g, "");
+/** "for 2 seconds" or "for @Duration@ seconds" right after a tag, in seconds, or NaN. */
+function lasting(ability, from, rank, x) {
+  const after = strip(ability.text.slice(from, from + 140));
+  const d = /^[^.]*?\bfor (?:up to )?(?:@([^@]+)@|([\d.]+)) seconds?/i.exec(after);
+  const v = d?.[1] ? ability.nums[d[1].toLowerCase()] : null;
+  return d ? (d[2] ? Number(d[2]) : v ? evaluate(v.e, { ...x, rank }) * (v.x ?? 1) : NaN) : NaN;
+}
 
-/** The longest crowd control an ability puts on its target: { seconds, word, moved } or null. */
+/**
+ * The crowd control an ability puts on its target: { seconds, word, moved, silence } or null. The longest
+ * stop wins; a silence counts only when there is no stop. Roots and slows are null.
+ */
 export function ccOf(ability, rank, x) {
   if (!ability || rank < 1) return null;
-  let best = null;
+  let best = null, quiet = null;
   for (const m of ability.text.matchAll(/<status>(.*?)<\/status>/gi)) {
     const word = m[1].toLowerCase();
-    if (!STOPS.test(word)) continue;
+    const silence = SILENCE.test(word);
+    if (!STOPS.test(word) && !silence) continue;
     if (/immun|ignor|cleans|remov|reduc|resist/i.test(strip(ability.text.slice(Math.max(0, m.index - 50), m.index)))) continue;
-    const after = strip(ability.text.slice(m.index + m[0].length, m.index + m[0].length + 140));
-    const d = /^[^.]*?\bfor (?:up to )?(?:@([^@]+)@|([\d.]+)) seconds?/i.exec(after);
-    const v = d?.[1] ? ability.nums[d[1].toLowerCase()] : null;
-    const said = d ? (d[2] ? Number(d[2]) : v ? evaluate(v.e, { ...x, rank }) * (v.x ?? 1) : NaN) : NaN;
+    const said = lasting(ability, m.index + m[0].length, rank, x);
     const seconds = Math.min(2.5, Number.isFinite(said) && said > 0 ? said : MOVED.test(word) ? 0.5 : 1);
-    if (!best || seconds > best.seconds) best = { seconds, word, moved: MOVED.test(word) };
+    const cc = { seconds, word, moved: MOVED.test(word), silence };
+    if (silence) { if (!quiet || seconds > quiet.seconds) quiet = cc; } else if (!best || seconds > best.seconds) best = cc;
   }
-  return best;
+  return best ?? quiet;
+}
+
+/** How long an ability's shield lasts: "for X seconds" after the shield, else SHIELD_SECONDS. */
+export const SHIELD_SECONDS = 2.5;
+export function shieldSeconds(ability, rank, x) {
+  const m = ability && /<shield>.*?<\/shield>/i.exec(ability.text);
+  const said = m ? lasting(ability, m.index + m[0].length, rank, x) : NaN;
+  return Number.isFinite(said) && said > 0 ? said : SHIELD_SECONDS;
 }
 
 // ---------- a side ----------
@@ -92,18 +110,23 @@ function timeline(X, Y, data, seconds) {
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
+  const spell = (key) => /^[QWER]/.test(key ?? ""); // a cast: silences hold it back
   for (const h of r.hits) {
-    events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type });
+    const cast = h.kind === "ability" && spell(h.action);
+    events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast });
     const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
-    if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp" });
+    if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
-  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action });
-  for (const s of r.shields) events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action });
+  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action) });
+  for (const s of r.shields) {
+    const ability = spell(s.action) ? X.abilities.find((a) => a.key === s.action[0]) : null;
+    events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action, cast: !!ability, lasts: ability ? shieldSeconds(ability, X.ranks[ability.key], x) : SHIELD_SECONDS });
+  }
   for (const c of r.casts) {
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
-    if (cc) events.push({ t: c.t, kind: "cc", key: c.key, ...cc });
+    if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
   (X.vs ??= new Map()).set(Y, { seconds, events: sorted });
@@ -115,21 +138,39 @@ function timeline(X, Y, data, seconds) {
  * { winner: 0 | 1 | null, finished, left: [hp, hp], max: [hp, hp], time, log: [{ t, who, kind, key, amount }] }.
  */
 export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
-  const sides = [A, B].map((X, n) => ({
-    X, events: timeline(X, n ? A : B, data, seconds), i: 0, offset: 0,
-    free: n ? Math.max(0, head) : Math.max(0, -head), hp: X.me.hp.total, shield: 0, dead: null,
-  }));
+  // Each side runs two queues, attacks and casts, so a silence can hold back casts while attacks go on.
+  // A stop (stun and the like) holds both: the side's offset moves every later event. A silence holds
+  // the casts alone: the cast queue's own held time moves only its later events.
+  const sides = [A, B].map((X, n) => {
+    const events = timeline(X, n ? A : B, data, seconds);
+    return {
+      X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, shields: [], dead: null,
+    };
+  });
+  const plan = (s, q) => q.events[q.i].t + s.offset + q.held;
+  const when = (s, q) => (q.i < q.events.length ? Math.max(plan(s, q), s.free, q.cast ? s.mute : 0) : Infinity);
   const log = [];
   for (let guard = 0; guard < 20000; guard++) {
-    const next = sides.map((s) => (s.i < s.events.length ? Math.max(s.events[s.i].t + s.offset, s.free) : Infinity));
-    const n = next[0] <= next[1] ? 0 : 1, t = next[n];
-    if (!(t <= seconds)) break;
-    const me = sides[n], foe = sides[1 - n], e = me.events[me.i++];
-    me.offset = t - e.t;
+    // Earliest event first; on a tie, A before B, then the order the side planned them.
+    let best = null;
+    sides.forEach((s, n) => s.queues.forEach((q) => {
+      const t = when(s, q);
+      if (t === Infinity) return;
+      const order = q.events[q.i].i;
+      if (!best || t < best.t || (t === best.t && (n < best.n || (n === best.n && order < best.order)))) best = { t, n, q, order };
+    }));
+    if (!best || !(best.t <= seconds)) break;
+    const { t, n, q } = best, me = sides[n], foe = sides[1 - n];
+    const planned = plan(me, q), stopped = Math.max(planned, me.free);
+    me.offset += stopped - planned;
+    q.held += t - stopped;
+    const e = q.events[q.i++];
     if (e.kind === "hit") {
-      const soak = Math.min(foe.shield, e.amount);
-      foe.shield -= soak;
-      foe.hp -= e.amount - soak;
+      foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
+      let rest = e.amount;
+      for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
+      foe.hp -= rest;
       log.push({ t, who: n, kind: "hit", key: e.key, amount: e.amount });
       if (foe.hp <= 0) { foe.dead = t; break; }
     } else if (e.kind === "heal") {
@@ -137,12 +178,12 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount);
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "shield") {
-      me.shield += e.amount;
-      log.push({ t, who: n, kind: "shield", key: e.key, amount: e.amount });
+      me.shields.push({ amount: e.amount, until: t + e.lasts });
+      log.push({ t, who: n, kind: "shield", key: e.key, amount: e.amount, until: t + e.lasts });
     } else if (e.kind === "cc") {
       const seconds = e.seconds * (e.moved ? 1 : 1 - Math.min(1, foe.X.me.tenacity.total));
-      foe.free = Math.max(foe.free, t + seconds);
-      log.push({ t, who: n, kind: "cc", key: e.key, amount: seconds, word: e.word });
+      if (e.silence) foe.mute = Math.max(foe.mute, t + seconds); else foe.free = Math.max(foe.free, t + seconds);
+      log.push({ t, who: n, kind: "cc", key: e.key, amount: seconds, word: e.word, silence: e.silence });
     }
   }
   const left = sides.map((s) => Math.max(0, s.hp)), max = sides.map((s) => s.X.me.hp.total);

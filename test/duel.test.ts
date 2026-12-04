@@ -58,11 +58,38 @@ describe("a fight on one clock", () => {
 
   it("a shield soaks damage first", () => {
     // B shields for 100 at 0 (a quarter second to cast), so its attacks come at 0.25 + 1.667 n; A lands 8 before B's 8th.
-    const shield = ability("W", "Gains <shield>@Amount@ Shield</shield>.", { amount: { e: 100 } });
+    const shield = ability("W", "Gains <shield>@Amount@ Shield</shield> for 10 seconds.", { amount: { e: 100 } });
     const r = D.duel(side(champ("A", 60)), side(champ("B", 100, [shield])), made);
     expect(r.log.find((e: any) => e.kind === "shield")).toMatchObject({ who: 1, amount: 100 });
     expect(r.winner).toBe(1);
     expect(r.left[1]).toBeCloseTo(600 - (8 * HIT_A - 100), 6);
+  });
+
+  it("a shield ends when its time is up, unused or not", () => {
+    // A's first attack lands at 0, before the shield; the next at 1.667. A 1 second shield is gone by then and soaks
+    // nothing. Without a length it lasts 2.5 s: it soaks that one 46.2 hit, and the rest of the 100 is lost.
+    const short = ability("W", "Gains <shield>@Amount@ Shield</shield> for 1 second.", { amount: { e: 100 } });
+    const r = D.duel(side(champ("A", 60)), side(champ("B", 100, [short])), made);
+    expect(r.log.find((e: any) => e.kind === "shield")).toMatchObject({ t: 0, until: 1 });
+    expect(r.left[1]).toBeCloseTo(600 - 8 * HIT_A, 6);
+    const plain = D.duel(side(champ("A", 60)), side(champ("B", 100, [ability("W", "Gains <shield>@Amount@ Shield</shield>.", { amount: { e: 100 } })])), made);
+    expect(plain.left[1]).toBeCloseTo(600 - 7 * HIT_A, 6);
+    expect(D.shieldSeconds(ability("W", "<shield>@S@ Shield</shield> for @Dur@ seconds.", { dur: { e: ["rank", 1.5, 2] } }), 2, {})).toBe(2);
+  });
+
+  it("a silence holds casts back but not attacks", () => {
+    // A's Q silences B at 0 for 2 s. B planned its Q at 0 and attacks from 0.25: the attacks keep their times,
+    // the Q waits for 2. Half tenacity halves the silence.
+    const hush = ability("Q", "<status>Silences</status> the target for 2 seconds.");
+    const bolt = ability("Q", "Deals <trueDamage>@D@ true damage</trueDamage>.", { d: { e: 10 } });
+    const A = side(champ("A", 60, [hush]));
+    const r = D.duel(A, side(champ("B", 100, [bolt])), made);
+    const b = r.log.filter((e: any) => e.who === 1 && e.kind === "hit");
+    expect(r.log.find((e: any) => e.kind === "cc")).toMatchObject({ who: 0, t: 0, amount: 2, silence: true });
+    expect(b.find((e: any) => e.key === "A").t).toBeCloseTo(0.25, 6);
+    expect(b.find((e: any) => e.key === "Q").t).toBeCloseTo(2, 6);
+    const gritty = D.duel(A, side(champ("B", 100, [bolt]), { items: [2] }), made);
+    expect(gritty.log.find((e: any) => e.who === 1 && e.key === "Q").t).toBeCloseTo(1, 6);
   });
 
   it("life steal heals as the hits land, never past full health", () => {
@@ -133,6 +160,9 @@ describe("crowd control from ability texts", () => {
     expect(D.ccOf(ability("Q", "<status>Knocks Back</status> the target."), 1, {})).toMatchObject({ seconds: 0.5, moved: true });
     expect(D.ccOf(ability("Q", "<status>Slows</status> by 30% for 2 seconds."), 1, {})).toBeNull();
     expect(D.ccOf(ability("Q", "Becomes immune to <status>Stuns</status> for 3 seconds."), 1, {})).toBeNull();
+    expect(D.ccOf(ability("Q", "<status>Roots</status> the target for 2 seconds."), 1, {})).toBeNull(); // both stand in range already
+    expect(D.ccOf(ability("Q", "<status>Silences</status> for 1.5 seconds."), 1, {})).toMatchObject({ seconds: 1.5, silence: true });
+    expect(D.ccOf(ability("Q", "<status>Silences</status> for 2 seconds and <status>Stuns</status> for 1 second."), 1, {})).toMatchObject({ seconds: 1, silence: false });
     expect(D.ccOf(ability("Q", "<status>Stuns</status> for @Dur@ seconds.", { dur: { e: ["rank", 1, 1.25, 1.5] } }), 2, {})).toMatchObject({ seconds: 1.25 });
   });
 });

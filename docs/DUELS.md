@@ -40,6 +40,12 @@ For a pair of junglers (A against B), one table per ultimate state:
   taunt, sleep, pull) holds the other side: everything it does next waits until it can act. Tenacity shortens all but
   knock-ups, pulls and suppression. A head start is the same hold at the start. First death ends it; at 30 s the larger
   share of health left is ahead, shown with a dashed border.
+- **Silences, roots, shield lengths:** each side plays two queues, attacks and casts. A stop holds both; a silence holds
+  only the casts (their hits, heals, shields and crowd control), and attacks keep their times. Tenacity shortens
+  silences. Roots and slows do nothing: both sides start in range. A shield lasts as long as its text says ("for X
+  seconds" after `<shield>`), else 2.5 s, and is then gone, used or not; hits take the shield that ends first. Item and
+  rune shields count 2.5 s. Silenced time shows as a faint bar in the health chart. Of the junglers, Fiddlesticks
+  silences (E).
 - **Crowd control lengths** come from the ability text ("for @X@ seconds" after the `<status>` tag); without one,
   displacements count 0.5 s and the rest 1 s, at most 2.5 s.
 - **Combo steps and recasts:** an ability still on cooldown when the combo calls it again is a recast. `RECASTS` in
@@ -51,7 +57,7 @@ For a pair of junglers (A against B), one table per ultimate state:
   11: +1 s 810, +3 s 793), because the held side's crowd control then lands at a different point of the other's combo.
 - **Lee Sin vs Jarvan IV, Master+, live data:** Jarvan wins even fights at 2 to 4, Lee from 6 on; at 6 Lee wins by a few
   health from even and loses if Jarvan starts 3 s early. Head starts move margins the way they should (tested on three pairs).
-- **Not yet:** Smite, pets, summoners, silences, roots, shield lengths, recast damage, damage reduction from the
+- **Not yet:** Smite, pets, summoners, damage reduction from the
   target's abilities, missing-health damage against the other side's healing. In TODO.
 
 ## What each side has at a level
