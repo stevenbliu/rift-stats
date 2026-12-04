@@ -613,6 +613,19 @@ describe("Kayn's Shadow Assassin (CONDITIONS)", () => {
     expect(r.hits.filter((h: any) => !h.burst && h.t > 6.1).length).toBe(2);
   });
 
+  it("sets E's cooldown to the text's 10 s (19 s at rank 2 without); cast again at 10 s in a 12 s fight", () => {
+    const ecd = (X: any) => X.casts.find((c: any) => c.key === "E").cd;
+    expect(ecd(at())).toBe(19);
+    expect(ecd(at(["assassin"]))).toBe(10);
+    const es = (X: any) => {
+      expect(X.me.haste.total).toBe(0);
+      const r = run(X, ["E"], { seconds: 12, attack: false, casts: X.casts.filter((c: any) => c.key === "E") });
+      return [...new Set([...r.hits, ...r.heals].filter((h: any) => h.action === "E" && h.t !== undefined).map((h: any) => +h.t.toFixed(2)))];
+    };
+    expect(es(at(["assassin"]))).toEqual([0, 10]);
+    expect(es(at())).toEqual([0]);
+  });
+
   it("takes the Shadow Assassin form (W no knock-up) and goes with neither form at once on the page (excludes)", () => {
     const w = read("champions/Kayn").abilities.find((a: any) => a.slot === "W");
     expect(at(["assassin"]).without).toEqual(["Darkin Slayer"]);

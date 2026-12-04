@@ -154,8 +154,11 @@ export function prepare(side, data) {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
     // A condition's shorter cooldown (Kha'Zix's evolved Q on an isolated target): the percent read from the ability's text.
+    // A form's fixed cooldown (Shadow Assassin's E: 10 s at every rank), read from the ability's text.
+    const fixed = conditions.map((c) => c.cdTo?.[a.key] && a.nums[c.cdTo[a.key]]).find(Boolean);
+    const base = fixed ? evaluate(fixed.e, { level, me, target: {}, melee: me.melee, rank: ranks[a.key] }) : cd;
     const less = conditions.reduce((m, c) => { const v = c.cdLess?.[a.key] && a.nums[c.cdLess[a.key]]; return v ? m * (1 - evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: ranks[a.key] }) / 100) : m; }, 1);
-    return cd >= 1 ? [{ key: a.key, cd: cd * less, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
+    return base >= 1 ? [{ key: a.key, cd: base * less, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
@@ -265,6 +268,7 @@ export function countsAt(id, minute) {
  * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off);
  * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned;
  * learned: the same, but kept when "ultimates down" takes R's rank away (an evolution); cdLess: { Q: token } cooldown cut by that percent from the ability's text;
+ * cdTo: { E: token } cooldown set to that number from the ability's text (a form's own cooldown);
  * empower: the side's empower spec while on (EMPOWER's fields, gain 0: no stacks from casts); armed: Sudden Impact armed at
  * the start once that ability is learned (Evelynn's camouflage from 6); form: the FORM_ONLY name it takes, so that form's
  * paragraphs count; excludes: keys of the side's conditions it can't go with (switching it on switches them off);
@@ -276,7 +280,7 @@ export const CONDITIONS = {
   Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
   Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
-    { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] } }],
+    { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };

@@ -631,8 +631,11 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   cast's queue in the duel, so stuns and silences hold it back with the ability. The two forms exclude each other: switching
   one on switches the other off. Known answers (level 9, Q5 W1 E2 R1, no items, 0 armor and MR): Q 390 physical + 114.71
   magic; in an 8 s fight (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56) bonus hits land at 0.25-2.78 and 3.03-5.56, none at 6.57 or
-  7.84. Left out: W cast while moving and longer ranges (W, R), E's slow immunity and 10 s cooldown, the 8 s
+  7.84. Left out: W cast while moving and longer ranges (W, R), E's slow immunity, the 8 s
   out-of-combat rule (the duel starts out of combat). R's damage still lands on the cast, not 2.5 s later on exit.
+  E's cooldown (2026-12-04, `cdTo` in a condition): 10 s at every rank (`AssassinCDReduction`, before haste) instead of
+  21-13 s, so his E heal comes again at 10 s in a long fight (known answer: E2, no haste: 19 s off, E at 0 and 10 in a
+  12 s fight on).
 - Kha'Zix's evolved Q (2026-12-04, `learned` and `cdLess` in a condition): Evolved Taste Their Fear, his usual first
   evolution at 6. On an isolated target (every duel) its cooldown is `Effect4Amount` = 45% shorter, cut from the base
   cooldown before haste: 4 s to 2.2 s. `learned: "R"` keeps it when "ultimates down" takes R's rank away, since an
