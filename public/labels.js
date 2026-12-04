@@ -58,6 +58,13 @@ export const SET_UP = {
 };
 
 /**
+ * Duels only: damage that grows with distance, as the share of the way from its minimum to its maximum for the opening
+ * cast (the first damage a side deals); later casts land up close at the minimum. Nidalee's javelin (minimum within 525
+ * units, maximum at 1,300) and Hecarim's charge, both taken as opening from about halfway.
+ */
+export const DISTANCE = { Nidalee: { Q: 0.5 }, Hecarim: { E: 0.5 } };
+
+/**
  * Duels only: a mark an ability puts on the target (engine `mark`). Nidalee's javelin and trap mark it Hunted for 4 s:
  * Takedown deals 30% more and Pounce is ready again after the text's shorter cooldown (a number named in W2's text).
  */

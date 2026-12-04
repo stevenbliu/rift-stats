@@ -159,7 +159,7 @@ All from what the site already collects, per champion, role and patch, for the c
     gives W's bonus armor and magic resist for 4 s from the cast (the other side's hits landing then are rescaled with
     its penetration and reductions) and heals 25% of all his damage meanwhile (Ignite cuts it); `RAMPS` gives Q a stack
     per hit (0.75 s off its cooldown, +3% +3% per 100 bonus AD damage, up to 3, 8 s). W's 12.5% from allies doesn't
-    apply. E still deals its minimum (no distance travelled; queued). Not re-measured on live data yet.
+    apply. E's opening charge: see distance damage below. Not re-measured on live data yet.
   - Qiyana: W refreshes Q's cooldown (her combo's second Q never came), W's on-hit magic damage and her passive's
     bonus damage were missing. Fixed 2026-12-04 (duels only): `RESETS` in labels.js makes Q ready when W is cast
     (engine `resets`); `SET_UP` (merged like `ISOLATED`) has her fight enchanted, so W's on-hit counts on every attack,
@@ -172,7 +172,7 @@ All from what the site already collects, per champion, role and patch, for the c
     (casts marked `combo` only play in the opening). A form swap's R starts with a rank at level 1 plus points spent
     (was the larger of 1 and the points), and Nidalee's cougar abilities take R's rank (`RANKED_BY_R`). Hunted (`MARKS`,
     engine `mark`): javelin or trap marks the target for 4 s; Takedown deals 30% more and Pounce is back after its
-    3/2.5/2/1.5 s instead of 6. Assumed: the javelin lands at once (no flight time). Javelin still at minimum damage (queued).
+    3/2.5/2/1.5 s instead of 6. Assumed: the javelin lands at once (no flight time).
     Lee Sin vs Nidalee at level 6, no items: Lee won with 372 health left before, 86 after. Not re-measured on live data.
   - Form swaps mid-fight (2026-12-04): after the combo, R swaps form whenever the current form has nothing ready and the
     other form has something ready (engine casts with `form` 0/1 and one `swap`; every fight starts in form 0). Q, W, E
@@ -181,6 +181,11 @@ All from what the site already collects, per champion, role and patch, for the c
     (same points), level 6, no items: Nidalee now swaps back for Bushwhack and Primal Surge about 4 s in and wins at
     head starts -3, 0 and +3 (152 health left at 0). Not modeled: Jayce's free swap bonuses beyond R's own parts,
     Elise's spider passive healing; whether swapping as soon as possible is the best play.
+  - Distance damage (2026-12-04, duels only): `DISTANCE` in labels.js gives the opening cast's share of the way from
+    minimum to maximum damage, dealt once with the side's first damage (`withDistance`, an `on: "first"` part of max
+    minus min); later casts are up close at the minimum. Chosen: halfway for Nidalee's javelin (minimum within 525
+    units, maximum 3.25x at 1,300, so about 900 units) and Hecarim's E. Level 6, no items, Lee Sin vs Nidalee at an even
+    start: Nidalee wins with 493 health left (152 at the minimum). Hecarim vs Lee unchanged (rank 1 E adds 15 damage).
   - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
     the first things to check.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.

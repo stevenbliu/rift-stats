@@ -636,3 +636,31 @@ describe("form swaps mid-fight", () => {
     expect(["Q", "W", "E"]).toContain(keys[swaps[1] + 1]);
   });
 });
+
+describe("damage that grows with distance", () => {
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const fight = (X: any, seconds: number) => E.simulate({
+    build: X.build, data, target: dummy(), ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, mark: X.mark,
+    fight: { seconds, attack: false, casts: X.casts }, endless: true,
+  });
+  const q = (r: any) => r.hits.filter((h: any) => h.slot === "Q").reduce((n: number, h: any) => n + h.dealt, 0);
+
+  it("Nidalee's opening javelin flies halfway: 70 + (227.5 - 70) / 2 at rank 1, no AP, then the minimum", () => {
+    // Rank 1: minimum 70, maximum 3.25 x 70 = 227.5. Opening throw: 70 + 0.5 x 157.5 = 148.75 against 0 magic resist.
+    const N = D.prepare({ champ: read("champions/Nidalee"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1 } }, data);
+    expect(N.parts.Q.at(-1)).toMatchObject({ on: "first", times: 0.5 });
+    expect(q(fight(N, 1))).toBeCloseTo(148.75, 6);
+    // Without the distance: 70. A second javelin 6 s later deals the minimum again: 148.75 + 70.
+    const near = D.prepare({ champ: read("champions/Nidalee"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1 }, distance: {} }, data);
+    expect(q(fight(near, 1))).toBeCloseTo(70, 6);
+    expect(q(fight(N, 6.5))).toBeCloseTo(148.75 + 70, 6);
+  });
+
+  it("Hecarim's opening charge: 30 + (60 - 30) / 2 at rank 1 with no bonus AD", () => {
+    // Rank 1, no bonus AD: minimum 30, maximum 60. Halfway: 45 more than the minimum's 30 alone, before armor (0 here).
+    const H = D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks: { E: 1 }, guards: {}, ramps: {} }, data);
+    const e = (r: any) => r.hits.filter((h: any) => h.slot === "E").reduce((n: number, h: any) => n + h.dealt, 0);
+    expect(e(fight(H, 1))).toBeCloseTo(45, 6);
+    expect(D.withDistance(H.parts.E.slice(0, -1), 0)).toEqual(H.parts.E.slice(0, -1));
+  });
+});

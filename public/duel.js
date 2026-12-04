@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, MARKS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, GUARDS, HELD, ISOLATED, LABELS, MARKS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -73,6 +73,17 @@ function markOf(spec, abilities, ranks, x) {
 const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], ...ISOLATED[id]?.[key], ...SET_UP[id]?.[key] } });
 
 /**
+ * An ability's parts with the opening cast's extra damage from distance: share of the way from its minimum (the first
+ * part dealt per cast) to its maximum (the first alternative of the same type), dealt once with the side's first damage.
+ */
+export function withDistance(parts, share) {
+  if (!share) return parts;
+  const min = parts.find((p) => p.times > 0 && !p.alternative), max = min && parts.find((p) => p.alternative && p.type === min.type);
+  if (!max) return parts;
+  return [...parts, { type: min.type, terms: [...max.terms, ...min.terms.map((t) => ({ ...t, scale: -t.scale }))], on: "first", times: share, dot: 0, text: "distance" }];
+}
+
+/**
  * A jungler ready to fight. side: { champ (game data), level, items, runes, shards, ranks: { Q, W, E, R }, ult (R ready) }.
  * data: { items, runes, shards } as for computeStats.
  */
@@ -85,7 +96,7 @@ export function prepare(side, data) {
   // A form swap starts with a rank at level 1 and takes the points spent on it on top.
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
-  const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, isolated(champ.id, a.key))]));
+  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, isolated(champ.id, a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   build.opt = { ...stacksAt(build, data), ...side.opt };
