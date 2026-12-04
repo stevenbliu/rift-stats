@@ -253,7 +253,7 @@ export function partsOf(ability, labels = {}) {
     const { count, grow, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
     let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
     if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
-    return { ...p, ...l, terms };
+    return { ...p, ...l, terms, ...(n !== undefined && n !== null && { many: n }) }; // many: the count, for extra ones (pack in BUFFS)
   });
 }
 
@@ -357,7 +357,8 @@ export function heldFor(ability, held, rank) {
  * where extra is added to computeStats' build.extra and reduce to simulate's, and timed: [{ slot, by, take, give, seconds, hits }]
  * what starts when an ability is cast in the combo (cast in BUFFS, not set by hand): by lists the abilities whose casts start it
  * (the slot itself when not given, so Lee Sin's passive can start on any cast); hits ends it after that many attacks (Flurry).
- * Only attack speed counts from give on a timer. Values in the list are for one stack.
+ * On a timer, give is the champion's stats for its seconds; more: { P0: percent } makes that part deal more, and pack: { P0: n }
+ * adds n more of a counted part (Naafiri's Packmates), both while it lasts. Values in the list are for one stack.
  */
 export function abilityBuffs(abilities, buffs, ranks, set, x) {
   const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {}, timed = [];
@@ -377,7 +378,10 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const seconds = b.cast === undefined ? 0 : typeof b.cast === "number" ? b.cast : evaluate(a.nums[b.cast]?.e ?? 0, { ...x, rank });
       const onCast = seconds > 0 && set[key] === undefined;
       list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always, ...(seconds > 0 && { cast: seconds, onCast }), ...(b.by && { by: b.by }) });
-      if (onCast) timed.push({ slot, take, give, seconds, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }) });
+      const more = Object.fromEntries(Object.entries(b.more ?? {}).map(([k, token]) => [k, value(token) / 100]));
+      const pack = Object.fromEntries(Object.entries(b.pack ?? {}).map(([k, token]) => [k, value(token)]));
+      const parts = { ...(b.more && { more }), ...(b.pack && { pack }) };
+      if (onCast) timed.push({ slot, take, give, seconds, ...parts, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }) });
       for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
       for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
     });
@@ -446,8 +450,20 @@ export function simulate(s) {
   const opt = { ...build.opt };
   const sim = {
     t: 0, hits: [], heals: [], shields: [], casts: [], state: {}, opt, target: { ...s.target }, champion: s.target.kind === "champion" || s.target.kind === "dummy",
-    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, done: {}, action: "", build, data, crits: s.crits ?? "average",
-    recompute() { sim.me = computeStats({ ...build, opt }, data); },
+    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, lifts: {}, boosts: {}, done: {}, action: "", build, data, crits: s.crits ?? "average",
+    recompute() {
+      // Stats given on a timer (timed give, other than attack speed) count while they last.
+      const extra = { ...build.extra };
+      for (const l of Object.values(sim.lifts)) if (l.until > sim.t + 1e-9) for (const [k, v] of Object.entries(l.give)) extra[k] = (extra[k] ?? 0) + v;
+      sim.me = computeStats({ ...build, opt, extra }, data);
+    },
+    /** Recompute once a timed stat has run out. */
+    settle() {
+      const over = Object.entries(sim.lifts).filter(([, l]) => l.until <= sim.t + 1e-9);
+      if (!over.length) return;
+      for (const [k] of over) delete sim.lifts[k];
+      sim.recompute();
+    },
     /** Whether something with a cooldown can happen now; if so it just did. */
     ready(key, cd = Infinity) {
       if (sim.done[key] !== undefined && sim.t - sim.done[key] < cd - 1e-9) return false;
@@ -570,8 +586,8 @@ export function simulate(s) {
       if (repeat && (p.once || p.after)) continue;
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
-      const c = now(slot, p);
-      const amount = partAmount(c.part, sim.x(s.ranks?.[slot] ?? 1)) * c.times * share;
+      const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
+      const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x));
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
       else {
         const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
@@ -588,6 +604,7 @@ export function simulate(s) {
     return null;
   };
   const attack = () => {
+    sim.settle();
     charged.clear();
     const [slot, other] = instead() ?? [];
     if (other?.[0].spell) {
@@ -628,6 +645,16 @@ export function simulate(s) {
   };
   /** Attack speed started by casts (timed): key -> { as, until, hits left }. */
   const fast = {};
+  /** How much more a part deals now from timed more and pack (sim.boosts: key -> { more, pack, until }). */
+  const boostOf = (key, p, x) => {
+    let v = 0;
+    for (const b of Object.values(sim.boosts)) if (b.until > sim.t + 1e-9) {
+      v += b.more?.[key] ?? 0;
+      const n = b.pack?.[key] && p.many !== undefined ? evaluate(p.many, x) : 0;
+      if (n > 0) v += b.pack[key] / n;
+    }
+    return v;
+  };
   /** What an ability leaves on the target when cast, such as Garen's armor shred: from now, for its seconds. */
   const leave = (slot) => {
     for (const [i, t] of (s.timed ?? []).entries()) {
@@ -635,11 +662,15 @@ export function simulate(s) {
       const key = `timed${i}`;
       for (const [k, v] of Object.entries(t.take ?? {})) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
       if (t.give?.as) fast[key] = { as: t.give.as, until: sim.t + t.seconds, hits: t.hits ?? Infinity };
+      const { as: _, ...stats } = t.give ?? {};
+      if (Object.keys(stats).length) { sim.lifts[key] = { give: stats, until: sim.t + t.seconds }; sim.recompute(); }
+      if (t.more || t.pack) sim.boosts[key] = { more: t.more, pack: t.pack, until: sim.t + t.seconds };
       sim.ends[key] = sim.t + t.seconds;
     }
   };
   /** recast: { spec, n } for the nth recast (RECASTS), which deals only its own parts. */
   const cast = (slot, held, until = Infinity, recast = null) => {
+    sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
     const moved = recast ? null : (s.recasts?.[slot] ?? []).filter((r) => r.moved).flatMap((r) => r.parts ?? []);

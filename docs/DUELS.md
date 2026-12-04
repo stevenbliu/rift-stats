@@ -336,6 +336,17 @@ All from what the site already collects, per champion, role and patch, for the c
   Live Master+ data (`duel-gaps.mjs 0 Jayce`), Jayce's fights won before/after vs games won: Lee 34/36 (48), Jarvan
   29/30 (48), Viego 30/30 (46), Graves 41/43 (46), Kha'Zix 41/46 (43), Talon 46/47 (45), Qiyana 46/56 (48), Nidalee
   41 (43). His range (cannon poke and kiting) is still the biggest thing left out.
+- **Naafiri's W and Prey Drive (2026-12-04, `BUFFS` Naafiri, `HIDES` in labels.js, duel `hide` events).** Timed
+  buffs could only give attack speed; a timed `give` now adds any stat for its seconds (the sim recomputes stats when it
+  starts and before the first attack or cast after it ends), and two new timed fields boost one part: `more` (a share
+  more) and `pack` (that many more of a part counted by `count`, so 2 Packmates on a cap of 2 double them). W gives 22%
+  of total AD (worked out at the side's stats before buffs) and 2 Packmates for its 5 s. Prey Drive makes Packmates hit
+  30% harder (x1.3 in the text) after any Q, W, E or R; how long isn't in the game files, so 3 s is assumed and the
+  side card says so. W's 1 s untargetable holds the other side's attacks and casts until it ends (like a stop on them,
+  tenacity can't shorten it); damage over time already on her keeps ticking, and the other side's own heals and
+  shields wait too (simplification). Level 6, no items, Q3 W1 E1 R1, Naafiri vs Lee/Jarvan/Graves/Hecarim/Viego/
+  Kha'Zix/Talon/Qiyana at head starts -3/0/+3: she wins 0/3/7 of 8 (Hecarim beats her at all three). Not compared with
+  live win rates this run.
 - **Rengar's W heal (2026-12-04, `RECOVERS` in labels.js, duel `recover` events).** Battle Roar heals 50% of the damage
   taken in the last 1.5 s (empowered or not); it wasn't read at all. Each W cast now heals that share of what landed on
   him in the window, the cast's moment included, shields' share counted, healing changes and Ignite applied. Kha'Zix vs

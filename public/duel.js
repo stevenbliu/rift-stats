@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -146,13 +146,14 @@ export function prepare(side, data) {
     }))]];
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
+  const hides = side.hides ?? named(HIDES[champ.id]);
   const recovers = Object.entries(side.recovers ?? named(RECOVERS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, share: (r.share ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
   // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { gaps, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { gaps, hides, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** EMPOWER with max read from the passive's text when it names a number. */
@@ -259,6 +260,8 @@ function timeline(X, Y, data, seconds) {
   for (const c of r.casts) {
     const g = X.guards[c.key];
     if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
+    const hide = X.hides?.[c.key];
+    if (hide?.seconds > 0 && !c.recast) events.push({ t: c.t, kind: "hide", key: c.key, cast: true, seconds: hide.seconds });
     const back = X.recovers?.[c.key];
     if (back && !c.recast) events.push({ t: c.t, kind: "recover", key: c.key, cast: true, share: back.share, window: back.window ?? 0 });
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
@@ -379,6 +382,10 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     } else if (e.kind === "shield") {
       me.shields.push({ amount: e.amount, until: t + e.lasts });
       log.push({ t, who: n, kind: "shield", key: e.key, amount: e.amount, until: t + e.lasts });
+    } else if (e.kind === "hide") {
+      // Untargetable: the other side's attacks and casts wait (like a stop on them, but nothing for tenacity to shorten).
+      foe.free = Math.max(foe.free, t + e.seconds);
+      log.push({ t, who: n, kind: "hide", key: e.key, amount: e.seconds });
     } else if (e.kind === "cc") {
       const seconds = e.seconds * (e.moved ? 1 : 1 - Math.min(1, foe.X.me.tenacity.total));
       if (e.silence) foe.mute = Math.max(foe.mute, t + seconds); else foe.free = Math.max(foe.free, t + seconds);

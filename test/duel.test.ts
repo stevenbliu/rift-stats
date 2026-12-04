@@ -1124,3 +1124,58 @@ describe("the best order of the opening combo", () => {
     expect(D.orders(J)).toHaveLength(1);
   });
 });
+
+describe("Naafiri's W and Prey Drive: stats, part boosts and untargetable on a timer", () => {
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const parts = {
+    Q: [{ type: "physical", terms: [{ e: 100, scale: 1, of: null }], on: "cast", times: 1, dot: 0 }],
+    P: [{ type: "physical", terms: [{ e: 10, scale: 1, of: null }], on: "attack", times: 1, dot: 0, many: 2 }],
+  };
+  const fight = (timed: any) => {
+    const X = side(champ("A", 60));
+    const r = E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1, P: 1 }, parts, onHit: {}, timed, fight: { seconds: 6, attack: true, casts: [{ key: "Q", cd: 20 }] } });
+    const at = (kind: string) => r.hits.filter((h: any) => h.kind === kind).map((h: any) => [+h.t.toFixed(4), +h.dealt.toFixed(4)]);
+    return { attacks: at("attack"), packs: at("onhit"), q: at("ability") };
+  };
+
+  it("AD given for 3 s from the cast counts on the attacks in that window only, not on the cast's own hit", () => {
+    // Attacks at 0.25, 1.9167, 3.5833, 5.25 (Q at 0 takes 0.25 s); armor 0, so damage is AD.
+    expect(fight([]).attacks).toEqual([[0.25, 60], [1.9167, 60], [3.5833, 60], [5.25, 60]]);
+    const r = fight([{ slot: "Q", take: {}, give: { ad: 30 }, seconds: 3 }]);
+    expect(r.q).toEqual([[0, 100]]);
+    expect(r.attacks).toEqual([[0.25, 90], [1.9167, 90], [3.5833, 60], [5.25, 60]]);
+  });
+
+  it("more and pack: 30% more and 2 more of a part counted 2 times make 10 into 10 x (1 + 0.3 + 2/2) = 23", () => {
+    expect(fight([]).packs.map(([, d]: any) => d)).toEqual([10, 10, 10, 10]);
+    const r = fight([{ slot: "Q", take: {}, give: {}, seconds: 3, more: { P0: 0.3 }, pack: { P0: 2 } }]);
+    expect(r.packs.map(([, d]: any) => d)).toEqual([23, 23, 10, 10]);
+  });
+
+  it("untargetable for 1 s at the start: the other side's first attack waits until 1 s, and the rest move with it", () => {
+    const hider = champ("A", 60, [ability("W", "")]);
+    const A = side(hider, { combos: ["W AA", "W AA"], hides: { W: { seconds: 1 } } });
+    const r = D.duel(A, side(champ("B", 100)), made);
+    expect(r.log.find((e: any) => e.kind === "hide")).toMatchObject({ t: 0, who: 0, key: "W", amount: 1 });
+    const b = r.log.filter((e: any) => e.who === 1 && e.kind === "hit").map((e: any) => +e.t.toFixed(4));
+    expect(b.slice(0, 2)).toEqual([1, 2.6667]);
+    // Without it B hits at 0 and 1.6667.
+    const plain = D.duel(side(hider, { combos: ["W AA", "W AA"] }), side(champ("B", 100)), made);
+    expect(plain.log.filter((e: any) => e.who === 1 && e.kind === "hit").slice(0, 2).map((e: any) => +e.t.toFixed(4))).toEqual([0, 1.6667]);
+  });
+
+  it("real Naafiri at level 6: Prey Drive 30% for 3 s after any cast; W 22% AD and 2 Packmates for 5 s, 1 s untargetable", () => {
+    const N = D.prepare({ champ: read("champions/Naafiri"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(N.timed).toHaveLength(2);
+    expect(N.timed[0]).toEqual({ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: {}, seconds: 3, more: { P0: 0.3 } });
+    expect(N.timed[1]).toMatchObject({ slot: "W", take: {}, seconds: 5, pack: { P0: 2 } });
+    expect(N.timed[1].give.ad).toBeCloseTo(0.22 * N.me.ad.total, 6);
+    expect(N.build.extra.ad ?? 0).toBe(0);
+    expect(N.hides).toEqual({ W: { seconds: 1 } });
+    expect(N.gaps.map(([k]: any) => k)).toEqual(["P"]);
+    // In a duel against Lee Sin, W makes her untargetable.
+    const L = D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    const r = D.duel(N, L, data);
+    expect(r.log.some((e: any) => e.who === 0 && e.kind === "hide" && e.key === "W")).toBe(true);
+  });
+});

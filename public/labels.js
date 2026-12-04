@@ -125,6 +125,14 @@ export const RECOVERS = {
 };
 
 /**
+ * Duels only: an ability that makes its caster untargetable for seconds (the name of a number in its text). The other side's
+ * attacks and casts wait until it ends; damage over time already on the caster keeps ticking. Naafiri W.
+ */
+export const HIDES = {
+  Naafiri: { W: { seconds: "untargetableduration" } },
+};
+
+/**
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
  * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
  */
@@ -219,6 +227,9 @@ export const BUFFS = {
   MissFortune: { W: [as("activeas*100")] },
   MonkeyKing: { P: [pas({ give: { armor: "bonusarmor" } })], Q: [shred("armorshredpercent*100", null, { cast: "shredduration" })], E: [as("attackspeed*100", { cast: "attackspeedduration" })] },
   Nasus: { E: [shred("armorshredpercent*-100")] },
+  // Prey Drive: Packmates hit 30% harder after any cast (the text says x1.3; how long isn't in the files: 3 s assumed).
+  // W: 22% AD and 2 more Packmates for its 5 seconds.
+  Naafiri: { P: [{ more: { P0: 30 }, cast: 3, by: ["Q", "W", "E", "R"] }], W: [{ give: { ad: "bonusad" }, pack: { P0: "packmatestoadd" }, cast: "duration" }] },
   Nidalee: { E: [as("bonusas*100", { cast: "asduration" })] },
   Nilah: { Q: [as("bonusattackspeedcalc")] },
   Nocturne: { W: [pas(as("activeas")), as("activeas*2", { less: "activeas" })] },
@@ -368,7 +379,7 @@ export const GAPS = {
   Karthus: [["P", "casting after death"]],
   Khazix: [["P", "evolutions (Q refund, W slow)"]],
   LeeSin: [["Q", "Q2 more damage at low health"]],
-  Naafiri: [["P", "Prey Drive's stronger Packmate hit"], ["W", "AD, more Packmates, untargetable"]],
+  Naafiri: [["P", "Prey Drive's length (3 s assumed)"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
   Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "cleanse"], ["R", "leap"]],
   Shyvana: [["R", "dragon form"]],
