@@ -420,3 +420,10 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   fell 0-8 points (Viego 21 to 20%, Jarvan 20 to 17%, Lee 26 to 21%, Qiyana 39 to 31%): more accurate, not closer.
   Next suspects: E's strikes (fixed 6 at their lowest damage) and whether her passive's attack speed after a cast is
   timed or always on.
+- E's strikes (wiki, 26.16: "up to 6 (+ 1 per 40% bonus attack speed)", was 33.3% before 26.16; each "increased by
+  0% - 100%" with the target's missing health). LABELS E part 0 has `perAs: 40` (engine `timesOf`, rounded down, as
+  the wiki gives no rounding; read at the cast) and `grow: 1` (read each quarter second while held, so later strikes
+  hit harder). Held abilities (`during`) used the plain `times` before, so `perAs` is read there too. On-hit effects
+  on the strikes (wiki: 12-24% of them) are not modeled. Fights won, before to after: Viego 20 to 23%, Jarvan 17 to
+  20%, Lee 21 to 23%, Hecarim 24 to 27%, Talon 30 to 34%, Graves 30 to 39%, Kha'Zix 34 to 39%, Qiyana 31 to 40%.
+  Next suspect: whether her passive's attack speed after a cast is timed or always on.

@@ -1239,3 +1239,38 @@ describe("Naafiri's W and Prey Drive: stats, part boosts and untargetable on a t
     expect(r.log.some((e: any) => e.who === 0 && e.kind === "hide" && e.key === "W")).toBe(true);
   });
 });
+
+describe("Bel'Veth's E strikes", () => {
+  // E: 6 strikes of 10 (a stand-in), one more per 40% bonus attack speed (rounded down), up to double at no health left.
+  const strike = { type: "physical", terms: [{ e: 10, scale: 1, of: null }, { e: 0.01, scale: 1, of: "perMissing" }], on: "cast", times: 6, perAs: 40, dot: 0 };
+  const eDamage = (as: number, hpPct = 100, held = false) => {
+    const data = { ...made, items: { ...made.items, 99: { name: "Speed", gold: 1, stats: { as }, text: "", vals: {} } } };
+    const Y = D.prepare({ champ: champ("A", 60), level: 1, items: as ? [99] : [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    const r = E.simulate({ build: Y.build, data, target: E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" }, hpPct), ranks: { E: 1 }, parts: { E: [strike] }, onHit: {}, ...(held ? { fight: { seconds: 3, attack: false, casts: [{ key: "E", cd: 100, held: { over: 1.5 } }] } } : { actions: ["E"] }) });
+    return r.hits.filter((h: any) => h.slot === "E").reduce((s: number, h: any) => s + h.raw, 0);
+  };
+
+  it("strikes 6 times, plus one per full 40% bonus attack speed", () => {
+    expect(eDamage(0)).toBeCloseTo(60, 6);
+    expect(eDamage(0.39)).toBeCloseTo(60, 6);
+    expect(eDamage(0.4)).toBeCloseTo(70, 6);
+    expect(eDamage(0.85)).toBeCloseTo(80, 6);
+    // Held over its 1.5 s in a fight (as duels cast it): the same count, spread out.
+    expect(eDamage(0, 100, true)).toBeCloseTo(60, 1);
+    expect(eDamage(0.4, 100, true)).toBeCloseTo(70, 1);
+  });
+
+  it("each strike grows with the target's missing health: half health 1.5x, 10% health 1.9x", () => {
+    expect(eDamage(0, 50)).toBeCloseTo(90, 6);
+    expect(eDamage(0, 10)).toBeCloseTo(114, 6);
+  });
+
+  it("the real E carries both: 6 strikes, perAs 40, grows to double", () => {
+    const X = D.prepare({ champ: read("champions/Belveth"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    const e = X.parts.E.filter((p: any) => p.times);
+    expect(e).toHaveLength(1);
+    expect(e[0]).toMatchObject({ on: "cast", times: 6, perAs: 40 });
+    expect(e[0].terms.at(-1)).toMatchObject({ of: "perMissing", e: 0.01 });
+    expect(X.gaps.map(([k]: any) => k)).not.toContain("E");
+  });
+});

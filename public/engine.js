@@ -545,10 +545,12 @@ export function simulate(s) {
       marks.set(key, { n: p.follow.cycle ? n % p.follow.cycle : Math.min(p.follow.max ?? Infinity, n), at: sim.t });
     }
   };
+  /** perAs: one more time per that much bonus attack speed, in % (Bel'Veth's E strikes: 40), rounded down. */
+  const timesOf = (p) => p.times + (p.perAs && p.times ? Math.floor(((sim.me.as.bonus ?? 0) * 100 + 1e-9) / p.perAs) : 0);
   /** A part as it counts now: { part, times }. */
   const now = (slot, p) => {
     const f = p.follow;
-    if (!f) return { part: p, times: p.times };
+    if (!f) return { part: p, times: timesOf(p) };
     const n = Math.max(0, marked(partKey(slot, p), f) + (f.plus ?? 0));
     if (f.term !== undefined) return { part: { ...p, terms: p.terms.map((t, i) => (i === f.term ? { ...t, scale: t.scale * n } : t)) }, times: p.times };
     if (!f.keep) marks.delete(partKey(slot, p));
@@ -720,7 +722,7 @@ export function simulate(s) {
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
       let dealt = false;
       for (const p of parts) {
-        const amount = partAmount(p, sim.x(rank)) * p.times, power = slot[0] === "R" ? ultAmp(effects, sim) : 1;
+        const amount = partAmount(p, sim.x(rank)) * timesOf(p), power = slot[0] === "R" ? ultAmp(effects, sim) : 1;
         if (p.type === "heal") sim.heal((amount * power) / n, slot);
         else if (p.type === "shield") { if (!i) sim.shield(amount * power, slot); } else {
           sim.deal(p.type, amount / n, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first: !i && !dealt, aoe: s.aoe?.[slot] });
