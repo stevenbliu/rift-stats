@@ -381,7 +381,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const more = Object.fromEntries(Object.entries(b.more ?? {}).map(([k, token]) => [k, value(token) / 100]));
       const pack = Object.fromEntries(Object.entries(b.pack ?? {}).map(([k, token]) => [k, value(token)]));
       const parts = { ...(b.more && { more }), ...(b.pack && { pack }) };
-      if (onCast) timed.push({ slot, take, give, seconds, ...parts, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }) });
+      if (onCast) timed.push({ slot, take, give, seconds, ...parts, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }), ...(b.strong && { strong: true }), ...(b.weak && { weak: true }) });
       for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
       for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
     });
@@ -435,6 +435,8 @@ export function plainTarget(t, hpPct = 100) {
  *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
  *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
  *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
+ *   swings: ["Q"] casting Q resets the attack timer: the next attack can come right after it (Rengar; SWINGS in labels.js).
+ *   timed entries with strong count only for an empowered cast (empower), with weak only for a plain one.
  *   needs: { E: { stacks: 4, from: { A: 1, W: 2 } } } the ability waits until the caster's attacks (A) and casts put that
  *     many stacks on the target, and spends them (Sejuani's frost; NEEDS in labels.js). In an opening it is skipped.
  *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
@@ -716,9 +718,9 @@ export function simulate(s) {
     return v;
   };
   /** What an ability leaves on the target when cast, such as Garen's armor shred: from now, for its seconds. */
-  const leave = (slot) => {
+  const leave = (slot, strong = false) => {
     for (const [i, t] of (s.timed ?? []).entries()) {
-      if (!(t.by ?? [t.slot]).includes(slot)) continue;
+      if (!(t.by ?? [t.slot]).includes(slot) || (t.strong && !strong) || (t.weak && strong)) continue;
       const key = `timed${i}`;
       for (const [k, v] of Object.entries(t.take ?? {})) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
       if (t.give?.as) fast[key] = { as: t.give.as, until: sim.t + t.seconds, hits: t.hits ?? Infinity };
@@ -741,7 +743,7 @@ export function simulate(s) {
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
     if (!recast) rearm(slot);
-    if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot); return; }
+    if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot, !!strong); return; }
     if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);
       for (const f of effects) f.rule.tick?.(sim, f);
@@ -776,7 +778,7 @@ export function simulate(s) {
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
-    leave(slot);
+    leave(slot, !!strong);
     sim.t += 0.25;
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
@@ -866,6 +868,7 @@ export function simulate(s) {
       if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); form = 1 - form; }
       else if (ready) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
+        if (s.swings?.includes(ready.key)) next = Math.min(next, sim.t);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
       }
       else if (attacks && next <= t + 1e-9) {
@@ -904,6 +907,7 @@ export function simulate(s) {
       const key = c?.swap && seed.form && c.back ? c.back : a; // swapping back: the other form's R (Jayce's Mercury Hammer)
       if (c?.swap) seed.form = 1 - seed.form;
       cast(key, c?.held, seconds); gain(a);
+      if (s.swings?.includes(a)) seed.next = Math.min(seed.next, sim.t);
     }
     return seed;
   };

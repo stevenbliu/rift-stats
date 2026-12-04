@@ -121,6 +121,11 @@ export const RESETS = {
   Qiyana: { W: ["Q"] },
 };
 
+/** Duels only: casts that reset the attack timer, so an attack can follow right away. Rengar's Q ("next 2 Attacks"). */
+export const SWINGS = {
+  Rengar: ["Q"],
+};
+
 /**
  * Duels only: casts that heal back a share of the damage taken just before them, by the names of numbers in the text.
  * share: percent healed; window: seconds counted back from the cast. Rengar's W (Battle Roar, empowered or not).
@@ -272,7 +277,8 @@ export const BUFFS = {
   Rammus: { P: [pas({ give: { ad: "totaldamage" } })], W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
   RekSai: { Q: [as("attackspeed*100", { cast: "buffduration", hits: 3 })] }, // next 3 attacks
   Renekton: { E: [shred("enragedarmorshred")] },
-  Rengar: { Q: [as("asbonus", { cast: "asduration", hits: 2 })], R: [shredFlat("armorshred", null, { cast: "armorshredduration" })] }, // Q: next 2 attacks
+  // Q: next 2 attacks (plain casts only: weak); empowered (Ferocity, strong) gives its own attack speed for 5 s instead.
+  Rengar: { Q: [as("asbonus", { cast: "asduration", hits: 2, weak: 1 }), as("empoweredqas", { cast: "asduration", strong: 1 })], R: [shredFlat("armorshred", null, { cast: "armorshredduration" })] },
   Rumble: { P: [as("overheatas")] },
   Samira: { E: [as("bonusattackspeed*100")] },
   Sejuani: { P: [armorMr("totalarmortooltip", "totalmrtooltip")] },
@@ -410,7 +416,7 @@ export const GAPS = {
   Khazix: [["P", "evolutions (Q refund, W slow)"]],
   Naafiri: [["P", "Prey Drive's length (3 s assumed)"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
-  Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "cleanse"], ["R", "leap"]],
+  Rengar: [["P", "Bonetooth stacks"], ["W", "cleanse"], ["R", "leap"]],
   Shyvana: [["R", "fury from the clear (full bar assumed)"], ["E", "dragon trail (2 s in it assumed)"]],
   Skarner: [["Q", "buff set off by attacks"]],
   Sylas: [["P", "attacks after spells"], ["R", "stolen ultimate"]],

@@ -175,9 +175,9 @@ describe("charges", () => {
 
   it("lists what isn't modeled for learned abilities only, the passive always (GAPS)", () => {
     const gaps = (id: string, ranks: any) => D.prepare({ champ: read(`champions/${id}`), level: 2, items: [], runes: [], shards: [], ranks }, data).gaps;
-    // Rengar at level 2 with Q and W: Bonetooth, Q and W show; E and R are unlearned.
-    expect(gaps("Rengar", { Q: 1, W: 1, E: 0, R: 0 }).map(([k]: any) => k)).toEqual(["P", "Q", "W"]);
-    expect(gaps("Rengar", { Q: 1, W: 1, E: 1, R: 1 }).map(([k]: any) => k)).toEqual(["P", "Q", "W", "R"]);
+    // Rengar at level 2 with Q and W: Bonetooth and W show (Q's empowered attack speed is modeled); E and R are unlearned.
+    expect(gaps("Rengar", { Q: 1, W: 1, E: 0, R: 0 }).map(([k]: any) => k)).toEqual(["P", "W"]);
+    expect(gaps("Rengar", { Q: 1, W: 1, E: 1, R: 1 }).map(([k]: any) => k)).toEqual(["P", "W", "R"]);
     expect(gaps("LeeSin", { Q: 0, W: 1, E: 0, R: 0 })).toEqual([]); // Q2's missing-health damage only once Q is learned
     expect(gaps("XinZhao", { Q: 1, W: 1, E: 1, R: 1 })).toEqual([]);
   });
@@ -323,6 +323,58 @@ describe("empowered casts (Rengar's Ferocity)", () => {
     const plain = attacks.filter((h: any) => h !== after(q1.t) && h !== after(q2.t));
     expect(plain.length).toBeGreaterThan(2);
     for (const h of plain) expect(h.raw).toBeCloseTo(r.me.ad.total, 6);
+  });
+
+  it("a plain cast starts only its weak attack speed, an empowered one only its strong one", () => {
+    // Toy side: 0.6 attacks a second, ratio 0.6. Weak: 40% for 2 attacks; strong: 100% for 5 s. From 1 stack of 2, the second Q is empowered.
+    // Q 0 -> 0.25; A 0.25 + 1/(0.6+0.24) = 1.440476; A + 1.190476 = 2.630952; A + 1/0.6 = 4.297619; Q -> 4.547619;
+    // A + 1/(0.6+0.6) = 5.380952; A.
+    const r = E.simulate({
+      build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+      target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1 }, onHit: {}, parts: { Q: [] },
+      timed: [{ slot: "Q", take: {}, give: { as: 0.4 }, seconds: 5, hits: 2, weak: true }, { slot: "Q", take: {}, give: { as: 1 }, seconds: 5, strong: true }],
+      empower: { max: 2, start: 1, by: ["Q"], parts: {} }, actions: ["Q", "A", "A", "A", "Q", "A", "A"],
+    });
+    expect(r.casts.map((c: any) => !!c.empowered)).toEqual([false, true]);
+    expect(r.hits.filter((h: any) => h.kind === "attack").map((h: any) => +h.t.toFixed(6))).toEqual([0.25, 1.440476, 2.630952, 4.547619, 5.380952]);
+  });
+
+  it("a cast that resets the attack timer lets the next attack come right after it (swings)", () => {
+    // Attack at 0 (next at 1/0.6 = 1.6667, standing still a fifth of it, to 0.3333); Q 0.3333 -> 0.5833. With the reset the
+    // second attack is at 0.5833, without it at 1.6667.
+    const run = (swings?: string[]) => E.simulate({
+      build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+      target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1 }, onHit: {}, parts: { Q: [] }, swings,
+      opening: ["A", "Q", "A"], fight: { seconds: 1.7, attack: false, casts: [{ key: "Q", cd: 20 }] },
+    }).hits.filter((h: any) => h.kind === "attack").map((h: any) => +h.t.toFixed(4));
+    expect(run(["Q"])).toEqual([0, 0.5833]);
+    expect(run()).toEqual([0, 1.6667]);
+  });
+
+  it("Rengar: Q resets his attack timer, and the empowered Q's attack speed lasts past two attacks", () => {
+    const g = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    expect(g.swings).toEqual(["Q"]);
+    const target = { ...g.me, kind: "champion" };
+    const r = E.simulate({
+      build: g.build, data, target, ranks: g.ranks, parts: g.parts, onHit: g.onHit, timed: g.timed, swings: g.swings,
+      opening: g.opening, recasts: g.recasts, fight: { seconds: 10, attack: true, casts: g.casts }, endless: true, empower: g.empower,
+    });
+    const attacks = r.hits.filter((h: any) => h.kind === "attack");
+    const [q1, q2] = r.casts.filter((c: any) => c.key === "Q");
+    expect(q2.empowered).toBe(true);
+    // Each Q's attack comes as soon as its cast ends (0.25 s).
+    for (const q of [q1, q2]) expect(attacks.find((h: any) => h.t > q.t - 1e-9).t).toBeCloseTo(q.t + 0.25, 6);
+    // Level 9: empowered Q gives 50 + 3 x 8 = 74% for 5 s; without it Rengar fits fewer attacks in those 5 s.
+    expect(g.timed.find((t: any) => t.strong).give.as).toBeCloseTo(0.74, 9);
+    const count = (timed: any) => {
+      const s = E.simulate({
+        build: g.build, data, target: { ...g.me, kind: "champion" }, ranks: g.ranks, parts: g.parts, onHit: g.onHit, timed, swings: g.swings,
+        opening: g.opening, recasts: g.recasts, fight: { seconds: 10, attack: true, casts: g.casts }, endless: true, empower: g.empower,
+      });
+      const q = s.casts.filter((c: any) => c.key === "Q")[1];
+      return s.hits.filter((h: any) => h.kind === "attack" && h.t > q.t && h.t < q.t + 5).length;
+    };
+    expect(count(g.timed)).toBeGreaterThan(count(g.timed.filter((t: any) => !t.strong)));
   });
 });
 
@@ -926,8 +978,10 @@ describe("other junglers' buffs on a timer from the cast", () => {
     expect(timedOf("Viego").timed).toEqual([{ slot: "E", take: {}, give: { as: 0.3 }, seconds: 8 }]);
     for (const id of ["Kindred", "MonkeyKing", "RekSai", "Viego"]) expect(timedOf(id).build.extra.as ?? 0, id).toBe(0);
     // Rengar Q: next two attacks within 5 s; R: 15 flat armor for 4 s. Jarvan IV Q: 18% armor for 3 s, E's standard 20% for 8 s.
+    // Empowered Q instead: 50% + 3% per level after 1 = 65% at level 6, for 5 s (strong); the plain one is weak.
     expect(timedOf("Rengar").timed).toEqual([
-      { slot: "Q", take: {}, give: { as: 0.4 }, seconds: 5, hits: 2 },
+      { slot: "Q", take: {}, give: { as: 0.4 }, seconds: 5, hits: 2, weak: true },
+      { slot: "Q", take: {}, give: { as: 0.65 }, seconds: 5, strong: true },
       { slot: "R", take: { armorFlat: 15 }, give: {}, seconds: 4 },
     ]);
     expect(timedOf("JarvanIV").timed).toEqual([

@@ -377,6 +377,17 @@ All from what the site already collects, per champion, role and patch, for the c
   So he now loses even more often than before against real 45-55% of games; still out: empowered Q's attack speed
   (+50-101% for 5 s), Q resetting the attack timer, Bonetooth AD, W's cleanse, the bush leap. Not re-measured on live
   data (no live run here).
+- **Rengar's Q attack reset and empowered attack speed (2026-12-04, SWINGS in labels.js, engine swings; BUFFS
+  strong/weak).** Savagery resets the attack timer: an attack can come right after the Q's 0.25 s cast instead of
+  waiting out the swing it interrupted (any slot listed in SWINGS, in the opening and the fight). Empowered Q gives
+  its own attack speed (EmpoweredQAS: 50% + 3% a level after 1, 65% at 6, 74% at 9) for 5 s, on every attack; the plain
+  Q's 40% for 2 attacks is then not given too (taken as replaced, not stacked: unconfirmed in game). Timed buffs marked
+  strong start only on an empowered cast, weak only on a plain one. Known answers: toy side at 0.6 attacks a second,
+  A then Q: second attack at 0.5833 s with the reset, 1.6667 s without; weak 40%/2 hits and strong 100%/5 s: attacks at
+  0.25, 1.4405, 2.6310, 4.5476, 5.3810. Live Master+ data (duel-gaps.mjs 0 Rengar), fights won before/after vs games
+  won: Lee Sin 11/23 (54), Viego 16/24 (54), Jarvan 14/23 (48), Talon 24/39 (55), Hecarim 16/30 (44), Qiyana 26/39
+  (53), Graves 27/39 (51), Kha'Zix 33/46 (54); RMS gap 31.5 to 20.6 points. Still out: Bonetooth AD, W's cleanse,
+  R's leap and the bush leap's first-hit crit.
 - **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
   King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
   dealt (HealModVsChamps; against champions only). Part 1 of Q, read as a cast part and switched off, is now an on-attack
