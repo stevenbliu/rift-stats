@@ -491,3 +491,61 @@ describe("guards and ramps (Hecarim)", () => {
     expect(X.ramps.Q).toEqual({ less: 0.75, more: expect.closeTo(0.03, 9), max: 3, seconds: 8 });
   });
 });
+
+describe("resets and first-hit parts (Qiyana)", () => {
+  const flat = (on: string, e: number, more: any = {}) => ({ type: "physical", terms: [{ e, scale: 1, of: null }], on, times: 1, dot: 0, ...more });
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const run = (parts: any, more: any) => {
+    const X = side(champ("A", 60));
+    return E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1, W: 1, P: 1 }, parts, onHit: {}, ...more });
+  };
+
+  it("casting W makes Q ready again", () => {
+    // Q 100 damage, W none, both 20 s. On a clock for 8 s without attacks: Q at 0, W at 0.25, Q again at 0.5 with the
+    // reset; without it, one Q.
+    const parts = { Q: [flat("cast", 100)], W: [] };
+    const fight = { seconds: 8, attack: false, casts: [{ key: "Q", cd: 20 }, { key: "W", cd: 20 }] };
+    const qs = (r: any) => r.hits.filter((h: any) => h.slot === "Q").map((h: any) => h.t);
+    expect(qs(run(parts, { fight, resets: { W: ["Q"] } }))).toEqual([0, 0.5].map((v) => expect.closeTo(v, 6)));
+    expect(qs(run(parts, { fight }))).toEqual([0]);
+    // In an opening "Q W Q" the second Q is a fresh cast, not a recast that does nothing.
+    const opened = run(parts, { fight: { ...fight, seconds: 1 }, opening: ["Q", "W", "Q"], resets: { W: ["Q"] } });
+    expect(qs(opened)).toEqual([0, 0.5].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("a first-hit part lands with the first damage, then only after its reset slot is cast", () => {
+    // Passive 50 on the first hit; attacks at 0, 1.667, then W at 3.333 (no damage), attack at 3.583: passive at 0 and 3.583.
+    const parts = { P: [flat("first", 50, { reset: "W" })], W: [] };
+    const r = run(parts, { actions: ["A", "A", "W", "A"] });
+    const p = r.hits.filter((h: any) => h.slot === "P");
+    expect(p.map((h: any) => h.t)).toEqual([0, 2 / 0.6 + 0.25].map((v) => expect.closeTo(v, 6)));
+    expect(p.map((h: any) => h.dealt)).toEqual([50, 50]);
+    // An ability counts as the first hit too.
+    const q = run({ ...parts, Q: [flat("cast", 100)] }, { actions: ["Q", "A"] });
+    expect(q.hits.filter((h: any) => h.slot === "P").map((h: any) => h.t)).toEqual([0]);
+  });
+
+  it("Qiyana: enchanted attacks, passive on the first hit and after W, and W refreshes Q", () => {
+    // Level 6, Q3 W1 E2 R1, no items, against no armor. Opening E R AA Q W Q: E at 0 (50+40 = 90) with the passive
+    // (15 + 4 x 5 = 35), R at 0.25, the attack at 0.5 with W's 8 magic, Q at 0.77 (130), W at 1.02, Q again at 1.27 with
+    // the passive again; her next Q waits 7 s.
+    const X = D.prepare({ champ: read("champions/Qiyana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    const r = E.simulate({
+      build: X.build, data, target: dummy(), ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
+      opening: X.opening, recasts: X.recasts, resets: X.resets, fight: { seconds: 6, attack: true, casts: X.casts }, endless: true,
+    });
+    const at = (slot: string, kind?: string) => r.hits.filter((h: any) => h.slot === slot && (!kind || h.kind === kind));
+    expect(at("P").map((h: any) => [h.t, h.dealt])).toEqual([[0, 35], [expect.closeTo(at("Q")[1].t, 6), 35]]);
+    expect(at("Q").map((h: any) => h.dealt)).toEqual([130, 130]);
+    expect(at("Q")[1].t - at("Q")[0].t).toBeCloseTo(0.5, 6);
+    const attacks = r.hits.filter((h: any) => h.kind === "attack").length;
+    expect(at("W", "onhit").map((h: any) => h.dealt)).toEqual(Array(attacks).fill(8));
+    // The calculator keeps reading the passive as an ability part and W's on-hit as off.
+    // @ts-ignore plain JavaScript
+    return import("../public/labels.js").then(({ LABELS }) => import("../public/abilities.js").then(({ keyed }) => {
+      const ab = keyed(read("champions/Qiyana"));
+      expect(E.partsOf(ab.find((a: any) => a.key === "P"), LABELS.Qiyana)[0].on).toBe("cast");
+      expect(E.partsOf(ab.find((a: any) => a.key === "W"), LABELS.Qiyana)[0].times).toBe(0);
+    }));
+  });
+});

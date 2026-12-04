@@ -49,6 +49,20 @@ export const ISOLATED = {
 };
 
 /**
+ * How a jungler is set up when a duel starts, merged over LABELS in duels only like ISOLATED. Qiyana fights enchanted (W
+ * cast on a camp before), so W's on-hit magic damage counts on every attack; her passive lands with her first attack or
+ * ability and again after each W (taken as a new terrain, which resets its 25 s cooldown).
+ */
+export const SET_UP = {
+  Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, W: { 0: everyAttack } },
+};
+
+/** Duels only: casting the ability makes the listed ones ready again. Qiyana W refreshes Q. */
+export const RESETS = {
+  Qiyana: { W: ["Q"] },
+};
+
+/**
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
  * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
  */

@@ -415,7 +415,10 @@ export function plainTarget(t, hpPct = 100) {
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself).
  *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
- *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js). }
+ *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
+ *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
+ *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
+ *   reset slot (Qiyana's passive and W). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
  */
 export function simulate(s) {
@@ -521,6 +524,19 @@ export function simulate(s) {
       if (p.after && !p.once && (slot === from || slot === "P")) { const key = partKey(slot, p); charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after * (p.casts?.[from] ?? 1))); }
     }
   };
+  /** Parts dealt with the first damaging attack or ability (on: "first"), then not until a cast of their reset slot. */
+  const spent = new Set();
+  const firsts = () => {
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
+      const key = partKey(slot, p);
+      if (p.on !== "first" || !p.times || spent.has(key) || (s.ranks?.[slot] ?? 1) < 1) continue;
+      spent.add(key);
+      sim.deal(p.type, partAmount(p, sim.x(s.ranks?.[slot] ?? 1)) * p.times, `${slot} first hit`, "ability", { slot });
+    }
+  };
+  const rearm = (from) => {
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && p.reset === from) spent.delete(partKey(slot, p));
+  };
   /** On-hit effects. repeat: an attack's second time, without what one attack does only once. */
   const onHits = (share = 1, repeat = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
@@ -567,6 +583,7 @@ export function simulate(s) {
     const sums = new Map();
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
+    firsts();
     onHits();
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
@@ -591,6 +608,7 @@ export function simulate(s) {
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0 });
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot);
+    if (!recast) rearm(slot);
     if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot); return; }
     if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);
@@ -609,6 +627,7 @@ export function simulate(s) {
         first = false;
       }
     }
+    if (!first) firsts();
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first && s.onHit?.[slot]) onHits();
     const ramp = s.ramps?.[slot];
@@ -651,8 +670,9 @@ export function simulate(s) {
     if (!c.charges) return l + cdOf(c);
     return l.length < c.charges ? 0 : l[l.length - c.charges];
   };
-  /** Cast c at t: a charge refreshes after the one before it. */
+  /** Cast c at t: a charge refreshes after the one before it. Abilities it resets are ready again. */
   const spend = (c, last, t) => {
+    for (const k of s.resets?.[c.key] ?? []) delete last[k];
     if (!c.charges) { last[c.key] = t; return; }
     const l = (last[c.key] ?? []).filter((x) => x > t + 1e-9);
     last[c.key] = [...l, Math.max(t, l.at(-1) ?? t) + cdOf(c)];

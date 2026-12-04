@@ -17,3 +17,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: usual-opponents check on live data for six junglers (`scripts/duel-gaps.mjs`); biggest gaps and their causes in docs/DUELS.md, each cause queued.
 - 2026-12-04: InvadeOrNot: abilities with charges (Vi E: 2 charges, 14-8 s refresh) wait for a charge instead of a 1 s cooldown.
 - 2026-12-04: InvadeOrNot: Kha'Zix Q deals its isolated damage (x2.1) in duels (`ISOLATED` in labels.js); the calculator keeps the plain damage.
+- 2026-12-04: InvadeOrNot: Qiyana's W refreshes Q, W's on-hit magic damage on every attack, passive on the first hit and after each W (`RESETS`, `SET_UP` in labels.js).

@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, RAMPS, RECASTS } from "./labels.js";
+import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, RAMPS, RECASTS, RESETS, SET_UP } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -58,8 +58,8 @@ export function shieldSeconds(ability, rank, x) {
 
 // ---------- a side ----------
 
-/** An ability's labels in a 1v1: LABELS with ISOLATED over them, part by part. */
-const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], ...ISOLATED[id]?.[key] } });
+/** An ability's labels in a 1v1: LABELS with ISOLATED and SET_UP over them, part by part. */
+const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], ...ISOLATED[id]?.[key], ...SET_UP[id]?.[key] } });
 
 /**
  * A jungler ready to fight. side: { champ (game data), level, items, runes, shards, ranks: { Q, W, E, R }, ult (R ready) }.
@@ -104,7 +104,7 @@ export function prepare(side, data) {
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
-  return { pet, ignite, guards, ramps, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -160,7 +160,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

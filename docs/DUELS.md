@@ -160,8 +160,12 @@ All from what the site already collects, per champion, role and patch, for the c
     its penetration and reductions) and heals 25% of all his damage meanwhile (Ignite cuts it); `RAMPS` gives Q a stack
     per hit (0.75 s off its cooldown, +3% +3% per 100 bonus AD damage, up to 3, 8 s). W's 12.5% from allies doesn't
     apply. E still deals its minimum (no distance travelled; queued). Not re-measured on live data yet.
-  - Qiyana: W refreshes Q's cooldown (her combo's second Q never comes), W's on-hit magic damage and her passive's
-    bonus damage are missing; only W's attack speed counts.
+  - Qiyana: W refreshes Q's cooldown (her combo's second Q never came), W's on-hit magic damage and her passive's
+    bonus damage were missing. Fixed 2026-12-04 (duels only): `RESETS` in labels.js makes Q ready when W is cast
+    (engine `resets`); `SET_UP` (merged like `ISOLATED`) has her fight enchanted, so W's on-hit counts on every attack,
+    and her passive lands with her first attack or ability (engine part `on: "first"`) and again after each W, taken as
+    a new terrain. Assumed: she is enchanted before the fight and every W picks a different terrain. Not modeled: Q's
+    terrain effects (Ice root, Rock execute, Wild stealth), R's terrain stun length. Not re-measured on live data yet.
   - Nidalee: javelin at its minimum damage (no distance), no Hunted mark, so Takedown and Pounce lose their bonuses.
   - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
     the first things to check.
