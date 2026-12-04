@@ -51,5 +51,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: why Bel'Veth loses to Viego, Jarvan IV and Lee Sin looked into (gap script now plays best orders like the page; next cause listed in DUELS.md).
 - 2026-12-04: InvadeOrNot: fight share weighted by time at each level tried in duel-gaps.mjs (30 and 15 min); fixes Bel'Veth vs Jarvan/Lee/Viego (-12 to -2..0) but 80-pair RMS gap 17.2 to 18.5-18.7; proposal (keep equal) in DUELS.md and Needs Steven.
 - 2026-12-04: InvadeOrNot: Shyvana's dragon form (`DRAGON`): fury bar from the game files (100, -6.67/s, +1.25 a strike, x3 in form), R's bonus health, dragon Q bite, E pulse and trail, W heal of her own missing health; her fights won 13-43% to 54-79% (real 40-53%).
-
 - 2026-12-04: InvadeOrNot: Rengar's Q resets his attack timer (`SWINGS`) and empowered Q gives 50-101% attack speed for 5 s (BUFFS `strong`/`weak`); his fights won 11-33% to 23-46% (real 44-55%), RMS gap 31.5 to 20.6.
