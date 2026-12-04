@@ -662,6 +662,33 @@ describe("Kha'Zix's evolved Q (CONDITIONS)", () => {
   });
 });
 
+describe("Shaco's boxes set (CONDITIONS)", () => {
+  const shaco = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Shaco"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("sets two boxes with W cast 5 s before; off, or W unlearned: none", () => {
+    expect(shaco(["boxes"])).toMatchObject({ set: ["W", "W"], before: { W: 5 } });
+    expect(shaco().set).toEqual([]);
+    expect(shaco(["boxes"], { Q: 1, W: 0, E: 1, R: 0 }).set).toEqual([]);
+  });
+
+  it("both go off at 0, before his Q: 25 magic each (rank 1, no AP) and a 0.5 s fear; Lee's first act waits for it", () => {
+    const Y = lee(), r = D.duel(shaco(["boxes"]), Y, data);
+    const box = 25 * 100 / (100 + Y.me.mr.total);
+    const start = r.log.filter((e: any) => e.t === 0 && e.who === 0);
+    expect(start.map((e: any) => [e.kind, e.key])).toEqual([["hit", "W"], ["hit", "W"], ["hit", "Q"], ["cc", "W"], ["cc", "W"]]);
+    expect(start[0].amount).toBeCloseTo(box, 6);
+    expect(start[3].amount).toBeCloseTo(0.5, 9);
+    expect(Math.min(...r.log.filter((e: any) => e.who === 1).map((e: any) => e.t))).toBeCloseTo(0.5, 9);
+  });
+
+  it("W is back 10 s in (15 s cooldown, set 5 s before), not cast in the opening", () => {
+    const X = shaco(["boxes"]), target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
+    const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, before: X.before, set: X.set, fight: { seconds: 12, attack: false, casts: X.casts }, endless: true }); // no attacks: W the moment it is ready
+    expect(r.casts.filter((c: any) => c.key === "W").map((c: any) => +c.t.toFixed(2))).toEqual([0, 0, 10]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

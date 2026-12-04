@@ -12,7 +12,9 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, longer `ago`; Shaco's boxes set in a bush; Kha'Zix's evolved R); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, longer `ago`; Kha'Zix's evolved R); done when one more is on the page with a test.
+- [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.
+- [ ] **Measure Shaco's Boxes set on live data** (`COND=boxes duel-gaps.mjs 0 Shaco`); done when the gap change is in DUELS.md.
 - [ ] **Why evolved-Q Kha'Zix beats Talon and Hecarim** (71% and 70% of fights vs 47% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.

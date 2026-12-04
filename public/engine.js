@@ -448,6 +448,7 @@ export function plainTarget(t, hpPct = 100) {
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
+ *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
@@ -934,6 +935,8 @@ export function simulate(s) {
     }
     return seed;
   };
+  // Traps set before the fight (Shaco's boxes): each goes off at the start and takes no time; before has their cooldown.
+  for (const k of s.set ?? []) { sim.action = k; cast(k); sim.t = 0; }
   if (s.fight) onClock(s.fight, s.opening ? open(s.fight) : { last: cooling(s.fight.casts) });
   else for (const a of s.actions) {
     sim.action = a;

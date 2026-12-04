@@ -167,10 +167,12 @@ export function prepare(side, data) {
   // Abilities cast just before the fight, for their stacks.
   const before = {};
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
+  const set = []; // traps set before the fight (Shaco's boxes): they go off at the start, their cooldown running since ago
   for (const c of conditions) {
     if (c.empower && (ranks[c.empower.by[0]] ?? 0) > 0) empower = { ...c.empower };
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
+    for (const k of (c.set ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; }
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
   }
   const pet = petOf(build, data, side.petStage);
@@ -199,7 +201,7 @@ export function prepare(side, data) {
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, set, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -276,7 +278,9 @@ export function countsAt(id, minute) {
  * paragraphs count; excludes: keys of the side's conditions it can't go with (switching it on switches them off);
  * burst: { by, share, seconds, again } the engine's burst, share and seconds read from that ability's text; parts: overrides of ISOLATED by ability and part; drain: { by, share, parts: { Q: [[part, plus]] } },
  * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal;
- * distance: { E: share } the opening cast's share of the way from minimum to maximum damage, over DISTANCE's (1: from full range).
+ * distance: { E: share } the opening cast's share of the way from minimum to maximum damage, over DISTANCE's (1: from full range);
+ * set: ["W", "W"] traps set ago seconds before (one per entry): each goes off when the side's clock starts, taking no time, and the
+ * ability starts on cooldown as with cast.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
@@ -287,6 +291,7 @@ export const CONDITIONS = {
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } }],
   Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
+  Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -307,7 +312,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

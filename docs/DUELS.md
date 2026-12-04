@@ -613,6 +613,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   to 60, Nidalee's first Q 148.75 to 227.5, her next one 70 either way. Live Master+ (`COND=charge duel-gaps.mjs 0
   Hecarim`, `COND=longthrow ... Nidalee`), RMS gap over the usual 8 opponents: Hecarim 14.6 to 14.3, Nidalee 12.3 to 12.4.
   Both stay off by default: too small to change the default, and not every fight opens from range.
+- Shaco's Boxes set (2026-12-04, `set` in a condition, engine `set`): two Jack in the Boxes set in the bush before the
+  fight, the last 5 s before (W's cooldown is 15 s, the trap lasts 40 s, so two fit). Both go off when Shaco's clock
+  starts, before his opening, taking no time: each deals W's single-target hit and fears for W's length (the fears
+  overlap; tenacity shortens them as any cc). W starts on cooldown as with `cast` and is back 10 s in; the opening skips
+  it until then. Known answers (level 3, rank 1, no AP, vs Lee Sin level 3): two hits of 25 x 100/(100 + MR) at 0, a
+  0.5 s fear, Lee's first act at 0.5 (his W shield moved from 0 to 0.5); with no attacks W is cast at 0, 0 and 10.
+  Left out: the boxes go off on Shaco's clock, so with the other side's head start they wait for it (in game a box goes
+  off as soon as the enemy walks in); the box fires for 5 s but one shot is counted, as for W cast in the fight.
+  Off by default: boxes are set only when Shaco picks the fight's spot.
 - Bel'Veth's true form (2026-12-04, `buffs` and `need` in a condition): she ate a Void Coral before the fight. BUFFS
   Belveth R0 gives R's max health (100/250/400 + 1.5 bonus AD + 1.5 AP) and total attack speed (6/13/20%, engine
   `asMult`, multiplying total attack speed before the cap); the condition turns R0 on and adds 1 Lavender (P1), only
