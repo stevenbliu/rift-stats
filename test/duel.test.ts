@@ -526,6 +526,19 @@ describe("conditions: abilities cast before the fight", () => {
     expect(r.log.length).toBeGreaterThan(0);
   });
 
+  it("Rengar's Ferocity, Q ready: cast 6 s before, level 9 (Q5 refresh 4 s, W1 16 s, E2 10 s): the empowered Q comes right after R, E not before 4, W at 10", () => {
+    const at = (conditions: string[]) => D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions }, data);
+    const on = at(["ready"]);
+    expect(on.empower.start).toBe(4);
+    expect(on.before).toEqual({ Q: 6, W: 6, E: 6 });
+    expect(D.CONDITIONS.Rengar.map((c: any) => [c.key, c.excludes])).toEqual([["ferocity", ["ready"]], ["ready", ["ferocity"]]]);
+    const casts = (E.simulate({ build: on.build, data, target: { ...on.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" }, ranks: on.ranks, parts: on.parts, onHit: on.onHit, opening: on.opening, recasts: on.recasts, before: on.before, empower: on.empower, fight: { seconds: 11, attack: false, casts: on.casts }, endless: true }).casts ?? []).filter((c: any) => ["Q", "W", "E"].includes(c.key));
+    expect(casts[0]).toMatchObject({ key: "Q", empowered: true });
+    expect(casts[0].t).toBeCloseTo(0.25, 9); // right after R's 0.25 s cast
+    expect(casts.find((c: any) => c.key === "E").t).toBeGreaterThanOrEqual(4); // not before its cooldown is back
+    expect(+casts.find((c: any) => c.key === "W").t.toFixed(2)).toBe(10);
+  });
+
   it("Kindred's 4 Marks: Q's attack speed 35% + 4 x 5% = 55%, E's pounce 5% + 4 x 0.5% = 7% of missing health, W's bites 1.5% + 4 x 1% = 5.5%", () => {
     const at = (conditions: string[] = []) => D.prepare({ champ: read("champions/Kindred"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 1, R: 1 }, conditions }, data);
     const off = at(), on = at(["marks"]);

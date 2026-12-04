@@ -622,6 +622,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Left out: the boxes go off on Shaco's clock, so with the other side's head start they wait for it (in game a box goes
   off as soon as the enemy walks in); the box fires for 5 s but one shot is counted, as for W cast in the fight.
   Off by default: boxes are set only when Shaco picks the fight's spot.
+- Rengar's Ferocity, Q ready (2026-12-04, a second Rengar condition, excludes Full Ferocity): Q, W and E cast 6 s
+  before (Q's cooldown is 6-4 s), so Q is back at the start and his first Q, right after R's leap or the bush leap,
+  is the empowered one; W and E stay on cooldown (E 10 s, W 16-10 s). Known answer: level 9 (Q5 W1 E2 R1), no attacks:
+  empowered Q at 0.25 s (after R's 0.25 s cast), E not before 4 s, W at 10 s. Live Master+ data (`duel-gaps.mjs 0
+  Rengar`), RMS gap off 19.0, Full Ferocity (2 s before) 28.1, Q ready 13.5: Lee 23/19/34% (real 55), Viego 26/20/33
+  (53), Qiyana 30/23/44 (53), Jarvan 31/20/30 (48), Hecarim 31/27/44 (44), Kha'Zix 49/23/43 (53). Full Ferocity at
+  2 s is worse than none, because every ability starts on cooldown for the first seconds; queued to reconsider. Not
+  known from the files: how long Ferocity lasts out of combat (no decay value in the passive's text), so 6 s is assumed
+  short enough to keep it.
 - Bel'Veth's true form (2026-12-04, `buffs` and `need` in a condition): she ate a Void Coral before the fight. BUFFS
   Belveth R0 gives R's max health (100/250/400 + 1.5 bonus AD + 1.5 AP) and total attack speed (6/13/20%, engine
   `asMult`, multiplying total attack speed before the cap); the condition turns R0 on and adds 1 Lavender (P1), only

@@ -68,3 +68,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: realistic level clock (15 at 25:00, 18 at 33:00, from live games reaching each level vs game length); late-level timeline averages need 90% of games to count.
 - 2026-12-04: InvadeOrNot: Hecarim's Full charge and Nidalee's Long javelin arrive-with toggles (condition `distance`), with known-answer tests; measured on live data (RMS gap 14.6 to 14.3, 12.3 to 12.4).
 - 2026-12-04: InvadeOrNot: Shaco's Boxes set arrive-with toggle (two boxes go off at the start, W back 10 s in; condition and engine `set`), with known-answer tests.
+- 2026-12-04: InvadeOrNot: Rengar's Ferocity, Q ready arrive-with toggle (Q, W, E cast 6 s before, empowered Q at the start), with known-answer test; live RMS gap 19.0 off, 28.1 Full Ferocity, 13.5 Q ready.

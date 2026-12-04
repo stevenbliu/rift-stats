@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, longer `ago`; Kha'Zix's evolved R); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (Kha'Zix's evolved R; Lee Sin's Q2 mark); done when one more is on the page with a test.
+- [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
 - [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.
 - [ ] **Measure Shaco's Boxes set on live data** (`COND=boxes duel-gaps.mjs 0 Shaco`); done when the gap change is in DUELS.md.
 - [ ] **Why evolved-Q Kha'Zix beats Talon and Hecarim** (71% and 70% of fights vs 47% of games); done when the next cause is fixed or listed in DUELS.md.
