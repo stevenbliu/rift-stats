@@ -11,6 +11,15 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Check the player page and phone layout in light mode.** Only home and a champion page were checked in light mode, on desktop. Fix what looks wrong. (Branch: `todo/light-mode`)
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
+### 1v1 duels (design: docs/DUELS.md)
+- [ ] **Two-sided fight engine.** `duel()` on one timeline with shields, healing, damage reduction and crowd control on both sides. Done when hand-worked tests pass (attacks only, then one shield, one stun, one heal).
+- [ ] **Each side at a level.** Items, skill points, runes and gold at the minute a laner reaches each level, from popular builds. Done when it matches the champion page's build for a few champions.
+- [ ] **Combos by hand** for the 30 most played champions, others "best ready ability first". Done when each listed champion opens with its combo in a test.
+- [ ] **Duel table page.** Level by head start (A first, B first), "A by 20 HP" per cell, four ultimate states, headline "smallest head start to win". Done when checked in dark, light and phone.
+- [ ] **Flash and Ignite** in duels. Done when Ignite's damage and healing cut show in a test.
+- [ ] **Levels by minute from timelines** instead of a fixed table. Done when the crawler records them and the page uses them.
+- [ ] **Compare with real lane win rates.** Show both side by side and list the pairs that disagree most.
+
 ### Damage calculator
 Built on branch `todo/calculator` (on top of `todo/champion-page`), first version live since 2026-11-30: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update. What was checked off on 2026-12-01 was pushed to `main` on 2026-12-02 (d1b5a7f) but isn't live until that build runs (see "Waiting for a deploy").
 - [ ] **Check against the game.** None of it has been compared with the practice tool. Record numbers for a few champions, items and targets, and turn them into tests. First: monster armor and magic resist (dragons and Baron all say 34/32, which looks like a placeholder; monsters also grow during a game, and the page shows starting values), the attack speed cap (3), lethality as flat penetration at every level, and whether damage increases multiply or add up.
