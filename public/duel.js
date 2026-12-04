@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, EMPOWER, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -144,7 +144,9 @@ export function prepare(side, data) {
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
   // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
-  return { auras, empower, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  // What the engine leaves out of this side's abilities, learned ones only (the passive always).
+  const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
+  return { gaps, auras, empower, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** EMPOWER with max read from the passive's text when it names a number. */

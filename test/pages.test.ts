@@ -777,6 +777,11 @@ describe("InvadeOrNot", () => {
     expect($(page, ".iv-card .iv-combo").textContent).toBe("QREQAAWAA↻");
     expect($(page, ".iv-card .iv-reorder").getAttribute("data-tip")).toBe("Reordered; usual: Q W R Q AA E AA");
     expect(page.querySelectorAll(".iv-chart path").length).toBe(2);
+    // What the fight leaves out, on the side's card: Lee Sin's Q2 grows at low health; Xin Zhao has nothing listed.
+    const [cardA, cardB] = page.querySelectorAll(".iv-card");
+    expect(cardA.querySelector(".iv-gaps")!.textContent).toBe("QQ2 more damage at low health");
+    expect(cardA.querySelector(".iv-gaps li")!.getAttribute("data-tip")).toMatch(/^Not modeled/);
+    expect(cardB.querySelector(".iv-gaps")).toBe(null);
 
     $(page, 'button[data-cell="2:-3"]').click();
     expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=0&c=2:-3");

@@ -35,3 +35,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Naafiri's Packmates hit with each of her attacks (2-5 by level), R's takedown shield off, Q's recast grows with missing health (`count`, `grow` labels); Lee vs Naafiri 73% of fights to 69% (real 49%).
 - 2026-12-04: InvadeOrNot: Jayce's hammer stance armor and magic resist, on from the start, off at each cannon swap, back at each hammer swap (`stance` guards); Jayce vs Qiyana 46% of fights to 56%, others within 5 points.
 - 2026-12-04: InvadeOrNot: every order of each side's opening combo is tried (abilities trade places, up to 24) and the best against the other's written one kept; ↻ marks a reordered combo on the page.
+- 2026-12-04: InvadeOrNot: each side card lists what the fight leaves out of that jungler's learned abilities (`GAPS` in labels.js, 16 junglers: Shyvana's dragon form, Sylas's stolen R, Rengar's W heal, ...).

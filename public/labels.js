@@ -342,3 +342,27 @@ export const LABELS = {
   Zaahen: { P: { 0: off } },
   Zoe: { W: { 0: { times: 3 } } },
 };
+
+/**
+ * Duels only: what each jungler's abilities do in the game that the duel engine leaves out, shown on the InvadeOrNot side
+ * card so nothing is silently wrong. [ability ("P" for the passive), short label]. Kept by hand: remove a row when its
+ * effect is modeled; add one when a gap is found. Fights for every side also leave out range, roots, slows and walking.
+ */
+export const GAPS = {
+  Aatrox: [["R", "bonus AD over its duration"]],
+  Ambessa: [["P", "buff after each ability"]],
+  Belveth: [["P", "Lavender stacks from takedowns"]],
+  Diana: [["P", "attack speed after spells"]],
+  Elise: [["P", "spider form healing"]],
+  Jayce: [["R", "swap bonuses beyond R's own damage"]],
+  Karthus: [["P", "casting after death"]],
+  Khazix: [["P", "evolutions (Q refund, W slow)"]],
+  LeeSin: [["Q", "Q2 more damage at low health"]],
+  Naafiri: [["P", "Prey Drive's stronger Packmate hit"], ["W", "AD, more Packmates, untargetable"]],
+  Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
+  Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "heal and cleanse"], ["R", "leap"]],
+  Shyvana: [["R", "dragon form"]],
+  Skarner: [["Q", "buff set off by attacks"]],
+  Sylas: [["P", "attacks after spells"], ["R", "stolen ultimate"]],
+  Vi: [["W", "every third hit's buff"]],
+};

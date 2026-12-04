@@ -137,6 +137,15 @@ describe("charges", () => {
     expect(c.map((x: any) => [x.key, x.cd, x.charges])).toEqual([["Q", 5, 1], ["W", 16, 1], ["E", 10, 1], ["R", 100, undefined]]);
   });
 
+  it("lists what isn't modeled for learned abilities only, the passive always (GAPS)", () => {
+    const gaps = (id: string, ranks: any) => D.prepare({ champ: read(`champions/${id}`), level: 2, items: [], runes: [], shards: [], ranks }, data).gaps;
+    // Rengar at level 2 with Q and W: Bonetooth, Q and W show; E and R are unlearned.
+    expect(gaps("Rengar", { Q: 1, W: 1, E: 0, R: 0 }).map(([k]: any) => k)).toEqual(["P", "Q", "W"]);
+    expect(gaps("Rengar", { Q: 1, W: 1, E: 1, R: 1 }).map(([k]: any) => k)).toEqual(["P", "Q", "W", "R"]);
+    expect(gaps("LeeSin", { Q: 0, W: 1, E: 0, R: 0 })).toEqual([]); // Q2's missing-health damage only once Q is learned
+    expect(gaps("XinZhao", { Q: 1, W: 1, E: 1, R: 1 })).toEqual([]);
+  });
+
   it("Karthus's Q: two charges back 1 s apart (was 0 s and never cast)", () => {
     expect(castsOf("Karthus", { Q: 3, W: 1, E: 1, R: 1 }).find((c: any) => c.key === "Q")).toMatchObject({ cd: 1, charges: 2 });
   });

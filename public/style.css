@@ -704,6 +704,10 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .iv-combo .key { width: auto; min-width: 24px; height: 24px; padding: 0 4px; font-size: 12px; }
 .iv-combo .key.aa { color: var(--muted); font-weight: 500; }
 .iv-reorder { align-self: center; margin-left: 4px; color: var(--muted); cursor: help; }
+.iv-gaps { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.iv-gaps::before { content: "Not modeled"; flex-basis: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.iv-gaps li { display: inline-flex; gap: 4px; align-items: center; cursor: help; }
+.iv-gaps .key { width: auto; min-width: 18px; height: 18px; padding: 0 3px; font-size: 11px; color: var(--muted); }
 .iv-chart { display: block; width: calc(100% - 32px); margin: 14px 16px 4px; height: auto; }
 .iv-chart text { font-size: 10px; fill: var(--muted); }
 .iv-chart .axis { stroke: var(--line); }

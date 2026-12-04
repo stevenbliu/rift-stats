@@ -168,6 +168,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <small class="muted">${X.recall === null ? "Before the first recall" : `Bought at ${clock(X.recall)} with ${Math.round(X.budget).toLocaleString()} gold`}</small>
       <div class="iv-runes">${X.build.runes.map(runeIcon).join("")}<span class="iv-shards" data-tip="${esc(X.build.shards.map((id) => SHARDS[id]?.[0] ?? id).join(" · "))}">${X.build.shards.length} shards</span></div>
       <div class="iv-combo">${keys.length ? keys.map((k) => `<span class="key ${k === "AA" || k === "EAA" ? "aa" : ""}">${k === "EAA" ? "AA+" : k}</span>`).join("") : `<span class="muted">Best ready ability first</span>`}${X.written ? `<span class="iv-reorder" data-tip="${esc(`Reordered; usual: ${X.written.replace(/EAA/g, "AA+")}`)}" aria-label="Reordered combo">↻</span>` : ""}</div>
+      ${X.gaps?.length ? `<ul class="iv-gaps" aria-label="Not modeled">${X.gaps.map(([k, t]) => `<li data-tip="Not modeled: the fight leaves this out"><span class="key">${k}</span>${esc(t)}</li>`).join("")}</ul>` : ""}
     </div>`;
   }
 

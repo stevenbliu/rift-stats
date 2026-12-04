@@ -69,6 +69,10 @@ For a pair of junglers (A against B), one table per ultimate state:
   a level true damage over 5 s (a fifth each second) and cuts the target's healing by 40% for those 5 s; cast once at
   the start, like Smite, and not held by silences. Better timing (with the target's heals, or to finish) is later work.
   Flash changes nothing: both start in range and every ability hits.
+- **Not modeled, on the page (2026-12-04):** `GAPS` in labels.js lists, per jungler, ability effects the fight leaves
+  out ([ability, short label]); `prepare()` keeps the passive's and learned abilities' rows as `gaps`, and the side card
+  shows them under "Not modeled" (16 junglers so far, from the gaps found in this doc and TODO). Kept by hand: remove a
+  row when its effect is modeled. Range, roots, slows and walking are left out for everyone and said in the table's note.
 - **Not yet:** damage reduction from the
   target's abilities, missing-health damage against the other side's healing. In TODO.
 
