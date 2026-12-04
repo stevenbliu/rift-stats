@@ -149,7 +149,9 @@ All from what the site already collects, per champion, role and patch, for the c
   Nidalee, Hecarim, Kha'Zix and Jayce lose almost every cell, Vi wins every cell. What the engine does with them (level 6,
   even start, read from the fight log and parsed parts):
   - Vi E has 2 charges with a 14/12.5/11/9.5/8 s refresh; the data has no refresh time (`@AmmoRechargeTime@`) and a 1 s
-    cooldown, so she casts it four times in 5 s. Zyra W has the same gap (0 s cooldown).
+    cooldown, so she casts it four times in 5 s. Fixed 2026-12-04: `CHARGES` in labels.js gives the count and refresh;
+    a fight spends a charge per cast and refreshes one at a time (haste applies). Lee Sin vs Vi went from 19% fights won
+    to 36% (real 50%). Zyra W (0 s cooldown) is left: her seeds do nothing in a duel.
   - Kha'Zix Q always deals its plain damage; the isolated version (x2.1) is parsed as an off alternative. In a jungle
     1v1 the target is isolated.
   - Hecarim W parses as damage only: no armor and magic resist, no healing for a share of his damage. Q's stacks

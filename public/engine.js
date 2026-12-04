@@ -408,8 +408,9 @@ export function plainTarget(t, hpPct = 100) {
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
  *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
- *   fight: { seconds, attack, casts: [{ key, cd, fixed, held }] } instead of actions: attack and cast whatever is ready until the
- *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed.
+ *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges }] } instead of actions: attack and cast whatever is ready until the
+ *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. With charges, cd is the
+ *     refresh of one charge, one at a time (Vi E).
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself). }
@@ -636,18 +637,32 @@ export function simulate(s) {
     }
     sim.t = Math.min(start + seconds, until);
   };
+  const cdOf = (c) => (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, c.key)));
+  /** When c can be cast again. last[key]: the last cast's time, or with charges the times each spent charge is back. */
+  const readyAt = (c, last) => {
+    const l = last[c.key];
+    if (l === undefined) return 0;
+    if (!c.charges) return l + cdOf(c);
+    return l.length < c.charges ? 0 : l[l.length - c.charges];
+  };
+  /** Cast c at t: a charge refreshes after the one before it. */
+  const spend = (c, last, t) => {
+    if (!c.charges) { last[c.key] = t; return; }
+    const l = (last[c.key] ?? []).filter((x) => x > t + 1e-9);
+    last[c.key] = [...l, Math.max(t, l.at(-1) ?? t) + cdOf(c)];
+  };
   /** Attack and cast on a clock. Attacks wait for attack speed, but only the first fifth of that time is spent standing still. */
   const onClock = ({ seconds, attack: attacks, casts }, seed = {}) => {
     const last = { ...seed.last };
     let next = seed.next ?? 0;
-    const at = (c) => (last[c.key] === undefined ? 0 : last[c.key] + (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, c.key))));
+    const at = (c) => readyAt(c, last);
     for (let n = 0; n < 5000 && sim.t < seconds - 1e-9 && sim.died === undefined; n++) {
       sim.action = "";
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
       const t = sim.t, ready = casts.find((c) => at(c) <= t + 1e-9);
       if (ready) {
-        sim.action = ready.key; last[ready.key] = t; cast(ready.key, ready.held, seconds);
+        sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
       }
       else if (attacks && next <= t + 1e-9) {
@@ -676,12 +691,12 @@ export function simulate(s) {
       if (a.startsWith("wait")) { sim.t += Number(a.slice(4)) || 1; continue; }
       const c = casts.find((x) => x.key === a);
       if ((s.ranks?.[a] ?? 1) < 1) continue;
-      if (c && seed.last[a] !== undefined && sim.t < seed.last[a] + (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, a))) - 1e-9) { // a recast
+      if (c && seed.last[a] !== undefined && sim.t < readyAt(c, seed.last) - 1e-9) { // a recast
         const n = (recasts[a] = (recasts[a] ?? 0) + 1), spec = s.recasts?.[a]?.[n - 1];
         if (spec) cast(a, null, seconds, { spec, n }); else sim.t += 0.25;
         continue;
       }
-      if (c) { seed.last[a] = sim.t; recasts[a] = 0; }
+      if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
       cast(a, c?.held, seconds);
     }
     return seed;

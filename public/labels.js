@@ -33,6 +33,14 @@ export const RECASTS = {
 };
 
 /**
+ * Abilities with charges: how many, and the seconds one charge takes to come back, by rank (the game data leaves the
+ * refresh out, @AmmoRechargeTime@, and gives a 1 s cooldown). Wiki, patch 26.12. Zyra W's seeds do nothing in a duel.
+ */
+export const CHARGES = {
+  Vi: { E: { charges: 2, refresh: [14, 12.5, 11, 9.5, 8] } },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */

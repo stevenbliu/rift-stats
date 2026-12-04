@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, evaluate, heldFor, partsOf, simulate } from "./engine.js";
-import { BUFFS, HELD, LABELS, RECASTS } from "./labels.js";
+import { BUFFS, CHARGES, HELD, LABELS, RECASTS } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -78,8 +78,9 @@ export function prepare(side, data) {
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
   const casts = abilities.filter((a) => ["Q", "W", "E", "R"].includes(a.key) && ranks[a.key] > 0).flatMap((a) => {
-    const cd = a.cd?.length ? a.cd[Math.min(ranks[a.key], a.cd.length) - 1] : 0;
-    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]) }] : [];
+    const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
+    const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
+    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }) }] : [];
   });
   const ult = ranks.R > 0 && !form && !basic;
   const [pre, post] = COMBOS[champ.id] ?? [];

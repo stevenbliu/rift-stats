@@ -12,7 +12,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Charges:** Vi E (2 charges, 14-8 s refresh) and Zyra W wait for a charge; done when a test shows Vi's third E waiting.
 - [ ] **Kha'Zix Q isolated** in a 1v1 (x2.1); done when a test shows the isolated damage.
 - [ ] **Hecarim:** W's armor, magic resist and healing, Q's stacks; done when tests show each.
 - [ ] **Qiyana:** W refreshes Q, W's on-hit magic damage, passive bonus; done when tests show each.

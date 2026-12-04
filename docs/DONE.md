@@ -14,3 +14,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot levels by minute: the crawler records jungle level-up times (`lm`), the duel page uses them from 20 games (fixed table otherwise, marked "~"); clock no longer prints "5:60".
 - 2026-12-04: InvadeOrNot compares the model with real games: "Fights won" next to "Real games won" for the pair, and a check of A against its usual jungle opponents sorted by the gap.
 - 2026-12-04: InvadeOrNot: usual-opponents check on live data for six junglers (`scripts/duel-gaps.mjs`); biggest gaps and their causes in docs/DUELS.md, each cause queued.
+- 2026-12-04: InvadeOrNot: abilities with charges (Vi E: 2 charges, 14-8 s refresh) wait for a charge instead of a 1 s cooldown.

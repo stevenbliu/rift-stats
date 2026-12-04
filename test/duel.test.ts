@@ -107,6 +107,30 @@ describe("a fight on one clock", () => {
   });
 });
 
+describe("charges", () => {
+  const part = { type: "true", terms: [{ e: 100, scale: 1 }], on: "cast", times: 1 };
+  const play = (opening?: string[], seconds = 30) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { E: 1 }, parts: { E: [part] }, onHit: {},
+    opening, fight: { seconds, attack: false, casts: [{ key: "E", cd: 14, charges: 2 }] }, endless: true,
+  }).hits.map((h: any) => h.t);
+
+  it("two at once, then one each refresh, one charge at a time", () => {
+    // Spent at 0 and 0.25 (the cast's quarter second): back at 14, then 14 after that (28), not 14.25.
+    expect(play()).toEqual([0, 0.25, 14, 28]);
+  });
+
+  it("a combo's second cast is a real cast while a charge is left, and the third waits", () => {
+    expect(play(["E", "E", "E"])).toEqual([0, 0.25, 14, 28]); // the third E in the combo only took time
+  });
+
+  it("Vi's E: two charges, 14 s at rank 1, from CHARGES", () => {
+    const vi = read("champions/Vi");
+    const X = D.prepare({ champ: vi, level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(X.casts.find((c: any) => c.key === "E")).toMatchObject({ cd: 14, charges: 2 });
+  });
+});
+
 describe("recasts", () => {
   // True damage, so the numbers are the parts' own.
   const part = (n: number) => ({ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 });
