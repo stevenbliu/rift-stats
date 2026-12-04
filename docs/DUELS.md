@@ -606,4 +606,10 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   items, 10 Lavender): health 1,287.7 to 1,387.7, attack speed 0.7169 to 0.7649, unchanged before R. Left out: the
   25/75/125 range (duels don't model range); "ultimate down" removes R's rank, so it also drops true form, though in
   game the form outlasts R's cooldown; the 3 s attack speed after a cast (P0, a timed buff) adds after the multiplier.
-
+- Evelynn's Demon Shade (2026-12-04, `empower` and `armed` in a condition): she arrives after 4 s without attacking or
+  casting, as an invader usually does. Her first E is empowered: it deals part 1 (80/120/160/200/240 + 4% + 2.5% per 100
+  AP of max health, magic) instead of part 0 (60-180 + 3% + 1.5% per 100 AP); later Es are plain, since taking champion
+  damage keeps her out of Demon Shade (engine empower `gain: 0`). From 6 (R learned) Demon Shade also camouflages her, and
+  leaving it arms Sudden Impact at the start. Known answers (level 9, E1, 1,000-health target, 0 MR, no runes): E hits 120
+  then 90 with the toggle, 90 and 90 without; Sudden Impact armed at level 9 only, not at 3. Left out: the empowered E's
+  dash arming Sudden Impact before 6 (the rune's cooldown would then matter), the E's move speed, Demon Shade's healing.

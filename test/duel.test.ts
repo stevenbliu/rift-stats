@@ -541,6 +541,21 @@ describe("conditions: abilities cast before the fight", () => {
     expect(dealt(on)).toBeGreaterThan(dealt(off));
   });
 
+  it("Evelynn's Demon Shade: first E empowered (80 + 4% of 1,000 max health = 120 magic before resists, vs 60 + 3% = 90), later Es plain; Sudden Impact armed only from 6", () => {
+    const at = (level: number, ranks: any, conditions: string[] = []) => D.prepare({ champ: read("champions/Evelynn"), level, items: [], runes: [8143], shards: [], ranks, conditions }, data);
+    const off = at(9, { Q: 5, W: 1, E: 2, R: 1 }), on = at(9, { Q: 5, W: 1, E: 2, R: 1 }, ["shade"]), early = at(3, { Q: 1, W: 1, E: 1, R: 0 }, ["shade"]);
+    expect([off.empower, on.empower?.start, early.empower?.start]).toEqual([null, 1, 1]);
+    expect([off.build.opt["r8143.on"], on.build.opt["r8143.on"], early.build.opt["r8143.on"]]).toEqual([undefined, 1, undefined]);
+    // A 1,000-health target with no magic resist: the E casts' damage, in order.
+    const target = { ...off.me, hp: { total: 1000, base: 1000, bonus: 0 }, mr: { total: 0, base: 0, bonus: 0 }, kind: "champion" };
+    const eHits = (X: any) => {
+      const r = E.simulate({ build: { ...X.build, runes: [] }, data, target, ranks: { ...X.ranks, E: 1 }, parts: X.parts, onHit: X.onHit, opening: ["E"], empower: X.empower, fight: { seconds: 9, attack: false, casts: X.casts.filter((c: any) => c.key === "E") }, endless: true });
+      return r.hits.filter((h: any) => h.action === "E").map((h: any) => +h.dealt.toFixed(1));
+    };
+    expect(eHits(on)).toEqual([120, 90]);
+    expect(eHits(off)).toEqual([90, 90]);
+  });
+
   it("Bel'Veth's true form at level 9, R1, 10 Lavender: health 1,287.7 + 100 = 1,387.7; attack speed 0.67 x 1.07 = 0.7169 to 0.67 x 1.077 x 1.06 = 0.7649; nothing before R", () => {
     const at = (conditions: string[] = [], R = 1) => D.prepare({ champ: read("champions/Belveth"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R }, counts: { P1: 10 }, conditions }, data);
     const off = at(), on = at(["trueform"]), early = at(["trueform"], 0);

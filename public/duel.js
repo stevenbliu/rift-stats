@@ -105,10 +105,11 @@ export function prepare(side, data) {
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   const dashes = side.dashes ?? DASHES[champ.id] ?? {};
-  build.opt = { ...stacksAt(build, data), ...(dashes.start && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
-  const bare = computeStats(build, data);
   // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
   const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0));
+  const armed = dashes.start || conditions.some((c) => c.armed && (ranks[c.armed] ?? 0) > 0);
+  build.opt = { ...stacksAt(build, data), ...(armed && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap or camouflage
+  const bare = computeStats(build, data);
   const stacks = Object.assign({ ...side.stacks }, ...conditions.map((c) => c.counts ?? {}));
   const counts = { ...(side.counts ?? countsAt(champ.id, build.minute)) };
   for (const c of conditions) for (const [k, n] of Object.entries(c.buffs ?? {})) counts[k] = (counts[k] ?? 0) + n;
@@ -142,6 +143,7 @@ export function prepare(side, data) {
   const before = {};
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
   for (const c of conditions) {
+    if (c.empower && (ranks[c.empower.by[0]] ?? 0) > 0) empower = { ...c.empower };
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
@@ -236,11 +238,14 @@ export function countsAt(id, minute) {
  * cast: abilities used ago seconds before the fight, so they start on cooldown; stacks: each of them adds a stack to
  * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4);
  * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off);
- * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned.
+ * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned;
+ * empower: the side's empower spec while on (EMPOWER's fields, gain 0: no stacks from casts); armed: Sudden Impact armed at
+ * the start once that ability is learned (Evelynn's camouflage from 6).
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
   Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
+  Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

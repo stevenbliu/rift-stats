@@ -443,7 +443,7 @@ export function plainTarget(t, hpPct = 100) {
  *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
  *     for seconds; while marked, the abilities in more deal that fraction more, and those in cd are ready again after
  *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
- *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack, starting from start;
+ *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack (gain, default 1), starting from start;
  *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
@@ -813,7 +813,7 @@ export function simulate(s) {
   const empowered = () => {
     const e = s.empower, n = sim.state.empower ?? e.start ?? 0;
     if (n >= e.max - 1e-9) { sim.state.empower = 0; return true; }
-    sim.state.empower = Math.min(e.max, n + 1);
+    sim.state.empower = Math.min(e.max, n + (e.gain ?? 1)); // gain 0: only the start's stacks (Evelynn's Demon Shade)
     return false;
   };
   /** Whether the target carries the mark now (Hunted). */
