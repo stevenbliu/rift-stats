@@ -410,7 +410,8 @@ export function plainTarget(t, hpPct = 100) {
  *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
  *   fight: { seconds, attack, casts: [{ key, cd, fixed, held }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed.
- *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time.
+ *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
+ *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
  */
@@ -578,23 +579,26 @@ export function simulate(s) {
       sim.ends[key] = sim.t + t.seconds;
     }
   };
-  const cast = (slot, held, until = Infinity) => {
+  /** recast: { spec, n } for the nth recast (RECASTS), which deals only its own parts. */
+  const cast = (slot, held, until = Infinity, recast = null) => {
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
-    sim.casts.push({ t: sim.t, key: slot });
+    const moved = recast ? null : (s.recasts?.[slot] ?? []).filter((r) => r.moved).flatMap((r) => r.parts ?? []);
+    const skip = (i) => (recast ? !!recast.spec.parts && !recast.spec.parts.includes(i) : moved.includes(i));
+    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0 });
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot);
-    if (held?.over) { during(slot, rank, held.over, until); leave(slot); return; }
-    if (held?.before) {
+    if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot); return; }
+    if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
     }
     let first = true;
-    for (const p of s.parts?.[slot] ?? []) {
-      const c = p.on === "cast" ? now(slot, p) : null;
+    for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
+      const c = p.on === "cast" && !skip(i) ? now(slot, p) : null;
       if (!c?.times) continue;
-      const amount = partAmount(c.part, sim.x(rank)) * c.times;
+      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1);
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
@@ -642,7 +646,10 @@ export function simulate(s) {
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
       const t = sim.t, ready = casts.find((c) => at(c) <= t + 1e-9);
-      if (ready) { sim.action = ready.key; last[ready.key] = t; cast(ready.key, ready.held, seconds); }
+      if (ready) {
+        sim.action = ready.key; last[ready.key] = t; cast(ready.key, ready.held, seconds);
+        for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
+      }
       else if (attacks && next <= t + 1e-9) {
         sim.action = "A";
         attack();
@@ -654,7 +661,7 @@ export function simulate(s) {
   };
   /** A combo before the fight: abilities in its order, attacks as in onClock. */
   const open = ({ seconds, casts }) => {
-    const seed = { last: {}, next: 0 };
+    const seed = { last: {}, next: 0 }, recasts = {};
     for (const a of s.opening) {
       if (sim.died !== undefined || sim.t >= seconds - 1e-9) break;
       sim.action = a;
@@ -666,10 +673,15 @@ export function simulate(s) {
         sim.t = t + (seed.next - t) / 5;
         continue;
       }
+      if (a.startsWith("wait")) { sim.t += Number(a.slice(4)) || 1; continue; }
       const c = casts.find((x) => x.key === a);
       if ((s.ranks?.[a] ?? 1) < 1) continue;
-      if (c && seed.last[a] !== undefined && sim.t < seed.last[a] + (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, a))) - 1e-9) { sim.t += 0.25; continue; } // a recast
-      if (c) seed.last[a] = sim.t;
+      if (c && seed.last[a] !== undefined && sim.t < seed.last[a] + (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, a))) - 1e-9) { // a recast
+        const n = (recasts[a] = (recasts[a] ?? 0) + 1), spec = s.recasts?.[a]?.[n - 1];
+        if (spec) cast(a, null, seconds, { spec, n }); else sim.t += 0.25;
+        continue;
+      }
+      if (c) { seed.last[a] = sim.t; recasts[a] = 0; }
       cast(a, c?.held, seconds);
     }
     return seed;

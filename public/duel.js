@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, evaluate, heldFor, partsOf, simulate } from "./engine.js";
-import { BUFFS, HELD, LABELS } from "./labels.js";
+import { BUFFS, HELD, LABELS, RECASTS } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -63,7 +63,8 @@ export function prepare(side, data) {
   const [pre, post] = COMBOS[champ.id] ?? [];
   const text = ult || form ? post : pre;
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
-  return { id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
+  return { id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /**
@@ -87,7 +88,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, fight: { seconds, attack: true, casts: X.casts }, endless: true,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
@@ -99,6 +100,8 @@ function timeline(X, Y, data, seconds) {
   for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action });
   for (const s of r.shields) events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action });
   for (const c of r.casts) {
+    const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
+    if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
     if (cc) events.push({ t: c.t, kind: "cc", key: c.key, ...cc });
   }

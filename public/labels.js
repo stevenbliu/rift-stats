@@ -16,6 +16,22 @@ const nth = (every) => ({ on: "attack", times: 1, every });
 const next = (after = 1, max = after) => ({ on: "attack", times: 1, after, max });
 
 /**
+ * Recasts that deal damage of their own, in order: { parts: which of the ability's parts (all cast parts if left out), scale:
+ * times their damage, moved: those parts come with this recast instead of the first cast (and so does its crowd control) }.
+ * A combo that calls the ability again while it is on cooldown plays the next recast; in a fight on a clock they follow the cast.
+ */
+export const RECASTS = {
+  Aatrox: { Q: [{ scale: 1.25 }, { scale: 1.5625 }] }, // each 25% more than the one before
+  Evelynn: { Q: [{ parts: [0] }, { parts: [0] }, { parts: [0] }] }, // more spikes
+  LeeSin: { Q: [{ parts: [1], moved: true }] }, // Resonating Strike
+  Sylas: { E: [{ parts: [0], moved: true }] }, // Abduct
+  MonkeyKing: { R: [{}] }, // a second spin
+  Nocturne: { R: [{ parts: [0], moved: true }] }, // the dash
+  Briar: { W: [{ parts: [1, 2], moved: true }] }, // Snack Attack
+  Ambessa: { Q: [{ parts: [1], moved: true }] }, // Sundering Slam
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */

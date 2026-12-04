@@ -42,8 +42,13 @@ For a pair of junglers (A against B), one table per ultimate state:
   share of health left is ahead, shown with a dashed border.
 - **Crowd control lengths** come from the ability text ("for @X@ seconds" after the `<status>` tag); without one,
   displacements count 0.5 s and the rest 1 s, at most 2.5 s.
-- **Combo steps:** an ability still on cooldown when the combo calls it again is a recast and only takes a quarter
-  second (Lee Sin Q2 lands its damage with Q1).
+- **Combo steps and recasts:** an ability still on cooldown when the combo calls it again is a recast. `RECASTS` in
+  labels.js lists the ones with damage of their own: Aatrox Q (x1.25, x1.5625), Evelynn Q (more spikes), Wukong R (a
+  second spin), and parts that wait for the recast with their crowd control (Lee Sin Q2, Sylas E2, Nocturne R dash,
+  Briar W bite, Ambessa Sundering Slam). Others only take a quarter second. After the combo, a cast is followed by its
+  recasts right away.
+- **Seen in tables:** a longer head start can lower the winner's margin by a few dozen health (Aatrox vs Lee Sin at 9 and
+  11: +1 s 810, +3 s 793), because the held side's crowd control then lands at a different point of the other's combo.
 - **Lee Sin vs Jarvan IV, Master+, live data:** Jarvan wins even fights at 2 to 4, Lee from 6 on; at 6 Lee wins by a few
   health from even and loses if Jarvan starts 3 s early. Head starts move margins the way they should (tested on three pairs).
 - **Not yet:** Smite, pets, summoners, silences, roots, shield lengths, recast damage, damage reduction from the

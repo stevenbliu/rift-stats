@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-ignore plain JavaScript
 import * as D from "../public/duel.js";
+// @ts-ignore plain JavaScript
+import * as E from "../public/engine.js";
 
 const read = (f: string) => JSON.parse(readFileSync(`public/data/${f}.json`, "utf8"));
 const items = read("items"), runeFile = read("runes");
@@ -78,6 +80,52 @@ describe("a fight on one clock", () => {
   });
 });
 
+describe("recasts", () => {
+  // True damage, so the numbers are the parts' own.
+  const part = (n: number) => ({ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 });
+  const play = (o: any) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 5000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1 }, parts: { Q: o.parts }, onHit: {},
+    recasts: { Q: o.recasts }, opening: o.opening, fight: { seconds: o.seconds ?? 0.6, attack: false, casts: [{ key: "Q", cd: 10 }] }, endless: true,
+  }).hits.map((h: any) => [h.t, Math.round(h.dealt * 100) / 100]);
+
+  it("deal more each time when the ability says so", () => {
+    expect(play({ parts: [part(100)], recasts: [{ scale: 1.25 }, { scale: 1.5625 }], opening: ["Q", "Q", "Q"] })).toEqual([[0, 100], [0.25, 125], [0.5, 156.25]]);
+  });
+
+  it("move a part from the first cast to the recast, wherever the combo puts it", () => {
+    const parts = [part(100), part(50)], recasts = [{ parts: [1], moved: true }];
+    expect(play({ parts, recasts, opening: ["Q", "wait0.25", "Q"] })).toEqual([[0, 100], [0.5, 50]]);
+    expect(play({ parts, recasts, opening: ["Q"] })).toEqual([[0, 100]]); // not recast: the second part never lands
+    expect(play({ parts, recasts })).toEqual([[0, 100], [0.25, 50]]); // a fight on a clock recasts right after
+  });
+
+  it("only take time when nothing is listed", () => {
+    expect(play({ parts: [part(100)], recasts: [], opening: ["Q", "Q", "Q"] })).toEqual([[0, 100]]);
+  });
+
+  it("bring their crowd control along", () => {
+    const pull = ability("Q", "Pulls, <status>Knocking Up</status> for 1 seconds.");
+    const A = side(champ("A", 60, [pull]), { recasts: { Q: [{ parts: [], moved: true }] } });
+    const r = D.duel(A, side(champ("B", 100)), made);
+    expect(r.log.filter((e: any) => e.kind === "cc").map((e: any) => e.t)).toEqual([0.25]);
+  });
+
+  it("real junglers: Aatrox's Q grows, Lee Sin's second Q waits for the recast", () => {
+    const real = (id: string, opening?: string[]) => {
+      const X = D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 2, R: 1 } }, data);
+      const T = D.prepare({ champ: read("champions/Garen"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 2, R: 1 } }, data);
+      return E.simulate({ build: X.build, data, target: { ...T.me, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, recasts: X.recasts, opening: opening ?? X.opening, fight: { seconds: 2, attack: false, casts: X.casts }, endless: true })
+        .hits.filter((h: any) => h.action === "Q").map((h: any) => [h.t, h.dealt]);
+    };
+    const aatrox = real("Aatrox", ["Q", "Q", "Q"]);
+    expect(aatrox.length).toBe(3);
+    expect(aatrox[1][1] / aatrox[0][1]).toBeCloseTo(1.25, 2);
+    const lee = real("LeeSin", ["Q", "W", "Q"]);
+    expect(lee.map((h: any) => h[0])).toEqual([0, 0.5]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");
@@ -141,7 +189,7 @@ describe("real junglers", () => {
   it("plays both combos in the log and someone wins", () => {
     const r = D.duel(real("LeeSin"), real("JarvanIV"), data);
     const keys = (who: number) => r.log.filter((e: any) => e.who === who && e.kind === "hit").map((e: any) => e.key);
-    expect(keys(0).slice(0, 2)).toEqual(["Q", "Q"]);
+    expect(keys(0).slice(0, 3)).toEqual(["Q", "R", "Q"]); // Q, W (a shield), R, then the second Q: Resonating Strike
     expect(keys(1)[0]).toBe("E");
     expect(r.log.some((e: any) => e.who === 1 && e.kind === "cc" && e.key === "Q")).toBe(true);
     expect(r.finished).toBe(true);
