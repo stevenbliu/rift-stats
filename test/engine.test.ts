@@ -130,6 +130,13 @@ describe("a fight", () => {
     expect(n({ P: [hit({ after: 1, max: 2 })] }, ["Q", "Q", "Q", "A", "A", "A"])).toBe(2);
     expect(n({ Q: [hit({ after: 1 })] }, ["W", "A", "Q", "A"])).toBe(1); // only its own cast
   });
+  it("piles a marked part up per hit, starting over once the mark ends (Bel'Veth R)", () => {
+    const parts = { R: [{ type: "true", on: "attack", times: 1, pile: 5, terms: [{ e: 4, scale: 1, of: null }] }] };
+    const trues = (actions: string[]) => fight(actions, { parts }).hits.filter((h: any) => h.type === "true").map((h: any) => h.raw);
+    expect(trues(["A", "A", "A"])).toEqual([4, 8, 12]); // 1, 2, 3 times
+    expect(trues(["A", "A", "wait6", "A", "A"])).toEqual([4, 8, 4, 8]); // the 5 s mark ran out
+    expect(trues(["A", "wait3", "A", "wait3", "A"])).toEqual([4, 8, 12]); // each hit refreshes it (a swing is 1.67 s)
+  });
   it("stops at zero health", () => expect(fight(["A", "A"], { target: { hp: 40 } }).left).toBe(0));
   it("takes missing health as it is at the time", () => {
     const parts = { Q: [{ type: "true", terms: [{ e: 0.1, scale: 1, of: "missingHp" }], on: "cast", times: 1, dot: 0 }] };

@@ -581,6 +581,21 @@ export function simulate(s) {
   const rearm = (from) => {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && p.reset === from) spent.delete(partKey(slot, p));
   };
+  /**
+   * pile: seconds the target stays marked; each hit while marked counts one more time than the last, a hit refreshing the
+   * mark (Bel'Veth R: the nth attack in a row deals n times its true damage). An attack's repeat counts as the same hit.
+   */
+  const pileOf = (slot, p) => {
+    const m = p.pile && sim.state[`pile${slot}${s.parts[slot].indexOf(p)}`];
+    return !p.pile ? 1 : m && sim.t < m.until - 1e-9 ? m.n : 1;
+  };
+  const pile = (slot, p) => {
+    if (!p.pile) return 1;
+    const key = `pile${slot}${s.parts[slot].indexOf(p)}`, m = sim.state[key];
+    const n = m && sim.t < m.until - 1e-9 ? m.n + 1 : 1;
+    sim.state[key] = { n, until: sim.t + p.pile };
+    return n;
+  };
   /** On-hit effects. repeat: an attack's second time, without what one attack does only once. */
   const onHits = (share = 1, repeat = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
@@ -589,7 +604,7 @@ export function simulate(s) {
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
-      const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x));
+      const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat ? pileOf(slot, p) : pile(slot, p));
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
       else {
         const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });

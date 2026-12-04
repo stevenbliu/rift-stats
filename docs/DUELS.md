@@ -435,6 +435,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Hecarim 27 to 39% (53), Talon 34 to 37% (53), Graves 39 to 44% (49), Kha'Zix 39 to 40% (48), Qiyana 40 to 47% (44).
   Still 20-28 points under against Viego, Jarvan and Lee; next suspects: on-hit effects on E's strikes, W's knock-up
   and slow, and her Q's damage to the target only once per dash.
+- R's passive piles up (2026-12-04). The text: attacks deal `FinalOnHitDamage` (2/4/6 + 3% bonus AD) true damage,
+  "stacking infinitely". Sources (wiki-style pages and a patch-notes site; not checked in the game): an attack marks the
+  target for 5 s, refreshed by each hit, and each hit on the marked target adds one more of that damage, so the nth
+  attack in a row deals n times it. Before, every attack dealt it once. Engine part label `pile: 5` (nth hit while
+  marked counts n times; an attack's repeat counts as the same hit); LABELS Belveth R part 0. Known-answer test in
+  test/engine.test.ts. Fights won, before to after (`duel-gaps.mjs 0 Belveth`): Viego 30 to 36% (58% of games), Jarvan
+  26 to 30% (50), Lee 27 to 34% (52), Talon 37 to 43% (53), Hecarim 39 to 46% (53), Kha'Zix 40 to 44% (48), Graves 44
+  to 46% (49), Qiyana 47 to 50% (44). Not modeled: Q's dashes and E's strikes applying on-hit effects (sources say they
+  carry R's true damage at reduced effectiveness), the cap against epic monsters (no duel need). Still 18-23 points
+  under against Viego, Jarvan and Lee, losing every even start up to level 11.
 
 ## Lee Sin's Q2 grows with missing health (2026-12-04)
 

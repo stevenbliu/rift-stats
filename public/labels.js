@@ -286,7 +286,7 @@ export const LABELS = {
   Aphelios: { Q2: { 1: off, 2: off, 4: off }, E2: { 0: off, 1: off, 3: off }, R: { 1: off, 2: off, 3: off } },
   Ashe: { Q: { 0: { on: "instead", times: 0 } } },
   Azir: { P: { 0: off }, W: { 0: { on: "instead", spell: 1, times: 1 } } },
-  Belveth: { E: { 0: { on: "cast", times: 6, perAs: 40, grow: 1 }, 1: off }, R: { 2: off } }, // 6 strikes + 1 per 40% bonus AS, up to double at no health (wiki, 26.16)
+  Belveth: { E: { 0: { on: "cast", times: 6, perAs: 40, grow: 1 }, 1: off }, R: { 0: { pile: 5 }, 2: off } }, // 6 strikes + 1 per 40% bonus AS, up to double at no health (wiki, 26.16); R's true damage piles up per attack while the 5 s mark lasts
   Blitzcrank: { R: { 0: { on: "attack", times: 0 } } },
   Corki: { P: { 0: everyAttack }, W: { 0: { times: 1 } } },
   Darius: { Q: { 1: off } },
