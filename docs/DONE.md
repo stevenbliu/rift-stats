@@ -54,3 +54,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Rengar's Q resets his attack timer (`SWINGS`) and empowered Q gives 50-101% attack speed for 5 s (BUFFS `strong`/`weak`); his fights won 11-33% to 23-46% (real 44-55%), RMS gap 31.5 to 20.6.
 - 2026-12-04: InvadeOrNot: Sudden Impact armed by Rengar's opening leap (`DASHES` start) and firing once within its 4 s (was every 10 s while on); his fights won 23-46% to 23-51% (real 44-55%), RMS gap 20.6 to 18.5.
 - 2026-12-04: InvadeOrNot: Sudden Impact armed for 4 s by dash casts (`DASHES` by: Graves, Qiyana, Kha'Zix, Nidalee, Ekko, Kindred, Kayn, Master Yi, Briar, Zed); 80-pair RMS gap 21.2 to 20.3.
+- 2026-12-04: InvadeOrNot: Rengar's R leap stays first in the best-order search (only Q, E, W trade); next cause of his Lee/Viego gap listed in DUELS.md (Ferocity he arrives with; decision under Needs Steven).

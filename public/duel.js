@@ -448,7 +448,9 @@ function permutations(list) {
  * comes first. Form swappers keep theirs: their R changes what Q, W and E mean.
  */
 export function orders(X) {
-  const keys = [...new Set(X.opening.filter((k) => k !== "A"))];
+  // A fight that opens with a leap from R (Rengar's camouflage, DASHES start) keeps R first: it is the leap.
+  const lead = DASHES[X.id]?.start && X.opening[0] === "R" ? "R" : null;
+  const keys = [...new Set(X.opening.filter((k) => k !== "A" && k !== lead))];
   if (FORMS.has(X.id) || keys.length < 2) return [{ opening: X.opening, swap: null }];
   return permutations(keys).map((p) => {
     const swap = Object.fromEntries(keys.map((k, i) => [k, p[i]]));

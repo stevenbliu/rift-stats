@@ -411,6 +411,22 @@ All from what the site already collects, per champion, role and patch, for the c
   dashers), 80 pairs, RMS gap 21.2 to 20.3 points; per champion (RMS before/after): Kha'Zix 14.2/11.6, Graves 8.4/7.1,
   Qiyana 11.7/10.8, Kindred 36.6/32.6, Zed 33.1/32.2, Nidalee 13.8/13.7; slightly worse where already too high: Kayn
   17.7/18.7 (Hecarim 60 to 73 vs 45), Briar 19.5/20.1, Ekko 14.8/15.0, Master Yi 24.2/24.5.
+- **Rengar vs Lee Sin and Viego: R stays first, and the Ferocity he arrives with (2026-12-04, `orders` in duel.js).**
+  The best-order search traded R with Q, E and W like any ability, so from level 9 Rengar played "Q R A E W R A A A":
+  a Q before the leap that R is, and his second Q (the empowered one) turned into an R on its 100 s cooldown. With
+  `DASHES` `start` and R first in the opening, R now keeps its place and only Q, E and W trade (6 orders, was 24).
+  Known answer: Rengar level 9 (Q5 W1 E2 R1) has 6 orders, all starting with R, among them "R E A W Q E A A A". The
+  impossible order had scored better, so the gaps widen a little: live Master+ (`duel-gaps.mjs 0 Rengar`) RMS 20.3 to
+  21.3 points; Lee 23% (real 54), Viego 26% (54), Qiyana 31 to 29% (53), Jarvan 29 to 27% (48).
+  What the empowered cast is worth: at level 9 the empowered Q (35 + 15 a level + 120% AD) is about the plain rank 5
+  Q (160 + 105% AD); its value is the attack speed, W's bigger heal and E's root. The next cause found is the
+  Ferocity he arrives with: the duel starts him at 1 (the leap's). Trying 4 (an empowered first cast, as when stacked
+  in the bush or during R's camouflage) at every level, RMS 21.3 to 13.7: Lee 23 to 29%, Viego 26 to 31%, Jarvan 27
+  to 31%, Hecarim 30 to 39% (44), Qiyana 29 to 50%, Graves 36 to 49% (51), Kha'Zix 43 to 56% (54), Talon 39 to 56%
+  (55). Not adopted: in game the casts that stack it put Q, W and E on cooldown (not modeled), and whether Ferocity
+  holds out of combat long enough is unconfirmed. Proposed, needs Steven: start at 4 with the stacking casts' cooldowns
+  running. Lee and Viego stay 20+ points under even then; left after: Lee's Q1 and Q2 both twice in 6 s (818 at
+  level 9) and W's cleanse.
 - **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
   King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
   dealt (HealModVsChamps; against champions only). Part 1 of Q, read as a cast part and switched off, is now an on-attack

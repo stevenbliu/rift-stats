@@ -1353,6 +1353,16 @@ describe("the best order of the opening combo", () => {
     const J = D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
     expect(D.orders(J)).toHaveLength(1);
   });
+
+  it("Rengar's R leap stays first: only Q, E and W trade places (3! = 6 orders)", () => {
+    // Was 4! = 24 with R among them: "Q R A E W R ..." cast Q before the leap and lost the empowered second Q to R's cooldown.
+    const R = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    expect(R.opening.join(" ")).toBe("R Q A E W Q A A A");
+    const o = D.orders(R);
+    expect(o).toHaveLength(6);
+    expect(o.every((x: any) => x.opening[0] === "R" && x.opening.filter((k: string) => k === "R").length === 1)).toBe(true);
+    expect(o.map((x: any) => x.opening.join(" "))).toContain("R E A W Q E A A A");
+  });
 });
 
 describe("Naafiri's W and Prey Drive: stats, part boosts and untargetable on a timer", () => {
