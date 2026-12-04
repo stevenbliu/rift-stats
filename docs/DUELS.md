@@ -484,3 +484,25 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   scaling: she wins every even start from level 11 (13 vs Lee) and loses every one before. Real games spend more fight
   time at some levels than others; weighting by that (from the levels-by-minute the site has) would test whether the
   gap is the model or the measure. Queued.
+
+## Weighting the fight share by level (2026-12-04, proposed, not decided)
+
+- "Fights won" counts the 10 table levels (2, 3, 4, 6, 8, 9, 11, 13, 16, 18) the same. Tried in `scripts/duel-gaps.mjs`
+  only (the page is unchanged): each level weighted by the minutes spent at it, from reaching it to reaching the next
+  table level, the two sides' level clocks (`levelMinutes`, from timelines) averaged; the last level runs to a cut-off
+  (`END=30` default, `END=15` for the jungle-duel phase only).
+- Live Master+ data, both ultimates up, 80 pairs (Bel'Veth, Lee Sin, Jarvan IV, Graves, Hecarim, Viego, Kha'Zix,
+  Qiyana, Rengar, Wukong against their usual opponents). Gap = fights won - games won, in points:
+
+  | Weighting | Mean | Mean size | RMS | Pairs closer than equal |
+  |---|---|---|---|---|
+  | Equal (now) | -0.5 | 14.0 | 17.2 | - |
+  | Time at level, to 30 min | +1.2 | 15.2 | 18.5 | 37 of 80 |
+  | Time at level, to 15 min | -1.9 | 15.8 | 18.7 | 29 of 80 |
+
+- To 30 min fixes Bel'Veth's three: vs Jarvan IV 39 to 49% (real 51), Lee Sin 40 to 52 (52), Viego 46 to 56 (57).
+  But it pushes her other pairs past the real rate (Qiyana 53 to 62 vs 45, Hecarim 56 to 69 vs 53), and overall the
+  gaps grow. To 15 min makes them worse still (Bel'Veth vs Lee 26%).
+- So Bel'Veth's gap was the measure, not the model, only for those three; neither weighting is better overall. The
+  biggest gaps (Rengar's 30-45 points, Wukong vs Rengar +41, Hecarim vs Lee -29) don't move with any weighting: they
+  are the model. Proposal: keep equal weights on the page; keep the 30-minute weighting as a column in the script.

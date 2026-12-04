@@ -12,7 +12,7 @@ globalThis.fetch = async (u) => {
 };
 const imp = (f) => import(pathToFileURL(`${root}/public/${f}`).href);
 const { gameData } = await imp("abilities.js");
-const { bestOrders, duel, jungleBuild, prepare } = await imp("duel.js");
+const { bestOrders, duel, jungleBuild, levelMinutes, prepare } = await imp("duel.js");
 const { COMBOS } = await imp("combos.js");
 const { usualOpponents, modelShare } = await imp("invade.js");
 const [items, runeFile] = await Promise.all(["items", "runes"].map(gameData));
@@ -37,6 +37,18 @@ function compute(a, b) {
     return { level, cells: HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) })) };
   });
 }
+// Proposed (not on the page): weight each table level by the minutes both sides spend at it, from reaching it to
+// reaching the next table level (the last one runs to END), the two sides' level clocks averaged.
+const END = Number(process.env.END ?? 30); // minutes; END=15 counts only the jungle-duel phase
+function timeWeighted(rows, a, b) {
+  const ma = levelMinutes(a.row), mb = levelMinutes(b.row), at = (l) => (ma[l] + mb[l]) / 2;
+  let s = 0, w = 0;
+  rows.forEach((r, i) => {
+    const t = Math.max(0, Math.min(END, i + 1 < rows.length ? at(rows[i + 1].level) : END) - at(r.level));
+    s += t * modelShare([r]); w += t;
+  });
+  return w ? s / w : modelShare(rows);
+}
 const out = [];
 const pick = process.argv.slice(3);
 for (const self of pick.length ? pick : ["LeeSin", "JarvanIV", "Graves", "Hecarim", "Viego", "Khazix"]) {
@@ -44,10 +56,12 @@ for (const self of pick.length ? pick : ["LeeSin", "JarvanIV", "Graves", "Hecari
   for (const o of usualOpponents(a.row, keyToId, self)) {
     const b = await load(o.id);
     if (!b.row) continue;
-    const rows = compute(a, b), m = modelShare(rows), r = o.w / o.g;
+    const rows = compute(a, b), m = modelShare(rows), t = timeWeighted(rows, a, b), r = o.w / o.g;
     const even = rows.map((x) => { const c = x.cells.find((c) => c.head === 0); return `${x.level}${c.winner === 0 ? "A" : c.winner === 1 ? "B" : "="}`; }).join(" ");
-    out.push({ a: self, b: o.id, g: o.g, real: r, model: m, gap: m - r, even });
+    out.push({ a: self, b: o.id, g: o.g, real: r, model: m, gap: m - r, timed: t, tgap: t - r, even });
   }
 }
 out.sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap));
-for (const x of out) console.log(`${x.a.padEnd(9)} vs ${x.b.padEnd(10)} games ${String(x.g).padStart(5)} real ${(x.real * 100).toFixed(0).padStart(3)}% model ${(x.model * 100).toFixed(0).padStart(3)}% gap ${(x.gap * 100).toFixed(0).padStart(4)}  even: ${x.even}`);
+const rms = (k) => Math.sqrt(out.reduce((s, x) => s + x[k] ** 2, 0) / out.length) * 100, toward = out.filter((x) => Math.abs(x.tgap) < Math.abs(x.gap)).length;
+console.log(`pairs ${out.length}  rms gap equal ${rms("gap").toFixed(1)}  time-weighted ${rms("tgap").toFixed(1)}  closer with time ${toward}`);
+for (const x of out) console.log(`${x.a.padEnd(9)} vs ${x.b.padEnd(10)} games ${String(x.g).padStart(5)} real ${(x.real * 100).toFixed(0).padStart(3)}% model ${(x.model * 100).toFixed(0).padStart(3)}% gap ${(x.gap * 100).toFixed(0).padStart(4)} timed ${(x.timed * 100).toFixed(0).padStart(3)}% gap ${(x.tgap * 100).toFixed(0).padStart(4)}  even: ${x.even}`);

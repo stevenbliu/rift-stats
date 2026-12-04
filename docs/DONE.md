@@ -49,3 +49,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Bel'Veth's R true damage piles up per attack while a 5 s mark lasts (nth hit n times, engine `pile` label); her fights won rose 2-7 points (Viego 30 to 36%, Lee 27 to 34%).
 - 2026-12-04: InvadeOrNot: Bel'Veth's Q (first target, full) and E strikes (12-24%) apply on-hit effects, R's true damage included; Viego/Lee/Jarvan fights 30-36% to 39-43%.
 - 2026-12-04: InvadeOrNot: why Bel'Veth loses to Viego, Jarvan IV and Lee Sin looked into (gap script now plays best orders like the page; next cause listed in DUELS.md).
+- 2026-12-04: InvadeOrNot: fight share weighted by time at each level tried in duel-gaps.mjs (30 and 15 min); fixes Bel'Veth vs Jarvan/Lee/Viego (-12 to -2..0) but 80-pair RMS gap 17.2 to 18.5-18.7; proposal (keep equal) in DUELS.md and Needs Steven.
