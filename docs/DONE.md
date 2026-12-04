@@ -64,3 +64,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Kayn's "Shadow Assassin" arrive-with toggle (20-40% of each hit again as magic damage for 3 s from the first hit and from R; engine `burst`), exclusive with Darkin Slayer on the page, with known-answer and page tests.
 - 2026-12-04: InvadeOrNot: Kha'Zix's evolved Q arrive-with toggle (Q cooldown 45% shorter on an isolated target, kept with R down).
 - 2026-12-04: InvadeOrNot: Shadow Assassin's E cooldown 10 s at every rank (condition `cdTo`), with known-answer test.
+- 2026-12-04: InvadeOrNot: Kayn's two forms measured on live data (RMS gap 15.0 off, 21.2 Shadow Assassin, 28.8 Darkin Slayer); cause listed in DUELS.md.

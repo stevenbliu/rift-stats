@@ -636,6 +636,11 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   E's cooldown (2026-12-04, `cdTo` in a condition): 10 s at every rank (`AssassinCDReduction`, before haste) instead of
   21-13 s, so his E heal comes again at 10 s in a long fight (known answer: E2, no haste: 19 s off, E at 0 and 10 in a
   12 s fight on).
+  Live data (2026-12-04, `duel-gaps.mjs 0 Kayn`, 8 pairs, master+): RMS gap 15.0 with no form, 21.2 with Shadow
+  Assassin, 28.8 with Darkin Slayer. Assassin fixes Lee Sin (-22 to 0), Viego (-9 to +15 over) and Jarvan IV (-11 to +19
+  over) but pushes Talon, Hecarim and Qiyana to +28-30; Darkin Slayer puts every pair over (Hecarim +46). Both forms are
+  applied at every level, 2 to 18, though he only transforms after enough fights (usually around level 6-9), so the
+  low-level cells count a form he can't have yet: likely the main cause. Left as a toggle (off by default, as decided).
 - Kha'Zix's evolved Q (2026-12-04, `learned` and `cdLess` in a condition): Evolved Taste Their Fear, his usual first
   evolution at 6. On an isolated target (every duel) its cooldown is `Effect4Amount` = 45% shorter, cut from the base
   cooldown before haste: 4 s to 2.2 s. `learned: "R"` keeps it when "ultimates down" takes R's rank away, since an

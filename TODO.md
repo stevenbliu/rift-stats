@@ -14,9 +14,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier; Kha'Zix's evolved E or R; Lillia's Dream-Laden stacks); done when one more is on the page with a test.
 - [ ] **Why evolved-Q Kha'Zix beats Talon and Hecarim** (71% and 70% of fights vs 47% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Measure Kayn's Shadow Assassin on live data** (`COND=assassin duel-gaps.mjs 0 Kayn`); done when the gap change is in DUELS.md.
+- [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
-- [ ] **Measure Kayn's Darkin Slayer on live data** (`COND=darkin duel-gaps.mjs 0 Kayn`); done when the gap change is in DUELS.md.
 - [ ] **Measure Evelynn's Demon Shade on live data** (`COND=shade duel-gaps.mjs 0 Evelynn`); done when the gap change is in DUELS.md.
 - [ ] **Measure Bel'Veth's true form on live data** (`COND=trueform duel-gaps.mjs 0 Belveth`); done when the gap change is in DUELS.md.
 - [ ] **True form with the ultimate down** (now dropped with R's rank; in game it outlasts R's cooldown); done when R down keeps the form with a test.
