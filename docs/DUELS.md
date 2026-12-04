@@ -65,7 +65,11 @@ For a pair of junglers (A against B), one table per ultimate state:
   second, 16.7 s); assumed full at the start. The ticks keep going while the dealer is stunned. The slow does nothing.
   Grown Mosstomper: a 200-360 shield (200 to level 10, +20 a level after) up before the fight, lasting until broken.
   Gustwalker's speed does nothing in range. Pets 1105-1107 are the older 40-treat versions and read the same way.
-- **Not yet:** summoners, damage reduction from the
+- **Ignite and Flash** (wiki, patch 26.12): a side takes its role's most common spell pair (`sp`). Ignite deals 50 + 20
+  a level true damage over 5 s (a fifth each second) and cuts the target's healing by 40% for those 5 s; cast once at
+  the start, like Smite, and not held by silences. Better timing (with the target's heals, or to finish) is later work.
+  Flash changes nothing: both start in range and every ability hits.
+- **Not yet:** damage reduction from the
   target's abilities, missing-health damage against the other side's healing. In TODO.
 
 ## What each side has at a level

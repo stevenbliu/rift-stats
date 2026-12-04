@@ -87,7 +87,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <thead><tr><th>Level</th>${HEADS.map((h) => `<th class="iv-h">${headLabel(h)}</th>`).join("")}</tr>
         <tr class="iv-sub"><th></th><th colspan="3">${name(S.b)} starts first</th><th></th><th colspan="3">${name(S.a)} starts first</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b><small class="muted">${clock(LEVEL_MINUTE[r.level])}</small></th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
-    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits; no Smite, Flash or Ignite yet. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
+    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits. Smite, the jungle pet and Ignite (when the pair is usual) count; Flash changes nothing. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
   }
 
   function sideCard(X, c, n, id) {

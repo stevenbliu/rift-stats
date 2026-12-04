@@ -83,7 +83,8 @@ export function prepare(side, data) {
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const pet = petOf(build, data, side.petStage);
-  return { pet, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  const ignite = (side.spells ?? []).includes(IGNITE.id);
+  return { pet, ignite, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -96,6 +97,11 @@ export const SMITE_DAMAGE = 40;
 export const PET_MINUTES = [4.5, 11];
 /** Scorchclaw: 5% of the target's maximum health as true damage over 4 s, a tick a second; 100 embers at 6 a second. */
 export const BURN = { share: 0.05, ticks: 4, refill: 100 / 6 };
+/**
+ * Ignite (summoner spell 14, wiki, patch 26.12): 50 + 20 a level true damage over 5 s, a tick a second, and 40% less
+ * healing on the target for those 5 s. Cast once, at the start, like Smite. Flash changes nothing: both start in range.
+ */
+export const IGNITE = { id: 14, base: 50, perLevel: 20, ticks: 5, cut: 0.4 };
 const PET_KINDS = { Scorchclaw: "scorch", Mosstomper: "moss", Gustwalker: "gust" };
 
 /**
@@ -152,6 +158,7 @@ function timeline(X, Y, data, seconds) {
   }
   // Smite once, at the start (one charge kept for the camps), and Scorchclaw's burn on the first hit, then each refill.
   if (X.pet?.stage >= 1) events.push({ t: 0, kind: "hit", amount: SMITE_DAMAGE, key: "Smite", type: "true", cast: false });
+  if (X.ignite) events.push({ t: 0, kind: "ignite", amount: IGNITE.base + IGNITE.perLevel * X.level, key: "Ignite", cast: false });
   if (X.pet?.kind === "scorch" && X.pet.stage >= 2) {
     let ready = 0;
     for (const e of events) if (e.kind === "hit" && e.key !== "Smite" && e.amount > 0 && e.t >= ready) {
@@ -182,7 +189,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const events = timeline(X, n ? A : B, data, seconds);
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
-      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null,
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null, wounds: -1,
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
 
     };
@@ -228,9 +235,13 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     if (e.kind === "hit") {
       if (strike(n, t, e.amount, e.key)) break;
       if (e.burn) for (let k = 1; k <= BURN.ticks; k++) dots.push({ t: t + k, n, amount: e.burn / BURN.ticks, key: "Scorchclaw" });
+    } else if (e.kind === "ignite") {
+      for (let k = 1; k <= IGNITE.ticks; k++) dots.push({ t: t + k, n, amount: e.amount / IGNITE.ticks, key: "Ignite" });
+      foe.wounds = Math.max(foe.wounds, t + IGNITE.ticks);
+      log.push({ t, who: n, kind: "ignite", key: "Ignite", amount: e.amount, until: t + IGNITE.ticks });
     } else if (e.kind === "heal") {
       const before = me.hp;
-      me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount);
+      me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * (t < me.wounds ? 1 - IGNITE.cut : 1));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "shield") {
       me.shields.push({ amount: e.amount, until: t + e.lasts });
@@ -280,7 +291,8 @@ export const RECALLS = [3.6, 7.5, 11, 14.5, 18, 21.5, 25];
  * What a jungler has at a level, from its role row (/api/champion): skill points, the most common rune page and shards,
  * and what it bought at its last recall: the most common item order for that keystone, each item through its recipe
  * (the recorded component order for the first three, the game's recipe otherwise), as far as the gold goes.
- * Returns { level, minute, recall, gold (earned by the recall), budget (after the pet), items, runes, shards, ranks }.
+ * Returns { level, minute, recall, gold (earned by the recall), budget (after the pet), items, runes, shards, ranks,
+ * spells (the most common pair, ids) }.
  */
 export function jungleBuild(row, level, data) {
   const minute = LEVEL_MINUTE[level];
@@ -305,7 +317,8 @@ export function jungleBuild(row, level, data) {
   const start = (top(row.st) ?? "").split("-").map(Number).find((id) => PETS.has(id));
   const budget = gold - (start ? data.items[start]?.gold ?? 450 : 0);
   const { items } = shop(start ? [start] : [], budget, mainPath(row.path, runes[0]), row.cmp, data.items);
-  return { level, minute, recall, gold, budget, items, runes, shards, ranks };
+  const spells = (top(row.sp) ?? "").split("-").map(Number).filter(Boolean);
+  return { level, minute, recall, gold, budget, items, runes, shards, ranks, spells };
 }
 
 /**

@@ -174,6 +174,7 @@ describe("a jungler at a level", () => {
     st: { "1101-2003": [40, 20], "1102-2003": [5, 2] },
     path: { "8010|12": [30, 15], "8010|12>13": [20, 10], "8010|13": [5, 2] }, cmp: { "1|12|10>11": [8, 4] },
     m: { secs: 60 * 10, gold: 520 * 10 }, // 520 gold a minute
+    sp: { "4-11": [80, 40], "11-14": [20, 12] },
   };
   const at = (level: number) => D.jungleBuild(row, level, { ...made, items: { ...made.items, 1101: { gold: 450, stats: {} } }, runes: data.runes });
 
@@ -183,6 +184,7 @@ describe("a jungler at a level", () => {
     expect(b.runes).toEqual([8010, 9111, 9104, 8014, 8304, 8347]);
     expect(b.shards).toEqual([5005, 5008, 5001]);
     expect(b.items[0]).toBe(1101);
+    expect(b.spells).toEqual([4, 11]);
   });
 
   it("shops only at recalls, with the gold earned by then", () => {
@@ -295,5 +297,36 @@ describe("Smite and the jungle pet", () => {
     const gust = D.duel(with_(champ("A", 60), 1102, 2), bare(champ("B", 60)), pets);
     const plain = D.duel(with_(champ("A", 60), 1102, 1), bare(champ("B", 60)), pets);
     expect(gust.log).toEqual(plain.log);
+  });
+});
+
+describe("Ignite and Flash", () => {
+  const lit = (c: any, o: any = {}) => side(c, { spells: [11, 14], ...o });
+
+  it("Ignite deals 50 + 20 a level as true damage, a fifth each second for 5 s, cast at the start", () => {
+    // Level 1: 70, 14 at 1, 2, 3, 4, 5. A attacks for 1: B ends at 600 - 70 - its 1-damage hits.
+    const r = D.duel(lit(champ("A", 1)), side(champ("B", 1)), made, { seconds: 6 });
+    expect(r.log.find((e: any) => e.kind === "ignite")).toMatchObject({ t: 0, who: 0, amount: 70, until: 5 });
+    expect(r.log.filter((e: any) => e.key === "Ignite" && e.kind === "hit").map((e: any) => [e.t, e.amount])).toEqual([[1, 14], [2, 14], [3, 14], [4, 14], [5, 14]]);
+    // Level 9: 50 + 180 = 230.
+    expect(D.duel(lit(champ("A", 1), { level: 9 }), side(champ("B", 1)), made, { seconds: 1 }).log.find((e: any) => e.kind === "ignite").amount).toBe(230);
+    // Held back 2 s, it ignites when it can act; without Ignite in the pair, nothing.
+    expect(D.duel(lit(champ("A", 1)), side(champ("B", 1)), made, { head: -2, seconds: 3 }).log.find((e: any) => e.kind === "ignite").t).toBe(2);
+    expect(D.duel(side(champ("A", 1), { spells: [4, 11] }), side(champ("B", 1)), made).log.some((e: any) => e.key === "Ignite")).toBe(false);
+  });
+
+  it("Ignite cuts the target's healing by 40% while it burns, then not", () => {
+    // B steals half of each 46.15 hit: 23.08 healed, 13.85 while ignited (first 5 s). A hits for 1 and ignites.
+    const leech = (o: any = {}) => side(champ("B", 60), { items: [1], ...o });
+    const heals = (r: any) => r.log.filter((e: any) => e.who === 1 && e.kind === "heal").map((e: any) => [Number(e.t.toFixed(2)), Number(e.amount.toFixed(2))]);
+    // B starts 1 s late so it is hurt before it heals: its hits at 1, 2.67, 4.33 are cut, 6, 7.67 are not.
+    const r = D.duel(lit(champ("A", 60)), leech(), made, { head: 1, seconds: 8 });
+    const half = HIT_A / 2;
+    expect(heals(r)).toEqual([[1, +(half * 0.6).toFixed(2)], [2.67, +(half * 0.6).toFixed(2)], [4.33, +(half * 0.6).toFixed(2)], [6, +half.toFixed(2)], [7.67, +half.toFixed(2)]]);
+  });
+
+  it("Flash changes nothing: both start in range and every ability hits", () => {
+    const flash = D.duel(side(champ("A", 60), { spells: [4, 11] }), side(champ("B", 60)), made);
+    expect(flash.log).toEqual(D.duel(side(champ("A", 60)), side(champ("B", 60)), made).log);
   });
 });
