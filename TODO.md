@@ -12,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Nidalee:** Hunted mark (Takedown and Pounce bonuses), javelin distance; done when tests show each.
+- [ ] **Swap forms back mid-fight** (Nidalee's heal, Jayce's hammer, Elise's human Q): done when a test shows a swap after the combo.
 - [ ] **Distance damage** (Hecarim E, Nidalee Q at their minimum): pick a typical distance; done when tested and noted in DUELS.md.
 - [ ] **Why Lee Sin wins too often:** check energy costs and Flurry; done when the cause is fixed or ruled out in DUELS.md.
 - [ ] **Qiyana Q's terrain:** Ice root before the slow, Rock's bonus below 50% health; done when tests show each.

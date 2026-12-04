@@ -549,3 +549,51 @@ describe("resets and first-hit parts (Qiyana)", () => {
     }));
   });
 });
+
+describe("marks and form swaps (Nidalee's Hunted)", () => {
+  const flat = (e: number) => ({ type: "magic", terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0 });
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const parts = { Q: [flat(100)], Q2: [flat(50)], W2: [flat(40)] };
+  const casts = [{ key: "Q", cd: 1, combo: true }, { key: "Q2", cd: 20 }, { key: "W2", cd: 10 }];
+  const run = (mark: any, seconds: number) => {
+    const X = side(champ("A", 60));
+    return E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1, Q2: 1, W2: 1 }, parts, onHit: {}, opening: ["Q", "Q2"], mark, fight: { seconds, attack: false, casts } });
+  };
+  const mark = { by: ["Q"], seconds: 4, more: { Q2: 0.3 }, cd: { W2: 1 } };
+
+  it("a marked target takes more from the listed ability, and the listed cooldown is fixed while marked", () => {
+    // Q at 0 marks until 4; Q2 at 0.25 deals 50 x 1.3. W2 at 0.5, then every 1 s while marked: 1.5, 2.5, 3.5; the cast at
+    // 4.5 is after the mark, so the next waits the full 10 s. Q (combo only) is never cast again though its 1 s is up.
+    const r = run(mark, 6);
+    const at = (slot: string) => r.hits.filter((h: any) => h.slot === slot);
+    expect(at("Q2").map((h: any) => h.dealt)).toEqual([expect.closeTo(65, 6)]);
+    expect(at("W2").map((h: any) => h.t)).toEqual([0.5, 1.5, 2.5, 3.5, 4.5].map((v) => expect.closeTo(v, 6)));
+    expect(at("Q").length).toBe(1);
+    // Without the mark: Q2 deals 50 and W2 lands once.
+    const plain = run(null, 6);
+    expect(plain.hits.filter((h: any) => h.slot === "Q2")[0].dealt).toBe(50);
+    expect(plain.hits.filter((h: any) => h.slot === "W2").length).toBe(1);
+  });
+
+  it("Nidalee: javelin, then cougar form with ranks from R, Hunted Takedown and quick Pounces", () => {
+    // Level 6: R has its free rank plus one point = 2, and so do Takedown, Pounce and Swipe. Pounce at a Hunted target is
+    // back in 2.5 s (rank 2), Takedown deals 30% more. After the combo she stays a cougar.
+    const N = D.prepare({ champ: read("champions/Nidalee"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    expect(N.opening).toEqual(["Q", "R", "W2", "E2", "Q2"]);
+    expect([N.ranks.R, N.ranks.Q2, N.ranks.W2, N.ranks.E2]).toEqual([2, 2, 2, 2]);
+    expect(N.mark).toEqual({ by: ["Q", "W"], seconds: 4, more: { Q2: 0.3 }, cd: { W2: 2.5 } });
+    expect(N.casts.filter((c: any) => !c.combo).map((c: any) => c.key)).toEqual(["Q2", "W2", "E2"]);
+    const fight = (mark: any) => E.simulate({
+      build: N.build, data, target: dummy(), ranks: N.ranks, parts: N.parts, onHit: N.onHit, opening: N.opening, mark,
+      fight: { seconds: 5, attack: true, casts: N.casts }, endless: true,
+    });
+    const hunted = fight(N.mark), plain = fight(null);
+    const q2 = (r: any) => r.hits.find((h: any) => h.slot === "Q2").dealt;
+    expect(q2(hunted) / q2(plain)).toBeCloseTo(1.3, 6);
+    const pounces = (r: any) => r.hits.filter((h: any) => h.slot === "W2").map((h: any) => h.t);
+    expect(pounces(hunted).length).toBe(2);
+    expect(pounces(hunted)[1] - pounces(hunted)[0]).toBeGreaterThanOrEqual(2.5 - 1e-9);
+    expect(pounces(hunted)[1] - pounces(hunted)[0]).toBeLessThan(3);
+    expect(pounces(plain).length).toBe(1);
+  });
+});

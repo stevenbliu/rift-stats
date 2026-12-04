@@ -166,7 +166,15 @@ All from what the site already collects, per champion, role and patch, for the c
     and her passive lands with her first attack or ability (engine part `on: "first"`) and again after each W, taken as
     a new terrain. Assumed: she is enchanted before the fight and every W picks a different terrain. Not modeled: Q's
     terrain effects (Ice root, Rock execute, Wild stealth), R's terrain stun length. Not re-measured on live data yet.
-  - Nidalee: javelin at its minimum damage (no distance), no Hunted mark, so Takedown and Pounce lose their bonuses.
+  - Nidalee (and the other form swappers): the combo's Q, W and E after R were the human abilities again, so she
+    never fought as a cougar, and R spun every 3 s doing nothing. Fixed 2026-12-04: in the opening each R swaps form
+    and Q/W/E become the other form's ("Q2") where it has one; the fight then stays in the form the combo ends in
+    (casts marked `combo` only play in the opening). A form swap's R starts with a rank at level 1 plus points spent
+    (was the larger of 1 and the points), and Nidalee's cougar abilities take R's rank (`RANKED_BY_R`). Hunted (`MARKS`,
+    engine `mark`): javelin or trap marks the target for 4 s; Takedown deals 30% more and Pounce is back after its
+    3/2.5/2/1.5 s instead of 6. Assumed: the javelin lands at once (no flight time), she never swaps back to heal, and
+    Jayce fights in cannon form and Elise as a spider after their combos. Javelin still at minimum damage (queued).
+    Lee Sin vs Nidalee at level 6, no items: Lee won with 372 health left before, 86 after. Not re-measured on live data.
   - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
     the first things to check.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.

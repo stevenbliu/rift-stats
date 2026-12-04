@@ -408,15 +408,18 @@ export function plainTarget(t, hpPct = 100) {
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
  *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
- *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges }] } instead of actions: attack and cast whatever is ready until the
+ *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges, combo }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. With charges, cd is the
- *     refresh of one charge, one at a time (Vi E).
+ *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening.
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself).
  *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
  *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
  *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
+ *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
+ *     for seconds; while marked, the abilities in more deal that fraction more, and those in cd are ready again after
+ *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
  *   reset slot (Qiyana's passive and W). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
@@ -619,7 +622,7 @@ export function simulate(s) {
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
       const c = p.on === "cast" && !skip(i) ? now(slot, p) : null;
       if (!c?.times) continue;
-      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot));
+      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
@@ -632,6 +635,7 @@ export function simulate(s) {
     if (!first && s.onHit?.[slot]) onHits();
     const ramp = s.ramps?.[slot];
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
+    if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
     leave(slot);
     sim.t += 0.25;
@@ -660,6 +664,10 @@ export function simulate(s) {
     }
     sim.t = Math.min(start + seconds, until);
   };
+  /** Whether the target carries the mark now (Hunted). */
+  const hunted = () => !!s.mark && sim.t < (sim.state.marked ?? -1) - 1e-9;
+  /** Cooldowns set by a cast on a marked target: key -> seconds, instead of cdOf. */
+  const fixedCd = {};
   /** Stacks an ability has now (ramps). */
   const rampOf = (slot) => { const r = sim.state[`ramp${slot}`]; return r && sim.t < r.until - 1e-9 ? r.n : 0; };
   const cdOf = (c) => (c.fixed ? c.cd : cooldown(Math.max(0, c.cd - (s.ramps?.[c.key]?.less ?? 0) * rampOf(c.key)), hasteFor(sim.me, c.key)));
@@ -667,13 +675,18 @@ export function simulate(s) {
   const readyAt = (c, last) => {
     const l = last[c.key];
     if (l === undefined) return 0;
-    if (!c.charges) return l + cdOf(c);
+    if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c));
     return l.length < c.charges ? 0 : l[l.length - c.charges];
   };
   /** Cast c at t: a charge refreshes after the one before it. Abilities it resets are ready again. */
   const spend = (c, last, t) => {
     for (const k of s.resets?.[c.key] ?? []) delete last[k];
-    if (!c.charges) { last[c.key] = t; return; }
+    if (!c.charges) {
+      last[c.key] = t;
+      const fix = hunted() ? s.mark.cd?.[c.key] : undefined;
+      if (fix === undefined) delete fixedCd[c.key]; else fixedCd[c.key] = fix;
+      return;
+    }
     const l = (last[c.key] ?? []).filter((x) => x > t + 1e-9);
     last[c.key] = [...l, Math.max(t, l.at(-1) ?? t) + cdOf(c)];
   };
@@ -682,11 +695,12 @@ export function simulate(s) {
     const last = { ...seed.last };
     let next = seed.next ?? 0;
     const at = (c) => readyAt(c, last);
+    const later = casts.filter((c) => !c.combo); // combo: only in the opening (a form swapper's other form)
     for (let n = 0; n < 5000 && sim.t < seconds - 1e-9 && sim.died === undefined; n++) {
       sim.action = "";
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
-      const t = sim.t, ready = casts.find((c) => at(c) <= t + 1e-9);
+      const t = sim.t, ready = later.find((c) => at(c) <= t + 1e-9);
       if (ready) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
@@ -696,7 +710,7 @@ export function simulate(s) {
         attack();
         next = sim.t;
         sim.t = t + (next - t) / 5;
-      } else sim.t = Math.min(t + 0.25, seconds, ...casts.map(at), ...(attacks ? [next] : []));
+      } else sim.t = Math.min(t + 0.25, seconds, ...later.map(at), ...(attacks ? [next] : []));
     }
     if (sim.died === undefined) for (const f of effects) f.rule.tick?.(sim, f);
   };

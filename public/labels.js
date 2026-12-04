@@ -57,6 +57,17 @@ export const SET_UP = {
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, W: { 0: everyAttack } },
 };
 
+/**
+ * Duels only: a mark an ability puts on the target (engine `mark`). Nidalee's javelin and trap mark it Hunted for 4 s:
+ * Takedown deals 30% more and Pounce is ready again after the text's shorter cooldown (a number named in W2's text).
+ */
+export const MARKS = {
+  Nidalee: { by: ["Q", "W"], seconds: 4, more: { Q2: 30 }, cd: { W2: "spell.aspectofthecougar:pouncecooldown" } },
+};
+
+/** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
+export const RANKED_BY_R = { Nidalee: ["Q2", "W2", "E2"] };
+
 /** Duels only: casting the ability makes the listed ones ready again. Qiyana W refreshes Q. */
 export const RESETS = {
   Qiyana: { W: ["Q"] },

@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, RAMPS, RECASTS, RESETS, SET_UP } from "./labels.js";
+import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, MARKS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -58,6 +58,17 @@ export function shieldSeconds(ability, rank, x) {
 
 // ---------- a side ----------
 
+/** MARKS for the engine: more as fractions, cooldowns read from the named number in that ability's text at its rank. */
+function markOf(spec, abilities, ranks, x) {
+  if (!spec) return null;
+  const more = Object.fromEntries(Object.entries(spec.more ?? {}).map(([k, v]) => [k, v / 100]));
+  const cd = Object.fromEntries(Object.entries(spec.cd ?? {}).flatMap(([k, token]) => {
+    const a = abilities.find((y) => y.key === k), v = a?.nums?.[token];
+    return v && ranks[k] > 0 ? [[k, evaluate(v.e, { ...x, rank: ranks[k] }) * (v.x ?? 1)]] : [];
+  }));
+  return { by: spec.by, seconds: spec.seconds, more, cd };
+}
+
 /** An ability's labels in a 1v1: LABELS with ISOLATED and SET_UP over them, part by part. */
 const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], ...ISOLATED[id]?.[key], ...SET_UP[id]?.[key] } });
 
@@ -71,7 +82,9 @@ export function prepare(side, data) {
   const form = FORMS.has(champ.id);
   const basic = basicR(champ); // Udyr: R is a stance, not an ultimate; "ultimate down" leaves it alone
   const ranks = Object.fromEntries(abilities.map((a) => [a.key, a.slot === "P" ? 1 : side.ranks?.[a.slot] ?? 0]));
-  for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.max(1, ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
+  // A form swap starts with a rank at level 1 and takes the points spent on it on top.
+  for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
+  for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
   const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, isolated(champ.id, a.key))]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
@@ -80,16 +93,26 @@ export function prepare(side, data) {
   const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, {}, { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
-  const casts = abilities.filter((a) => ["Q", "W", "E", "R"].includes(a.key) && ranks[a.key] > 0).flatMap((a) => {
+  const [pre, post] = COMBOS[champ.id] ?? [];
+  const ult = ranks.R > 0 && !form && !basic;
+  const text = ult || form || (basic && ranks.R > 0) ? post : pre;
+  // Form swappers: each R in the combo swaps form, and Q, W and E then mean the other form's ("Q2") where it has one.
+  // The fight goes on in the form the combo ends in, without swapping again.
+  let other = false;
+  const has = (k) => abilities.some((a) => a.key === k);
+  const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).map((k) => {
+    if (form && k === "R") { other = !other; return k; }
+    return form && other && ["Q", "W", "E"].includes(k) && has(`${k}2`) ? `${k}2` : k;
+  }).filter((k) => k === "A" || ranks[k] > 0) : [];
+  const fightKeys = form ? ["Q", "W", "E"].map((k) => (other && has(`${k}2`) ? `${k}2` : k)) : ["Q", "W", "E", "R"];
+  const castKeys = form ? [...new Set([...fightKeys, ...opening.filter((k) => k !== "A")])] : fightKeys;
+  const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
-    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }) }] : [];
+    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }), ...(!fightKeys.includes(a.key) && { combo: true }) }] : [];
   });
-  const ult = ranks.R > 0 && !form && !basic;
-  const [pre, post] = COMBOS[champ.id] ?? [];
-  const text = ult || form || (basic && ranks.R > 0) ? post : pre;
-  const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
+  const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
   // Numbers named in GUARDS and RAMPS, read from the ability's text at its rank.
@@ -104,7 +127,7 @@ export function prepare(side, data) {
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
-  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -160,7 +183,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, mark: X.mark,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
