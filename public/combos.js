@@ -9,7 +9,7 @@
 export const COMBOS = {
   // Written from the ability texts: Udyr stuns first (E's attacks), then each stance's two empowered attacks;
   // Taliyah knocks the target through her stones (E then W stuns), then Q; Zaahen dashes in, then Q's double slash,
-  // W's pull and Q's recast (knock-up). Udyr's R is a stance he can take early, but the builds rank it at 6.
+  // W's pull and Q's recast (knock-up). Udyr's R is a stance ranked like the others: his second line plays whenever R has a point.
   Udyr: ["E AA AA Q AA AA W AA AA", "E AA AA R AA AA Q AA AA W AA AA"],
   Taliyah: ["E W Q AA", "E W Q AA"],
   Zaahen: ["E Q AA W Q AA", "E Q AA W Q AA R AA"],

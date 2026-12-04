@@ -105,9 +105,9 @@ All from what the site already collects, per champion, role and patch, for the c
 - **Combos:** each jungler opens with a known combo, then keeps fighting: casts whatever is back, otherwise attacks.
   `public/combos.js` has one combo before level 6 and one from 6 for 43 junglers, picked from Mobalytics' combo pages
   (read 2026-12-03): duel lines only, no Flash, escapes or gank set-ups. Udyr, Taliyah and Zaahen have none published;
-  theirs are written from the ability texts (2026-12-04): Udyr E AA AA, Q AA AA, W AA AA (R AA AA after E from 6);
+  theirs are written from the ability texts (2026-12-04): Udyr E AA AA, Q AA AA, W AA AA (R AA AA after E once R has a point);
   Taliyah E W Q (the stones stun when W knocks the target through them); Zaahen E Q AA W Q AA (+ R AA), with Q's
-  recast carrying its second hit and knock-up (`RECASTS`). Udyr can take R early in the game, but builds rank it at 6.
+  recast carrying its second hit and knock-up (`RECASTS`). Udyr's R has 6 ranks like his other stances (`basicR`: an R with more than 4 ranks): builds give it points at any level (rank n from level 2n-1, last in the max order when nothing is recorded), "ultimates down" leaves it, and his combo plays R whenever it has a point. The page's "Ultimates ready" toggle changes nothing for him.
 - **Crowd control on monsters only** doesn't count: a sentence that names monsters or minions and not champions or
   enemies (Taliyah's Q boulder stun, Evelynn W's monster charm). Jayce, Nidalee and Elise use R (form swap) from level 1. Sylas's stolen
   ultimate is left out; Kindred and Ekko cast R when low. Later: try every order of the opening combo and keep the

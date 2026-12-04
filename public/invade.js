@@ -44,8 +44,8 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     const [ua, ub] = ULTS[S.u];
     return LEVELS.map((level) => {
       const ult = level >= 6;
-      const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data), ult: ult && ua }, data);
-      const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data), ult: ult && ub }, data);
+      const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data);
+      const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data);
       const cells = HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) }));
       return { level, A, B, cells, need: needed(cells) };
     });

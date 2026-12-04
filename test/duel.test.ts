@@ -200,6 +200,32 @@ describe("a jungler at a level", () => {
     expect(b.spells).toEqual([4, 11]);
   });
 
+  it("ranks Udyr's R like a basic ability: from level 1, up to 6, not forced at 6", () => {
+    const udyr = read("champions/Udyr");
+    expect(D.basicR(udyr)).toBe(true);
+    expect(D.basicR(read("champions/LeeSin"))).toBe(false);
+    const bare = { mx: { QEW: [9, 5] } }; // nothing recorded per level: first three levels one each, then Q, E, W, R
+    const b = (level: number, r: object = bare) => D.jungleBuild(r, level, made, udyr).ranks;
+    expect(b(3)).toEqual({ Q: 1, W: 1, E: 1, R: 0 }); // one each of Q, E, W first
+    // Levels: 1 Q, 2 E, 3 W, 4 Q, 5 E... caps ceil(l/2): at 6 Q 3, E 2, W 1; R never forced.
+    expect(b(6)).toEqual({ Q: 3, W: 1, E: 2, R: 0 });
+    // Recorded R at level 1 counts (an ultimate's cap would refuse it); rank 6 reachable at 11.
+    const rec = { mx: { RQE: [9, 5] }, lv: { "1R": [9, 5], "2E": [9, 5], "3R": [9, 5], "4Q": [9, 5] } };
+    expect(b(4, rec)).toEqual({ Q: 1, W: 0, E: 1, R: 2 });
+    expect(b(18, rec)).toEqual({ Q: 6, W: 0, E: 6, R: 6 });
+    // Other junglers still take R at 6, 11 and 16.
+    expect(D.jungleBuild(bare, 6, made, read("champions/LeeSin")).ranks.R).toBe(1);
+  });
+
+  it("keeps Udyr's R stance with the ultimate down, and his combo uses it", () => {
+    const side = { champ: read("champions/Udyr"), level: 4, items: [], runes: [], shards: [], ranks: { Q: 1, W: 0, E: 1, R: 2 }, ult: false };
+    const X = D.prepare(side, data);
+    expect(X.ranks.R).toBe(2);
+    expect(X.ult).toBe(false); // not an ultimate: no "ultimate up" variant
+    expect(X.opening).toContain("R");
+    expect(X.opening).not.toContain("W"); // no points in W
+  });
+
   it("shops only at recalls, with the gold earned by then", () => {
     // 500 to start plus (520 - 120) a minute, less 450 for the pet. No recall before 3:36: only the pet.
     for (const level of [1, 2, 4]) expect(at(level)).toMatchObject({ recall: null, items: [1101] });
@@ -244,7 +270,10 @@ describe("real junglers", () => {
     // Udyr opens with E's stun; Taliyah's E then W stuns (her Q's boulder stuns only monsters); Zaahen's Q recast knocks up.
     const vs = (id: string, ult = true) => D.duel(real(id, ult), real("Garen", ult), data, { head: 3 });
     const cc = (r: any) => r.log.filter((e: any) => e.who === 0 && e.kind === "cc").map((e: any) => [e.key, e.word]);
-    expect(real("Udyr", false).opening).toEqual(["E", "A", "A", "Q", "A", "A", "W", "A", "A"]);
+    // R is a stance he ranks like the others: "ultimate down" leaves it in.
+    expect(real("Udyr", false).opening).toEqual(["E", "A", "A", "R", "A", "A", "Q", "A", "A", "W", "A", "A"]);
+    expect(D.prepare({ champ: read("champions/Udyr"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 2, R: 0 } }, data).opening)
+      .toEqual(["E", "A", "A", "Q", "A", "A", "W", "A", "A"]);
     expect(cc(vs("Udyr"))[0]).toEqual(["E", "stun"]);
     expect(cc(vs("Taliyah")).slice(0, 2)).toEqual([["E", "stunning"], ["W", "knocking"]]);
     expect(cc(vs("Taliyah")).some(([k]: any) => k === "Q")).toBe(false);

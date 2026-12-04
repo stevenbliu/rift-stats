@@ -66,8 +66,9 @@ export function prepare(side, data) {
   const { champ, level } = side;
   const abilities = keyed(champ);
   const form = FORMS.has(champ.id);
+  const basic = basicR(champ); // Udyr: R is a stance, not an ultimate; "ultimate down" leaves it alone
   const ranks = Object.fromEntries(abilities.map((a) => [a.key, a.slot === "P" ? 1 : side.ranks?.[a.slot] ?? 0]));
-  for (const a of abilities) if (a.slot === "R") ranks[a.key] = form ? Math.max(1, ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
+  for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.max(1, ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
@@ -80,9 +81,9 @@ export function prepare(side, data) {
     const cd = a.cd?.length ? a.cd[Math.min(ranks[a.key], a.cd.length) - 1] : 0;
     return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]) }] : [];
   });
-  const ult = ranks.R > 0 && !form;
+  const ult = ranks.R > 0 && !form && !basic;
   const [pre, post] = COMBOS[champ.id] ?? [];
-  const text = ult || form ? post : pre;
+  const text = ult || form || (basic && ranks.R > 0) ? post : pre;
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const pet = petOf(build, data, side.petStage);
@@ -265,6 +266,12 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
 
 // ---------- a jungler at a level, from the champion's stats ----------
 
+/** R ranks like Q, W and E (more than 4 ranks, Udyr's 6): a point any odd level, not at 6, 11 and 16. */
+export function basicR(champ) {
+  const r = (champ?.abilities ?? []).find((a) => a.slot === "R");
+  return (r?.ranks ?? 0) > 4;
+}
+
 /** When a jungler usually reaches each level, in minutes: a fixed estimate until timelines measure it. */
 export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.5, 5.8, 7, 8.2, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20.5, 22.5, 25];
 
@@ -297,16 +304,19 @@ export const RECALLS = [3.6, 7.5, 11, 14.5, 18, 21.5, 25];
  * Returns { level, minute, recall, gold (earned by the recall), budget (after the pet), items, runes, shards, ranks,
  * spells (the most common pair, ids) }.
  */
-export function jungleBuild(row, level, data) {
+export function jungleBuild(row, level, data, champ) {
   const minute = LEVEL_MINUTE[level];
   const ranks = { Q: 0, W: 0, E: 0, R: 0 };
-  const order = [...(top(row.mx) ?? "QWE")];
-  const cap = (s, l) => (s === "R" ? (l >= 16 ? 3 : l >= 11 ? 2 : l >= 6 ? 1 : 0) : Math.min(5, Math.ceil(l / 2)));
+  const basic = basicR(champ);
+  // The max order covers Q, W and E; a basic R comes last when not recorded.
+  const order = [...(top(row.mx) ?? "QWE"), ...(basic ? ["R"] : [])];
+  const most = (s) => (champ?.abilities ?? []).find((a) => a.slot === s)?.ranks ?? (s === "R" ? 3 : 5);
+  const cap = (s, l) => (s === "R" && !basic ? (l >= 16 ? 3 : l >= 11 ? 2 : l >= 6 ? 1 : 0) : Math.min(most(s), Math.ceil(l / 2)));
   for (let l = 1; l <= level; l++) {
     const k = top(row.lv, (key) => parseInt(key) === l);
     let slot = k ? k.replace(/^\d+/, "") : null;
     if (!(slot in ranks) || ranks[slot] >= cap(slot, l)) { // not recorded: the usual R levels, then the most common max order
-      slot = ranks.R < cap("R", l) ? "R" : (l <= 3 && order.find((s) => !ranks[s])) || order.find((s) => ranks[s] < cap(s, l));
+      slot = !basic && ranks.R < cap("R", l) ? "R" : (l <= 3 && order.find((s) => !ranks[s])) || order.find((s) => ranks[s] < cap(s, l));
     }
     if (slot) ranks[slot]++;
   }
@@ -364,8 +374,8 @@ export function shop(bag, gold, path, cmp, items) {
 export function matchup(a, b, level, data, heads = [-5, -3, -1, 0, 1, 3, 5]) {
   const ultStates = level >= 6 ? [[true, true], [true, false], [false, true], [false, false]] : [[false, false]];
   return ultStates.map(([ua, ub]) => {
-    const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data), ult: ua }, data);
-    const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data), ult: ub }, data);
+    const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ua }, data);
+    const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ub }, data);
     return { ult: [ua, ub], A, B, cells: heads.map((head) => ({ head, ...duel(A, B, data, { head }) })) };
   });
 }
