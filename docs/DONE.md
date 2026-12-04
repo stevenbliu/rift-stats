@@ -65,3 +65,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Kha'Zix's evolved Q arrive-with toggle (Q cooldown 45% shorter on an isolated target, kept with R down).
 - 2026-12-04: InvadeOrNot: Shadow Assassin's E cooldown 10 s at every rank (condition `cdTo`), with known-answer test.
 - 2026-12-04: InvadeOrNot: Kayn's two forms measured on live data (RMS gap 15.0 off, 21.2 Shadow Assassin, 28.8 Darkin Slayer); cause listed in DUELS.md.
+- 2026-12-04: InvadeOrNot: realistic level clock (15 at 25:00, 18 at 33:00, from live games reaching each level vs game length); late-level timeline averages need 90% of games to count.

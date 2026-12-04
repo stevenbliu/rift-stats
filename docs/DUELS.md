@@ -83,11 +83,19 @@ All from what the site already collects, per champion, role and patch, for the c
 - **Level to minute (built 2026-12-04):** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
   4 after a full clear). Measured from jungler timelines: the crawler records each level's first `LEVEL_UP` event, in
   seconds, as `lm` (level: [sum of seconds, games]; `levelTimes` in `src/clear.ts`, `addLevels` in `src/stats.ts`), on
-  the same timelines it reads for clear times. The page takes the average once a level has 20 games (`levelMinutes` in
-  `public/duel.js`) and the fixed table otherwise (`LEVEL_MINUTE`: 1:45, 2:18, 3:18, 4:30, 5:48, ... 18 at 25:00), never
-  earlier than the level before. The average is over games that reach the level, so late levels lean to long games. The
-  table's level column shows the earlier side's time, both on hover, with "~" when either is the estimate. Empty until
-  the crawler change is deployed; about 17 more keys per jungle row.
+  the same timelines it reads for clear times. The page takes the average once a level has 20 games and 90% of the
+  row's timelines reach it (`levelMinutes` in `public/duel.js`, `LEVEL_REACH`); the average is over games that got there,
+  so a level only some games reach looks early (quick games end first; stomps level fast). Past the last trusted level
+  it uses the fixed table's gaps at the jungler's own pace there (measured / fixed time), never earlier than the level
+  before. The table's level column shows the earlier side's time, both on hover, with "~" when either is the estimate.
+- **Fixed table (`LEVEL_MINUTE`, corrected 2026-12-04):** 2 1:45, 3 2:18, 4 3:18, 5 4:42, 6 6:12, 7 7:36, 8 9:12,
+  9 10:48, 10 12:30, 11 14:30, 12 16:30, 13 19:00, 14 22:00, 15 25:00, 16 27:30, 17 30:00, 18 33:00. The old table had
+  18 at 25:00. Levels 13-18 from live Master+ (10 popular junglers, 2026-12-04): the share of jungle games reaching each
+  level (from skill orders) against the share of games lasting at least t: 15 65.5% (games past 25:00: 64.9%), 16 52%
+  (27:00), 17 37% (29:20), 18 23% (32:00); Lee Sin alone 16 28:24, 17 31:12, 18 34:06. Below level 13 most games reach
+  every level, so that method can't place them; those are hand estimates (6 after about two clears). Effect on
+  `duel-gaps.mjs 0` (48 pairs, builds bought at the later minutes): RMS gap 13.1 → 12.5 with levels equal, 15.0 → 13.5
+  time-weighted. Timelines replace it per jungler once the crawler change is deployed (about 17 more keys per jungle row).
 - **Gold at that minute:** 500 to start plus (gold per minute - 120) for each minute; the average includes the passive
   gold, which starts at 1:05. Less 450 for the pet.
 - **Shopping (built):** only at recalls (`RECALLS`: 3:36, 7:30, 11:00, then every 3.5 minutes), with the gold earned by

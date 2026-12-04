@@ -727,17 +727,32 @@ describe("a jungler at a level", () => {
     expect(b.spells).toEqual([4, 11]);
   });
 
-  it("reaches levels when timelines say, once a level has 20 games", () => {
-    const lm = { 2: [100 * 20, 20], 3: [130 * 19, 19], 6: [300 * 40, 40], 7: [200 * 20, 20] };
+  it("reaches levels when timelines say, once a level has 20 games and 90% of games get there", () => {
+    const lm = { 2: [100 * 40, 40], 3: [130 * 19, 19], 6: [300 * 40, 40], 7: [200 * 40, 40], 15: [1200 * 30, 30] };
     const w = D.levelMinutes({ lm });
     expect(w[2]).toBeCloseTo(100 / 60); // measured: 1:40
-    expect(w[3]).toBe(D.LEVEL_MINUTE[3]); // 19 games: still the fixed 2.3
-    expect([w[4], w[5]]).toEqual([3.3, 4.5]); // not recorded
+    const pace = 100 / 60 / 1.75; // 1:40 against the fixed 1:45
+    expect(w[3]).toBeCloseTo(100 / 60 + 0.55 * pace); // 19 games: the fixed gap from level 2, at its pace
+    expect(w[5]).toBeCloseTo(100 / 60 + (4.7 - 1.75) * pace); // not recorded
     expect(w[6]).toBe(5); // 300 s
     expect(w[7]).toBe(5); // 200 s would be before level 6: held at level 6's time
+    // Level 15: 30 of 40 games reach it (75%), and they're the fast ones: 20:00 isn't trusted. Fixed gaps from
+    // level 7 at level 7's pace (5:00 against 7:36).
+    expect(w[15]).toBeCloseTo(5 + (25 - 7.6) * (5 / 7.6));
     expect(w.measured.slice(2, 8)).toEqual([true, false, false, false, true, true]);
+    expect(w.measured[15]).toBe(false);
     expect([...D.levelMinutes(null)]).toEqual(D.LEVEL_MINUTE);
-    // Level 6 at 7:30 instead of 5:48: the build is the one bought at the 7:30 recall.
+  });
+
+  it("puts junglers at level 15 around 25:00 and 18 after 30:00 without timelines", () => {
+    const w = D.levelMinutes(null);
+    expect(w[15]).toBe(25);
+    expect(w[18]).toBeGreaterThan(30);
+    for (let l = 3; l <= 18; l++) expect(w[l]).toBeGreaterThan(w[l - 1]);
+  });
+
+  it("buys the build of the recall before the level", () => {
+    // Level 6 at 7:30 instead of 6:12: the build is the one bought at the 7:30 recall.
     const late = D.jungleBuild({ ...row, lm: { 6: [450 * 25, 25] } }, 6, { ...made, items: { ...made.items, 1101: { gold: 450, stats: {} } }, runes: data.runes });
     expect(late).toMatchObject({ minute: 7.5, recall: 7.5, items: [1101, 12, 13] });
   });

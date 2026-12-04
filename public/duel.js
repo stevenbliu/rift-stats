@@ -553,22 +553,37 @@ export function basicR(champ) {
   return (r?.ranks ?? 0) > 4;
 }
 
-/** When a jungler usually reaches each level, in minutes: a fixed estimate, used where timelines haven't measured it. */
-export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.5, 5.8, 7, 8.2, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20.5, 22.5, 25];
+/**
+ * When a jungler usually reaches each level, in minutes: a fixed estimate, used where timelines haven't measured it.
+ * Levels 13-18 come from live Master+ games (share of jungle games reaching each level against how long games last,
+ * docs/DUELS.md); level 15 at about 25:00, 18 at about 33:00.
+ */
+export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.7, 6.2, 7.6, 9.2, 10.8, 12.5, 14.5, 16.5, 19, 22, 25, 27.5, 30, 33];
 /** Games a level needs in the row's lm before its measured time replaces the fixed one. */
 export const LEVEL_MIN_GAMES = 20;
+/**
+ * Share of the row's timelines that must reach a level for its average to count. The average is over the games that
+ * got there, so a level only long games reach looks early (a quick game ends before level 18; a stomp gets there fast).
+ */
+export const LEVEL_REACH = 0.9;
 
 /**
  * When this jungler reaches each level, in minutes (index = level), from its role row's lm (level: [sum of seconds,
- * games], from timelines); levels with fewer than LEVEL_MIN_GAMES games keep LEVEL_MINUTE. Never earlier than the
- * level before. measured[level] says which came from timelines.
+ * games], from timelines). A level counts as measured with LEVEL_MIN_GAMES games and LEVEL_REACH of the games that
+ * reached level 2. Past the last measured level, the fixed table's gaps, at the jungler's own pace there (measured
+ * time / fixed time). Never earlier than the level before. measured[level] says which came from timelines.
  */
 export function levelMinutes(row) {
   const minutes = [...LEVEL_MINUTE], measured = LEVEL_MINUTE.map(() => false);
+  const all = Math.max(0, ...Object.values(row?.lm ?? {}).map(([, g]) => g));
+  let pace = 1;
   for (let l = 2; l < minutes.length; l++) {
     const [sum, games] = row?.lm?.[l] ?? [0, 0];
-    if (games >= LEVEL_MIN_GAMES) { minutes[l] = sum / games / 60; measured[l] = true; }
-    minutes[l] = Math.max(minutes[l], minutes[l - 1]);
+    if (games >= LEVEL_MIN_GAMES && games >= LEVEL_REACH * all) {
+      minutes[l] = Math.max(sum / games / 60, minutes[l - 1]);
+      measured[l] = true;
+      pace = minutes[l] / LEVEL_MINUTE[l];
+    } else minutes[l] = minutes[l - 1] + (LEVEL_MINUTE[l] - LEVEL_MINUTE[l - 1]) * pace;
   }
   return Object.assign(minutes, { measured });
 }
