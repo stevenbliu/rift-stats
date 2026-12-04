@@ -82,7 +82,35 @@ export function prepare(side, data) {
   const text = ult || form ? post : pre;
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).filter((k) => k === "A" || ranks[k] > 0) : [];
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
-  return { id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  const pet = petOf(build, data, side.petStage);
+  return { pet, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+}
+
+// ---------- Smite and the jungle pet ----------
+
+const PETS = new Set([1101, 1102, 1103, 1105, 1106, 1107]);
+
+/** Unleashed Smite's damage to a champion, true damage, any level (wiki, patch 26.12). */
+export const SMITE_DAMAGE = 40;
+/** When the pet has its first 15 treats (Smite reaches champions) and is fully grown (35), in minutes: an estimate. */
+export const PET_MINUTES = [4.5, 11];
+/** Scorchclaw: 5% of the target's maximum health as true damage over 4 s, a tick a second; 100 embers at 6 a second. */
+export const BURN = { share: 0.05, ticks: 4, refill: 100 / 6 };
+const PET_KINDS = { Scorchclaw: "scorch", Mosstomper: "moss", Gustwalker: "gust" };
+
+/**
+ * The side's jungle pet, from its items: { id, kind: scorch | moss | gust, stage: 0 egg, 1 Smite on champions, 2 grown,
+ * shield (Mosstomper's, grown) } or null. stage: given, else from the build's minute.
+ */
+export function petOf(build, data, stage) {
+  const id = build.items.find((i) => PETS.has(i));
+  const item = id && data.items[id];
+  if (!item) return null;
+  const kind = Object.entries(PET_KINDS).find(([word]) => item.name.includes(word))?.[1] ?? null;
+  const minute = build.minute ?? 10;
+  stage ??= minute >= PET_MINUTES[1] ? 2 : minute >= PET_MINUTES[0] ? 1 : 0;
+  const shield = kind === "moss" && stage >= 2 && item.calc?.MaxShield ? evaluate(item.calc.MaxShield.e, { level: build.level }) : 0;
+  return { id, kind, stage, shield };
 }
 
 /**
@@ -122,6 +150,15 @@ function timeline(X, Y, data, seconds) {
     const ability = spell(s.action) ? X.abilities.find((a) => a.key === s.action[0]) : null;
     events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action, cast: !!ability, lasts: ability ? shieldSeconds(ability, X.ranks[ability.key], x) : SHIELD_SECONDS });
   }
+  // Smite once, at the start (one charge kept for the camps), and Scorchclaw's burn on the first hit, then each refill.
+  if (X.pet?.stage >= 1) events.push({ t: 0, kind: "hit", amount: SMITE_DAMAGE, key: "Smite", type: "true", cast: false });
+  if (X.pet?.kind === "scorch" && X.pet.stage >= 2) {
+    let ready = 0;
+    for (const e of events) if (e.kind === "hit" && e.key !== "Smite" && e.amount > 0 && e.t >= ready) {
+      e.burn = BURN.share * Y.me.hp.total;
+      ready = e.t + BURN.refill;
+    }
+  }
   for (const c of r.casts) {
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
@@ -145,12 +182,28 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const events = timeline(X, n ? A : B, data, seconds);
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
-      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, shields: [], dead: null,
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null,
+      shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
+
     };
   });
   const plan = (s, q) => q.events[q.i].t + s.offset + q.held;
   const when = (s, q) => (q.i < q.events.length ? Math.max(plan(s, q), s.free, q.cast ? s.mute : 0) : Infinity);
   const log = [];
+  sides.forEach((s, n) => { if (s.shields.length) log.push({ t: 0, who: n, kind: "shield", key: "Mosstomper", amount: s.X.pet.shield }); });
+  // Damage over time already on the target: it ticks whatever its dealer does next.
+  const dots = [];
+  /** n deals amount to the other side at t, through its shields; true when that kills. */
+  const strike = (n, t, amount, key) => {
+    const foe = sides[1 - n];
+    foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
+    let rest = amount;
+    for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
+    foe.hp -= rest;
+    log.push({ t, who: n, kind: "hit", key, amount });
+    if (foe.hp <= 0) foe.dead = t;
+    return foe.hp <= 0;
+  };
   for (let guard = 0; guard < 20000; guard++) {
     // Earliest event first; on a tie, A before B, then the order the side planned them.
     let best = null;
@@ -160,6 +213,12 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       const order = q.events[q.i].i;
       if (!best || t < best.t || (t === best.t && (n < best.n || (n === best.n && order < best.order)))) best = { t, n, q, order };
     }));
+    const dot = dots.reduce((a, d) => (!a || d.t < a.t ? d : a), null);
+    if (dot && dot.t <= seconds && (!best || dot.t < best.t)) {
+      dots.splice(dots.indexOf(dot), 1);
+      if (strike(dot.n, dot.t, dot.amount, dot.key)) break;
+      continue;
+    }
     if (!best || !(best.t <= seconds)) break;
     const { t, n, q } = best, me = sides[n], foe = sides[1 - n];
     const planned = plan(me, q), stopped = Math.max(planned, me.free);
@@ -167,12 +226,8 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     q.held += t - stopped;
     const e = q.events[q.i++];
     if (e.kind === "hit") {
-      foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
-      let rest = e.amount;
-      for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
-      foe.hp -= rest;
-      log.push({ t, who: n, kind: "hit", key: e.key, amount: e.amount });
-      if (foe.hp <= 0) { foe.dead = t; break; }
+      if (strike(n, t, e.amount, e.key)) break;
+      if (e.burn) for (let k = 1; k <= BURN.ticks; k++) dots.push({ t: t + k, n, amount: e.burn / BURN.ticks, key: "Scorchclaw" });
     } else if (e.kind === "heal") {
       const before = me.hp;
       me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount);
@@ -198,7 +253,6 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
 
 /** When a jungler usually reaches each level, in minutes: a fixed estimate until timelines measure it. */
 export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.5, 5.8, 7, 8.2, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20.5, 22.5, 25];
-const PETS = new Set([1101, 1102, 1103, 1105, 1106, 1107]);
 
 const top = (o, keep = () => true) => Object.entries(o ?? {}).filter(([k]) => keep(k)).sort((a, b) => b[1][0] - a[1][0])[0]?.[0];
 

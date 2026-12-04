@@ -238,3 +238,62 @@ describe("real junglers", () => {
     expect(D.needed([{ head: 0, winner: 1, finished: false }])).toEqual([null, null]);
   });
 });
+
+describe("Smite and the jungle pet", () => {
+  // The made-up champions with the real pet items: Scorchclaw 1101, Gustwalker 1102, Mosstomper 1103.
+  const pets: any = { ...made, items: { ...made.items, 1101: items[1101], 1102: items[1102], 1103: items[1103] } };
+  const with_ = (c: any, pet: number, petStage?: number, o: any = {}) =>
+    D.prepare({ champ: c, level: 1, items: [pet], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, petStage, ...o }, pets);
+  const bare = (c: any) => D.prepare({ champ: c, level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, pets);
+
+  it("the pet grows with the minute: Smite reaches champions from 4.5, fully grown from 11", () => {
+    const at = (minute: number) => D.petOf({ items: [1103], level: 1, minute }, pets).stage;
+    expect([at(3), at(4.5), at(10.9), at(11)]).toEqual([0, 1, 1, 2]);
+    expect(D.petOf({ items: [1001], level: 1 }, pets)).toBe(null);
+  });
+
+  it("Smite deals 40 true damage once, at the start, when it can reach champions", () => {
+    const r = D.duel(with_(champ("A", 60), 1102, 1), bare(champ("B", 60)), pets);
+    const smites = r.log.filter((e: any) => e.key === "Smite");
+    expect(smites).toEqual([{ t: 0, who: 0, kind: "hit", key: "Smite", amount: 40 }]);
+    // A 46.15 attack and Smite at 0: B has 600 - 46.15 - 40 after the first moment.
+    expect(r.log.filter((e: any) => e.t === 0 && e.who === 0).reduce((n: number, e: any) => n + e.amount, 0)).toBeCloseTo(40 + HIT_A, 6);
+    // Held back 2 s, it smites when it can act.
+    expect(D.duel(with_(champ("A", 60), 1102, 1), bare(champ("B", 60)), pets, { head: -2 }).log.find((e: any) => e.key === "Smite").t).toBeCloseTo(2, 6);
+    // An egg: no Smite on champions.
+    expect(D.duel(with_(champ("A", 60), 1102, 0), bare(champ("B", 60)), pets).log.some((e: any) => e.key === "Smite")).toBe(false);
+  });
+
+  it("Mosstomper, grown, starts the fight with 200 shield at level 1 (360 at 18)", () => {
+    expect(D.petOf({ items: [1103], level: 18 }, pets, 2).shield).toBe(360);
+    // B's 46.15 hits: four leave 15.4 of the shield, the fifth takes the rest and 30.77 of health.
+    const r = D.duel(with_(champ("A", 1), 1103, 2), bare(champ("B", 60)), pets, { seconds: 5 * (1 / 0.6) - 0.01 });
+    expect(r.log[0]).toMatchObject({ t: 0, who: 0, kind: "shield", key: "Mosstomper", amount: 200 });
+    expect(r.left[0]).toBeCloseTo(600 - (5 * HIT_A - 200), 6);
+    // Not grown: no shield.
+    expect(D.duel(with_(champ("A", 1), 1103, 1), bare(champ("B", 60)), pets, { seconds: 1 }).left[0]).toBeCloseTo(600 - HIT_A, 6);
+  });
+
+  it("Scorchclaw, grown, burns 5% of the target's health over 4 s on the first hit, again once the embers refill", () => {
+    // A's first hit at 0: 30 true damage, 7.5 at 1, 2, 3, 4. Embers refill in 16.67 s: the hit at 16.67 or the next one
+    // burns again (4 more ticks by 22 s); the third would come after 33 s.
+    const r = D.duel(with_(champ("A", 10), 1101, 2), bare(champ("B", 10)), pets);
+    const ticks = r.log.filter((e: any) => e.key === "Scorchclaw");
+    expect(ticks.slice(0, 4).map((e: any) => [e.t, e.amount])).toEqual([[1, 7.5], [2, 7.5], [3, 7.5], [4, 7.5]]);
+    expect(ticks.length).toBe(8);
+    expect(ticks[4].t).toBeGreaterThanOrEqual(17.66);
+  });
+
+  it("the burn keeps ticking while its dealer is stunned", () => {
+    const stun = ability("Q", "Hits the target, <status>Stunning</status> it for 2.5 seconds.", {}, 100);
+    // B stuns A at 1 s (held back 1 s); A hit at 0, so its burn ticks at 1..4 while A waits until 3.5.
+    const r = D.duel(with_(champ("A", 10), 1101, 2), side(champ("B", 10, [stun])), pets, { head: 1 });
+    expect(r.log.filter((e: any) => e.key === "Scorchclaw").slice(0, 4).map((e: any) => e.t)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("Gustwalker's speed changes nothing: both start in range", () => {
+    const gust = D.duel(with_(champ("A", 60), 1102, 2), bare(champ("B", 60)), pets);
+    const plain = D.duel(with_(champ("A", 60), 1102, 1), bare(champ("B", 60)), pets);
+    expect(gust.log).toEqual(plain.log);
+  });
+});

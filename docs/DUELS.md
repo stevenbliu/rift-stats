@@ -57,7 +57,15 @@ For a pair of junglers (A against B), one table per ultimate state:
   11: +1 s 810, +3 s 793), because the held side's crowd control then lands at a different point of the other's combo.
 - **Lee Sin vs Jarvan IV, Master+, live data:** Jarvan wins even fights at 2 to 4, Lee from 6 on; at 6 Lee wins by a few
   health from even and loses if Jarvan starts 3 s early. Head starts move margins the way they should (tested on three pairs).
-- **Not yet:** Smite, pets, summoners, damage reduction from the
+- **Smite and pets** (numbers from the wiki, patch 26.12-26.16, and items.json): every side with a jungle pet has Smite.
+  The pet's growth follows the minute (`PET_MINUTES`, an estimate): 15 treats at 4:30, when Unleashed Smite reaches
+  champions, and fully grown (35 treats) at 11:00. Smite deals 40 true damage, any level, once at the start (the other
+  charge is kept for camps); not held by silences. Grown Scorchclaw: the first damaging hit burns 5% of the target's
+  maximum health as true damage, 1.25% a second for 4 s, and again on the first hit after the embers refill (100 at 6 a
+  second, 16.7 s); assumed full at the start. The ticks keep going while the dealer is stunned. The slow does nothing.
+  Grown Mosstomper: a 200-360 shield (200 to level 10, +20 a level after) up before the fight, lasting until broken.
+  Gustwalker's speed does nothing in range. Pets 1105-1107 are the older 40-treat versions and read the same way.
+- **Not yet:** summoners, damage reduction from the
   target's abilities, missing-health damage against the other side's healing. In TODO.
 
 ## What each side has at a level
