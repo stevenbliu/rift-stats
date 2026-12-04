@@ -2,6 +2,7 @@
 
 One line per finished queue item, newest first.
 
+- 2026-12-04: InvadeOrNot: arrive-with toggles above the matrix (`CONDITIONS`), first Rengar's Full Ferocity; fights won keeps every level equal (Steven's call).
 - 2026-12-04: InvadeOrNot: Bel'Veth starts duels with Lavender stacks by minute (21 at minute 10).
 - 2026-12-04: InvadeOrNot: Bel'Veth never casts R in a 1v1 (no Void Coral) and Sejuani's E waits for four frost stacks (`NEEDS`).
 - 2026-12-04: InvadeOrNot Hecarim: W's armor, magic resist and 25% healing for 4 s, Q's stacks (shorter cooldown, more damage), in duels.

@@ -12,6 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
+- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier, Bel'Veth's R after a takedown, Kindred's marks, Evelynn camouflaged); done when one more is on the page with a test.
 - [ ] **Evelynn's camouflage from 6** (arms Sudden Impact, empowers E's dash; neither modeled); done when her level 6+ fights use both with a test.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
@@ -79,8 +80,6 @@ Pushed 2026-12-02 02:28 UTC, but Workers Builds left it "queued" and never built
 - [ ] After a day live: check that a save still takes little CPU, that each `crawl_state` row stays well under 2 MB (estimate: 0.7 MB), and that player lookups still get through while the crawler uses its full 80 calls.
 
 ## Needs Steven
-- InvadeOrNot: should Rengar start fights with full Ferocity (stacked in the bush or during R), paying for it with Q, W and E cooldowns? At 4 without that cost his gaps drop from 21.3 to 13.7 points (RMS of 8 pairs). Numbers in docs/DUELS.md, "Rengar vs Lee Sin and Viego".
-- InvadeOrNot's "Fights won": keep levels counted equally (proposed), or weight them by time spent at each level? Weighting fixes Bel'Veth vs Jarvan, Lee and Viego but widens the 80-pair gaps (RMS 17.2 to 18.5 points). Numbers in docs/DUELS.md, "Weighting the fight share by level".
 - For the daily game data update: repository Settings → Actions → General → allow GitHub Actions to create pull requests. It starts once the workflow is on `main`.
 - Start the stuck Workers build for d1b5a7f (see "Waiting for a deploy"). Claude couldn't retry it: the Cloudflare connector has no Workers Builds access, and an empty commit to retrigger it was blocked by the permission check.
 - Remove the `rs-champ` entry from the main folder's `.claude/launch.json` when you no longer need the preview of the `champion-page` worktree.

@@ -498,6 +498,35 @@ describe("recasts", () => {
   });
 });
 
+describe("conditions: abilities cast before the fight", () => {
+  const cast = (o: any) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 5000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1 }, parts: { Q: [{ type: "true", terms: [{ e: 100, scale: 1 }], on: "cast", times: 1 }] }, onHit: {},
+    opening: o.opening, before: o.before, fight: { seconds: 12, attack: false, casts: [{ key: "Q", cd: 10, fixed: true, ...o.c }] }, endless: true,
+  }).casts.map((c: any) => c.t);
+
+  it("start on cooldown: a 10 s Q cast 2 s before is back at 8; the opening skips it", () => {
+    expect(cast({})).toEqual([0, 10]);
+    expect(cast({ before: { Q: 2 } })).toEqual([8]);
+    expect(cast({ before: { Q: 2 }, opening: ["Q"] })).toEqual([8]); // not a recast at 0
+    expect(cast({ before: { Q: 2 }, c: { charges: 1 } })).toEqual([8]); // one charge, refreshing in 10
+  });
+
+  it("Rengar's Full Ferocity: Q, W and E learned and cast 2 s before, 1 + 3 = 4 stacks, so his first one is empowered", () => {
+    const at = (level: number, ranks: any, conditions: string[] = []) => D.prepare({ champ: read("champions/Rengar"), level, items: [], runes: [], shards: [], ranks, conditions }, data);
+    const off = at(9, { Q: 5, W: 1, E: 2, R: 1 }), on = at(9, { Q: 5, W: 1, E: 2, R: 1 }, ["ferocity"]);
+    expect([off.empower.start, on.empower.start]).toEqual([1, 4]);
+    expect(on.before).toEqual({ Q: 2, W: 2, E: 2 });
+    expect(at(2, { Q: 1, W: 0, E: 1, R: 0 }, ["ferocity"]).empower.start).toBe(3); // two learned: not full
+    // In a fight the first Q, W or E cast is the empowered one, and none comes before its cooldown is back.
+    const r = D.duel(on, D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data), data);
+    const casts = (E.simulate({ build: on.build, data, target: { ...on.me, kind: "champion" }, ranks: on.ranks, parts: on.parts, onHit: on.onHit, opening: on.opening, recasts: on.recasts, before: on.before, empower: on.empower, fight: { seconds: 10, attack: true, casts: on.casts }, endless: true }).casts ?? []).filter((c: any) => ["Q", "W", "E"].includes(c.key));
+    expect(casts[0].empowered).toBe(true);
+    expect(casts[0].t).toBeGreaterThan(1.9);
+    expect(r.log.length).toBeGreaterThan(0);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

@@ -424,8 +424,8 @@ All from what the site already collects, per champion, role and patch, for the c
   in the bush or during R's camouflage) at every level, RMS 21.3 to 13.7: Lee 23 to 29%, Viego 26 to 31%, Jarvan 27
   to 31%, Hecarim 30 to 39% (44), Qiyana 29 to 50%, Graves 36 to 49% (51), Kha'Zix 43 to 56% (54), Talon 39 to 56%
   (55). Not adopted: in game the casts that stack it put Q, W and E on cooldown (not modeled), and whether Ferocity
-  holds out of combat long enough is unconfirmed. Proposed, needs Steven: start at 4 with the stacking casts' cooldowns
-  running. Lee and Viego stay 20+ points under even then; left after: W's cleanse (Lee's Q twice in 6 s is right, see
+  holds out of combat long enough is unconfirmed. Decided (2026-12-04): a toggle on the page, off by default; see "Conditions a
+  jungler arrives with". Lee and Viego stay 20+ points under even then; left after: W's cleanse (Lee's Q twice in 6 s is right, see
   "Lee Sin's Q cooldown starts on Q1").
 - **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
   King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
@@ -546,7 +546,7 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   time at some levels than others; weighting by that (from the levels-by-minute the site has) would test whether the
   gap is the model or the measure. Queued.
 
-## Weighting the fight share by level (2026-12-04, proposed, not decided)
+## Weighting the fight share by level (2026-12-04, decided: every level counts equally)
 
 - "Fights won" counts the 10 table levels (2, 3, 4, 6, 8, 9, 11, 13, 16, 18) the same. Tried in `scripts/duel-gaps.mjs`
   only (the page is unchanged): each level weighted by the minutes spent at it, from reaching it to reaching the next
@@ -566,7 +566,8 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   gaps grow. To 15 min makes them worse still (Bel'Veth vs Lee 26%).
 - So Bel'Veth's gap was the measure, not the model, only for those three; neither weighting is better overall. The
   biggest gaps (Rengar's 30-45 points, Wukong vs Rengar +41, Hecarim vs Lee -29) don't move with any weighting: they
-  are the model. Proposal: keep equal weights on the page; keep the 30-minute weighting as a column in the script.
+  are the model. Decided by Steven (2026-12-04): every level counts equally on the page; the 30-minute weighting stays a column in
+  the script.
 
 ## Lee Sin's Q cooldown starts on Q1 (2026-12-04)
 
@@ -579,3 +580,19 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
 - The engine already does this (`spend` at the first cast; a recast takes only its cast time). Known answer
   (test/duel.test.ts): level 9, rank 5 Q, no haste, Q1 at 0, Q2 at 2.25 s, the next Q1 at 6.0 s, not 8.25 s. Nothing
   changed in the duels; Lee's 818 stands, so his edge over Rengar is elsewhere (Rengar's side, listed above).
+
+## Conditions a jungler arrives with (2026-12-04, `CONDITIONS` in duel.js, engine `before`)
+
+- Steven's call: important conditionals become toggles above the matrix instead of one fixed assumption. Each is per
+  side, off by default, kept in the address (`xa=`, `xb=`), swapped with the sides, and dropped for a champion that
+  doesn't have it. The usual-opponents check uses A's conditions only.
+- A condition lists abilities cast `ago` seconds before the fight (engine `before`: they start on cooldown, an opening
+  skips them until they're back, the clock casts them then) and whether each adds an empower stack.
+- Rengar's Full Ferocity: Q, W and E (those learned) cast 2 s before, so 1 (the leap) + 3 = 4 stacks and his first
+  ability after the leap is empowered, but only once its cooldown is back. Known answers: start 1 off, 4 on, 3 at level
+  2 (two learned); a 10 s Q cast 2 s before comes back at 8.
+- Live Master+ (`COND=ferocity duel-gaps.mjs 0 Rengar`, both sides): with the cooldowns paid, Full Ferocity loses more
+  fights than arriving with 1: RMS gap 21.2 to 29.6 (Lee 23 to 17%, Viego 26 to 17%, Kha'Zix 43 to 21%). Free of the
+  cooldowns it was 13.7, so the cost is what decides it; in game he stacks well before he arrives (longer `ago`) and
+  Ferocity's out-of-combat decay isn't in the files.
+

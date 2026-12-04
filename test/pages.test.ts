@@ -822,6 +822,32 @@ describe("InvadeOrNot", () => {
     ok(page);
   });
 
+  it("switches the conditions a jungler can arrive with, per side, kept in the address", async () => {
+    // The sample has no Rengar: give Lee Sin a made-up condition (his Q cast 2 s before) for the test.
+    const { CONDITIONS } = await import("../public/duel.js");
+    CONDITIONS.LeeSin = [{ key: "early", label: "Q used", tip: "Q cast 2 s before", cast: ["Q"], ago: 2 }];
+    try {
+      const page = await open("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0");
+      ok(page);
+      const button = () => $(page, 'button[data-cond="a:early"]');
+      expect(button().getAttribute("aria-pressed")).toBe("false");
+      expect(button().getAttribute("data-tip")).toBe("Q cast 2 s before");
+      expect(page.querySelectorAll("button[data-cond]").length).toBe(1); // Xin Zhao has none
+      const before = page.querySelectorAll(".iv-cell").map((c) => c.textContent).join("|");
+      button().click();
+      await page.settle();
+      expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0&xa=early");
+      expect(button().getAttribute("aria-pressed")).toBe("true");
+      expect(page.querySelectorAll(".iv-cell").map((c) => c.textContent).join("|")).not.toBe(before); // Q on cooldown changes fights
+      ok(page);
+      $(page, "#iv-swap").click();
+      await page.settle();
+      expect(page.location.hash).toBe("#/invade?a=XinZhao&b=LeeSin&u=0&c=6:0&xb=early");
+      expect($(page, 'button[data-cond="b:early"]').getAttribute("aria-pressed")).toBe("true");
+      ok(await open("#/invade?a=LeeSin&b=XinZhao&xa=early,bogus&xb=early")); // unknown or not theirs: dropped
+    } finally { delete CONDITIONS.LeeSin; }
+  });
+
   it("says when a jungler has no jungle games, and survives a bad address", async () => {
     ok(await open("#/invade?a=Nobody&b=LeeSin&u=x&c=zz"));
     const page = await open("#/invade?a=LeeSin&b=Zed");

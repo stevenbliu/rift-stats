@@ -32,13 +32,14 @@ function compute(a, b) {
   return LEVELS.map((level) => {
     const ult = level >= 6;
     const [A, B] = bestOrders( // as the page does (invade.js compute): each side plays its best opening order
-      prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data),
-      prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data), data);
+      prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua, conditions: COND }, data),
+      prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub, conditions: COND }, data), data);
     return { level, cells: HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) })) };
   });
 }
 // Proposed (not on the page): weight each table level by the minutes both sides spend at it, from reaching it to
 // reaching the next table level (the last one runs to END), the two sides' level clocks averaged.
+const COND = (process.env.COND ?? "").split(",").filter(Boolean); // conditions switched on for both sides (CONDITIONS in duel.js), e.g. COND=ferocity
 const END = Number(process.env.END ?? 30); // minutes; END=15 counts only the jungle-duel phase
 function timeWeighted(rows, a, b) {
   const ma = levelMinutes(a.row), mb = levelMinutes(b.row), at = (l) => (ma[l] + mb[l]) / 2;

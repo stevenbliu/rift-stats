@@ -133,7 +133,14 @@ export function prepare(side, data) {
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
-  const empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
+  // Conditions the page can switch on (CONDITIONS): abilities cast just before the fight, for their stacks.
+  const before = {};
+  let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
+  for (const c of (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key))) {
+    const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
+    for (const k of cast) before[k] = c.ago;
+    if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
+  }
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
   // Numbers named in GUARDS and RAMPS, read from the ability's text at its rank.
@@ -155,7 +162,7 @@ export function prepare(side, data) {
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -219,6 +226,15 @@ export function countsAt(id, minute) {
   return {};
 }
 
+/**
+ * Conditions a jungler can arrive with, switched on per side on the page (the fight's default is off).
+ * cast: abilities used ago seconds before the fight, so they start on cooldown; stacks: each of them adds a stack to
+ * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4).
+ */
+export const CONDITIONS = {
+  Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
+};
+
 export function stacksAt(build, data) {
   const opt = {}, minute = build.minute ?? 10;
   for (const c of controlsOf(build, data)) {
@@ -236,7 +252,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
+    opening: X.opening, recasts: X.recasts, before: X.before, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

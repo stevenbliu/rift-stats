@@ -3,7 +3,7 @@
 
 import { gameData } from "./abilities.js";
 import { COMBOS } from "./combos.js";
-import { bestOrders, duel, jungleBuild, levelMinutes, needed, prepare } from "./duel.js";
+import { CONDITIONS, bestOrders, duel, jungleBuild, levelMinutes, needed, prepare } from "./duel.js";
 import { SHARDS } from "./engine.js";
 
 const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
@@ -49,13 +49,16 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
   const keyToId = Object.fromEntries(list.map((id) => [byId[id].key, id]));
   const pickOr = (v, d) => (list.includes(v) ? v : d);
   const S = { a: pickOr(params.get("a"), "LeeSin"), b: pickOr(params.get("b"), "JarvanIV"), u: Math.min(3, Math.max(0, Number(params.get("u")) || 0)), cell: params.get("c") || "6:0" };
+  // Conditions each side arrives with (CONDITIONS in duel.js), off unless switched on.
+  const conds = (id, v) => (v ?? "").split(",").filter((k) => (CONDITIONS[id] ?? []).some((c) => c.key === k));
+  S.xa = conds(S.a, params.get("xa")); S.xb = conds(S.b, params.get("xb"));
   if (S.b === S.a) S.b = list.find((id) => id !== S.a);
 
   const icon = (id, cls = "icon") => `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${dd.v}/img/champion/${id}.png" alt="" width="36" height="36">`;
   const itemIcon = (id) => (items[id] ? `<img class="icon xs" src="https://ddragon.leagueoflegends.com/cdn/${dd.v}/img/item/${items[id].icon}" alt="" data-tip="${esc(items[id].name)}" width="22" height="22">` : "");
   const runeIcon = (id) => (data.runes[id] ? `<img class="icon xs" src="https://ddragon.leagueoflegends.com/cdn/img/${data.runes[id].icon}" alt="" data-tip="${esc(data.runes[id].name)}" width="22" height="22">` : "");
   const name = (id) => esc(byId[id]?.name ?? id);
-  const save = () => history.replaceState(null, "", `#/invade?a=${S.a}&b=${S.b}&u=${S.u}&c=${S.cell}`);
+  const save = () => history.replaceState(null, "", `#/invade?a=${S.a}&b=${S.b}&u=${S.u}&c=${S.cell}${S.xa.length ? `&xa=${S.xa.join(",")}` : ""}${S.xb.length ? `&xb=${S.xb.join(",")}` : ""}`);
 
   const sides = {}; // id -> { champ, row }
   async function load(id) {
@@ -66,13 +69,13 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
 
   let table = null, trust = null; // trust: the usual opponents' rows, once asked for
   const record = (x, y) => realRecord(sides[x]?.row, sides[y]?.row, byId[x].key, byId[y].key);
-  function compute(a, b) {
+  function compute(a, b, xa = S.xa, xb = S.xb) {
     const [ua, ub] = ULTS[S.u];
     return LEVELS.map((level) => {
       const ult = level >= 6;
       const [A, B] = bestOrders(
-        prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data),
-        prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data), data);
+        prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua, conditions: xa }, data),
+        prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub, conditions: xb }, data), data);
       const cells = HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) }));
       return { level, A, B, cells, need: needed(cells), when: [levelMinutes(a.row), levelMinutes(b.row)] };
     });
@@ -83,7 +86,14 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <button class="iv-swap" id="iv-swap" aria-label="Swap sides" data-tip="Swap sides">⇄</button>
       <label class="iv-side b"><select id="iv-b" aria-label="Enemy jungler">${list.map((id) => `<option value="${id}" ${id === S.b ? "selected" : ""}>${name(id)}</option>`).join("")}</select>${icon(S.b, "icon lg")}</label>
     </div>
-    <div class="bar"><span class="muted">Ultimates ready</span><div class="tabs" role="group" aria-label="Ultimates ready">${ULTS.map(([, , l], n) => `<button data-ult="${n}" aria-pressed="${S.u === n}">${l === "Only A" ? `Only ${name(S.a)}` : l === "Only B" ? `Only ${name(S.b)}` : l}</button>`).join("")}</div></div>`;
+    <div class="bar"><span class="muted">Ultimates ready</span><div class="tabs" role="group" aria-label="Ultimates ready">${ULTS.map(([, , l], n) => `<button data-ult="${n}" aria-pressed="${S.u === n}">${l === "Only A" ? `Only ${name(S.a)}` : l === "Only B" ? `Only ${name(S.b)}` : l}</button>`).join("")}</div>${conditionBar()}</div>`;
+
+  /** A pressed-or-not button per condition the two junglers can arrive with. */
+  function conditionBar() {
+    const buttons = [["a", S.a, S.xa], ["b", S.b, S.xb]].flatMap(([side, id, on]) => (CONDITIONS[id] ?? []).map((c) =>
+      `<button data-cond="${side}:${c.key}" aria-pressed="${on.includes(c.key)}" data-tip="${esc(c.tip)}">${icon(id, "icon xs")} ${esc(c.label)}</button>`));
+    return buttons.length ? `<div class="tabs iv-conds" role="group" aria-label="Arrives with">${buttons.join("")}</div>` : "";
+  }
 
   /** "Lee Sin by 230": the winner's color, stronger the more health is left. */
   function cell(r, c) {
@@ -134,7 +144,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     const out = [];
     for (const o of opps) {
       const b = await load(o.id).catch(() => null);
-      out.push({ ...o, model: b?.row ? modelShare(compute(a, b)) : null });
+      out.push({ ...o, model: b?.row ? modelShare(compute(a, b, S.xa, [])) : null });
       await new Promise((r) => setTimeout(r, 0)); // let the page breathe between pairs
     }
     if (!location.hash.startsWith("#/invade") || sides[S.a] !== a) return;
@@ -238,6 +248,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       S[e.target.id === "iv-a" ? "a" : "b"] = e.target.value;
       if (S.a === S.b) S[e.target.id === "iv-a" ? "b" : "a"] = list.find((id) => id !== S.a);
       if (S.a !== was) trust = null;
+      S.xa = conds(S.a, S.xa.join(",")); S.xb = conds(S.b, S.xb.join(","));
       save(); draw();
     }
   });
@@ -246,7 +257,13 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     if (!t) return;
     if (t.id === "iv-check") { t.disabled = true; t.textContent = "Checking…"; check(); }
     else if (t.dataset.opp) { S.b = t.dataset.opp; save(); draw(); }
-    else if (t.id === "iv-swap") { trust = null; [S.a, S.b] = [S.b, S.a]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
+    else if (t.id === "iv-swap") { trust = null; [S.a, S.b] = [S.b, S.a]; [S.xa, S.xb] = [S.xb, S.xa]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
+    else if (t.dataset.cond) {
+      const [side, key] = t.dataset.cond.split(":"), k = side === "a" ? "xa" : "xb";
+      S[k] = S[k].includes(key) ? S[k].filter((x) => x !== key) : [...S[k], key];
+      if (side === "a") trust = null;
+      save(); draw();
+    }
     else if (t.dataset.ult) { trust = null; S.u = Number(t.dataset.ult); save(); draw(); }
     else if (t.dataset.cell && table) {
       S.cell = t.dataset.cell; save();

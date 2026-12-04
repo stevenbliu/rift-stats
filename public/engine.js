@@ -446,6 +446,8 @@ export function plainTarget(t, hpPct = 100) {
  *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack, starting from start;
  *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
+ *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
+ *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
  *   reset slot (Qiyana's passive and W). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
@@ -883,8 +885,17 @@ export function simulate(s) {
     if (sim.died === undefined) for (const f of effects) f.rule.tick?.(sim, f);
   };
   /** A combo before the fight: abilities in its order, attacks as in onClock. */
+  /** Cooldowns already running at the start: before: { Q: seconds ago }. */
+  const cooling = (casts) => {
+    const last = {};
+    for (const [key, ago] of Object.entries(s.before ?? {})) {
+      const c = casts.find((x) => x.key === key);
+      if (c) last[key] = c.charges ? [cdOf(c) - ago] : -ago;
+    }
+    return last;
+  };
   const open = ({ seconds, casts }) => {
-    const seed = { last: {}, next: 0, form: 0 }, recasts = {};
+    const seed = { last: cooling(casts), next: 0, form: 0 }, recasts = {}, waiting = new Set(Object.keys(seed.last));
     for (const a of s.opening) {
       if (sim.died !== undefined || sim.t >= seconds - 1e-9) break;
       sim.action = a;
@@ -899,6 +910,7 @@ export function simulate(s) {
       if (a.startsWith("wait")) { sim.t += Number(a.slice(4)) || 1; continue; }
       const c = casts.find((x) => x.key === a);
       if ((s.ranks?.[a] ?? 1) < 1) continue;
+      if (waiting.has(a)) { if (c && sim.t < readyAt(c, seed.last) - 1e-9) continue; waiting.delete(a); } // cast before the fight, not back yet
       if (c && seed.last[a] !== undefined && sim.t < readyAt(c, seed.last) - 1e-9) { // a recast
         const n = (recasts[a] = (recasts[a] ?? 0) + 1), spec = s.recasts?.[a]?.[n - 1];
         if (spec) cast(a, null, seconds, { spec, n }); else sim.t += 0.25;
@@ -913,7 +925,7 @@ export function simulate(s) {
     }
     return seed;
   };
-  if (s.fight) onClock(s.fight, s.opening ? open(s.fight) : {});
+  if (s.fight) onClock(s.fight, s.opening ? open(s.fight) : { last: cooling(s.fight.casts) });
   else for (const a of s.actions) {
     sim.action = a;
     if (a === "A") attack();

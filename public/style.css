@@ -749,3 +749,5 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .iv-trow .n { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iv-trow .gap { font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .iv-trow { grid-template-columns: minmax(0, 1fr) 56px 56px 36px; gap: 4px; } }
+.iv-conds button { display: inline-flex; align-items: center; gap: 6px; }
+.iv-conds .icon { width: 20px; height: 20px; }
