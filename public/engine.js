@@ -770,7 +770,8 @@ export function simulate(s) {
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot, missing);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
-        sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first, aoe: s.aoe?.[slot] });
+        const dealt = sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first, aoe: s.aoe?.[slot] });
+        if (p.drain && sim.champion) sim.heal(dealt * p.drain, slot); // a share of what it dealt (Darkin Slayer's Q, W and R)
         first = false;
       }
     }

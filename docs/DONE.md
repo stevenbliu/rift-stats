@@ -60,3 +60,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Kindred's "4 Marks" arrive-with toggle (Marks grow Q's attack speed, W's and E's health-share damage; 0 when off), with known-answer test.
 - 2026-12-04: InvadeOrNot: Bel'Veth's "True form" arrive-with toggle (R's max health and total attack speed, +1 Lavender, R learned only), with known-answer test.
 - 2026-12-04: InvadeOrNot: Evelynn's "Demon Shade" arrive-with toggle (first E empowered; from 6 camouflage arms Sudden Impact), with known-answer test; replaces the separate camouflage item.
+- 2026-12-04: InvadeOrNot: Kayn's "Darkin Slayer" arrive-with toggle (max-health Q and R, the form's healing via ability `drain`), with known-answer test; base Kayn's W no longer knocks up (form-only paragraphs in `ccOf`).

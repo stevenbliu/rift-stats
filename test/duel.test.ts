@@ -564,6 +564,31 @@ describe("conditions: abilities cast before the fight", () => {
   });
 });
 
+describe("Kayn's Darkin Slayer (CONDITIONS)", () => {
+  const at = (conditions: string[] = []) => D.prepare({ champ: read("champions/Kayn"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions }, data);
+  // Level 9, no items: 90.242 attack damage, no bonus AD or health, so the form heals 25%. Target: 2,000 health, no armor.
+  const hits = (X: any, k: string) => {
+    const target = { ...X.me, hp: { total: 2000, base: 2000, bonus: 0 }, armor: { total: 0, base: 0, bonus: 0 }, kind: "champion" };
+    const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: [k], fight: { seconds: 0.5, attack: false, casts: [] }, endless: true });
+    const sum = (v: any[]) => +v.reduce((n, h) => n + (h.dealt ?? h.amount), 0).toFixed(2);
+    return [sum(r.hits.filter((h: any) => h.action === k)), sum(r.heals)];
+  };
+
+  it("off: Q 2 x 195 = 390, W 85, R 150 and no healing; on: Q 2 x (65% x 90.242 + 6% x 2,000) = 357.31 healing 25%, R 15% x 2,000 = 300 healing 100%", () => {
+    const off = at(), on = at(["darkin"]);
+    expect([hits(off, "Q"), hits(off, "W"), hits(off, "R")]).toEqual([[390, 0], [85, 0], [150, 0]]);
+    expect([hits(on, "Q"), hits(on, "W"), hits(on, "R")]).toEqual([[357.31, 89.33], [85, 21.25], [300, 300]]);
+  });
+
+  it("W's knock-up only in Darkin Slayer (it read as one for blue Kayn too); paragraphs of other forms still count", () => {
+    const w = read("champions/Kayn").abilities.find((a: any) => a.slot === "W");
+    expect([at().without, at(["darkin"]).without]).toEqual([["Darkin Slayer", "Shadow Assassin"], ["Shadow Assassin"]]);
+    expect(D.ccOf(w, 1, {}, at().without)).toBeNull();
+    expect(D.ccOf(w, 1, {}, at(["darkin"]).without)).toMatchObject({ seconds: 1, moved: true });
+    expect(D.ccOf(ability("Q", "<keywordMajor>Mega Gnar:</keywordMajor> <status>Stuns</status> for 1 second."), 1, {}, ["Darkin Slayer"])).toMatchObject({ seconds: 1 });
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

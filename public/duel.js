@@ -31,12 +31,16 @@ function lasting(ability, from, rank, x) {
 /**
  * The crowd control an ability puts on its target: { seconds, word, moved, silence } or null. The longest
  * stop wins; a silence counts only when there is no stop. Roots and slows are null.
+ * without: names of forms the side hasn't taken; a paragraph headed by one ("Darkin Slayer: Additionally Knocks Up")
+ * doesn't count (FORM_ONLY).
  */
-export function ccOf(ability, rank, x) {
+export function ccOf(ability, rank, x, without = []) {
   if (!ability || rank < 1) return null;
   let best = null, quiet = null;
   for (const m of ability.text.matchAll(/<status>(.*?)<\/status>/gi)) {
     const word = m[1].toLowerCase();
+    const head = /^\s*<keywordMajor>([^<]*?):?<\/keywordMajor>/i.exec(ability.text.slice(0, m.index).split(/<br\s*\/?>/i).at(-1))?.[1];
+    if (head && without.includes(head)) continue;
     const silence = SILENCE.test(word);
     if (!STOPS.test(word) && !silence) continue;
     if (/immun|ignor|cleans|remov|reduc|resist/i.test(strip(ability.text.slice(Math.max(0, m.index - 50), m.index)))) continue;
@@ -62,6 +66,9 @@ export function shieldSeconds(ability, rank, x) {
 }
 
 // ---------- a side ----------
+
+/** Permanent forms whose paragraphs in the texts only count once taken (a condition's form): Kayn's two. */
+export const FORM_ONLY = { Kayn: ["Darkin Slayer", "Shadow Assassin"] };
 
 /** MARKS for the engine: more as fractions, cooldowns read from the named number in that ability's text at its rank. */
 function markOf(spec, abilities, ranks, x) {
@@ -101,15 +108,26 @@ export function prepare(side, data) {
   // A form swap starts with a rank at level 1 and takes the points spent on it on top.
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
-  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, isolated(champ.id, a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
+  // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
+  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0));
+  const relabel = (key) => {
+    const l = isolated(champ.id, key);
+    for (const c of conditions) for (const [i, o] of Object.entries(c.parts?.[key] ?? {})) l[key][i] = { ...l[key][i], ...o };
+    return l;
+  };
+  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, relabel(a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   const dashes = side.dashes ?? DASHES[champ.id] ?? {};
-  // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
-  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0));
   const armed = dashes.start || conditions.some((c) => c.armed && (ranks[c.armed] ?? 0) > 0);
   build.opt = { ...stacksAt(build, data), ...(armed && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap or camouflage
   const bare = computeStats(build, data);
+  // A form's drains (Darkin Slayer's healing) grow with bonus health: worked out here and set on the parts.
+  for (const c of conditions) if (c.drain) {
+    const v = abilities.find((a) => a.key === c.drain.by)?.nums[c.drain.share];
+    const share = v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0;
+    for (const [key, list] of Object.entries(c.drain.parts)) for (const [i, plus] of list) if (parts[key]?.[i]) parts[key][i] = { ...parts[key][i], drain: share + plus };
+  }
   const stacks = Object.assign({ ...side.stacks }, ...conditions.map((c) => c.counts ?? {}));
   const counts = { ...(side.counts ?? countsAt(champ.id, build.minute)) };
   for (const c of conditions) for (const [k, n] of Object.entries(c.buffs ?? {})) counts[k] = (counts[k] ?? 0) + n;
@@ -169,7 +187,8 @@ export function prepare(side, data) {
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { before, stacks, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  const without = (FORM_ONLY[champ.id] ?? []).filter((f) => !conditions.some((c) => c.form === f));
+  return { before, stacks, without, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -240,12 +259,15 @@ export function countsAt(id, minute) {
  * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off);
  * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned;
  * empower: the side's empower spec while on (EMPOWER's fields, gain 0: no stacks from casts); armed: Sudden Impact armed at
- * the start once that ability is learned (Evelynn's camouflage from 6).
+ * the start once that ability is learned (Evelynn's camouflage from 6); form: the FORM_ONLY name it takes, so that form's
+ * paragraphs count; parts: overrides of ISOLATED by ability and part; drain: { by, share, parts: { Q: [[part, plus]] } },
+ * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
   Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
+  Kayn: [{ key: "darkin", label: "Darkin Slayer", tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -321,7 +343,7 @@ function timeline(X, Y, data, seconds) {
     if (back && !c.recast) events.push({ t: c.t, kind: "recover", key: c.key, cast: true, share: back.share, window: back.window ?? 0 });
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
-    const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
+    const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
     if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);

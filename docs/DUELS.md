@@ -613,3 +613,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   leaving it arms Sudden Impact at the start. Known answers (level 9, E1, 1,000-health target, 0 MR, no runes): E hits 120
   then 90 with the toggle, 90 and 90 without; Sudden Impact armed at level 9 only, not at 3. Left out: the empowered E's
   dash arming Sudden Impact before 6 (the rune's cooldown would then matter), the E's move speed, Demon Shade's healing.
+- Kayn's Darkin Slayer (2026-12-04, `form`, `parts` and `drain` in a condition): he arrives transformed into Rhaast.
+  Q deals part 1 (65% AD + 6% + 3.5% per 100 bonus AD of max health, per hit, twice) instead of part 0; R deals part 1
+  (15% + 0.1% per bonus AD of max health) instead of part 0; Q, W and R heal the passive's 25% (+5% per 100 bonus health,
+  read with the side's stats) of the physical damage dealt to champions, R 75% more for its own heal. Engine: ability
+  parts now take `drain` like on-hit ones. Bug fixed with it: `ccOf` read "Darkin Slayer: Additionally Knocks Up" as a
+  1 s knock-up on every Kayn's W; a paragraph headed by a `FORM_ONLY` form now counts only when a condition takes that
+  form. Known answers (level 9, Q5 W1 R1, no items, 90.242 AD, 2,000-health target, 0 armor): off Q 390, W 85, R 150, no
+  healing; on Q 357.31 healing 89.33, W 85 healing 21.25, R 300 healing 300. Not checked: whether Rhaast's Q heals and
+  hits twice (read as per hit) and whether R's damage also gets the passive's 25% (counted). At level 9 with no items the
+  form loses more to Lee Sin than blue Kayn (Lee ends on 261 health vs 160): base Q's 195 per hit beats 65% AD + 6% of
+  max health until bonus AD comes, as in game, where he transforms mid-game. Shadow Assassin (the 3 s bonus damage after
+  8 s out of combat, R's longer range) isn't a toggle yet.
