@@ -12,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Combos for Udyr, Taliyah, Zaahen** (none published yet). Done when written and tested.
+- [ ] **Udyr ranks R like a basic ability** (any level, up to 6 ranks?). Done when his builds and combos use R before 6, with a test.
 - [ ] **Jungle levels by minute from timelines** instead of a fixed table. Done when the crawler records them and the page uses them.
 - [ ] **Compare with real jungle matchup win rates.** Show both side by side and list the pairs that disagree most.
 

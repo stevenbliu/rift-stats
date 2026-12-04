@@ -9,7 +9,7 @@ describe("jungle combos", () => {
 
   it("covers the most played junglers", () => {
     expect(entries.length).toBeGreaterThanOrEqual(40);
-    for (const id of ["LeeSin", "JarvanIV", "Graves", "Hecarim", "Viego", "Khazix", "MonkeyKing", "Belveth"]) expect(COMBOS[id]).toBeTruthy();
+    for (const id of ["LeeSin", "JarvanIV", "Graves", "Hecarim", "Viego", "Khazix", "MonkeyKing", "Belveth", "Udyr", "Taliyah", "Zaahen"]) expect(COMBOS[id]).toBeTruthy();
   });
 
   it("names real champions and only known keys", () => {

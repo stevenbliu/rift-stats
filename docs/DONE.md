@@ -9,3 +9,4 @@ One line per finished queue item, newest first.
 - 2026-12-03: InvadeOrNot: two-sided `duel()`, junglers built at each level from their jungle rows, combos played, and the `#/invade` page for one pair (dark, light, phone checked).
 - 2026-12-03: InvadeOrNot combos for 43 junglers from Mobalytics (`public/combos.js`).
 - 2026-12-04: InvadeOrNot: Ignite in duels (true damage over 5 s, 40% healing cut, the role's usual spell pair); Flash changes nothing.
+- 2026-12-04: InvadeOrNot combos for Udyr, Taliyah and Zaahen (from ability texts), Zaahen's Q recast; crowd control on monsters only no longer counts (Taliyah Q).

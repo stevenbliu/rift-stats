@@ -9,7 +9,7 @@ import { SHARDS } from "./engine.js";
 const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
 const HEADS = [-5, -3, -1, 0, 1, 3, 5]; // B first ... A first
 const ULTS = [[true, true, "Both"], [true, false, "Only A"], [false, true, "Only B"], [false, false, "Neither"]];
-const JUNGLERS = [...Object.keys(COMBOS), "Udyr", "Taliyah", "Zaahen"];
+const JUNGLERS = Object.keys(COMBOS);
 
 const clock = (min) => `${Math.floor(min)}:${String(Math.round((min % 1) * 60)).padStart(2, "0")}`;
 

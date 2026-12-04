@@ -2,11 +2,17 @@
 // Picked from Mobalytics' combo pages (mobalytics.gg/lol/champions/<name>/combos, read 2026-12-03), keeping duel
 // lines and dropping Flash, escapes and gank set-ups. Keys: Q W E R, AA = basic attack, EAA = empowered attack
 // (Shaco, Cho'Gath, Master Yi, Ekko, Zac, Shyvana passives). A key twice in a row is a recast (Lee Sin Q, Aatrox Q).
-// After the combo a side keeps fighting: whatever is back, otherwise attacks. Champions missing here (Udyr, Taliyah,
-// Zaahen: no combos published yet) use "best ready ability first".
+// After the combo a side keeps fighting: whatever is back, otherwise attacks. Udyr, Taliyah and Zaahen have no
+// published combos: theirs are written from the ability texts (2026-12-04), see docs/DUELS.md.
 
 /** Champion id → [before level 6, from level 6]. */
 export const COMBOS = {
+  // Written from the ability texts: Udyr stuns first (E's attacks), then each stance's two empowered attacks;
+  // Taliyah knocks the target through her stones (E then W stuns), then Q; Zaahen dashes in, then Q's double slash,
+  // W's pull and Q's recast (knock-up). Udyr's R is a stance he can take early, but the builds rank it at 6.
+  Udyr: ["E AA AA Q AA AA W AA AA", "E AA AA R AA AA Q AA AA W AA AA"],
+  Taliyah: ["E W Q AA", "E W Q AA"],
+  Zaahen: ["E Q AA W Q AA", "E Q AA W Q AA R AA"],
   LeeSin: ["W AA AA E AA E AA Q Q", "Q W R Q AA E AA"],
   JarvanIV: ["E Q AA W AA", "E Q AA R AA"],
   Graves: ["W AA E AA Q AA", "W Q AA E AA R AA"],

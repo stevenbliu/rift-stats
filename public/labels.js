@@ -29,6 +29,7 @@ export const RECASTS = {
   Nocturne: { R: [{ parts: [0], moved: true }] }, // the dash
   Briar: { W: [{ parts: [1, 2], moved: true }] }, // Snack Attack
   Ambessa: { Q: [{ parts: [1], moved: true }] }, // Sundering Slam
+  Zaahen: { Q: [{ parts: [2], moved: true }] }, // the second attack, with the knock-up
 };
 
 /**

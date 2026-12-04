@@ -165,6 +165,19 @@ describe("crowd control from ability texts", () => {
     expect(D.ccOf(ability("Q", "<status>Silences</status> for 2 seconds and <status>Stuns</status> for 1 second."), 1, {})).toMatchObject({ seconds: 1, silence: false });
     expect(D.ccOf(ability("Q", "<status>Stuns</status> for @Dur@ seconds.", { dur: { e: ["rank", 1, 1.25, 1.5] } }), 2, {})).toMatchObject({ seconds: 1.25 });
   });
+
+  it("skips crowd control that only lands on monsters or minions", () => {
+    expect(D.ccOf(ability("Q", "Hits champions. Monsters hit by the boulder are <status>Stunned</status> for 2.5 seconds."), 1, {})).toBeNull();
+    expect(D.ccOf(ability("Q", "Minions are <status>Knocked Up</status>."), 1, {})).toBeNull();
+    expect(D.ccOf(ability("Q", "Monsters take more. Enemies are <status>Stunned</status> for 1 second."), 1, {})).toMatchObject({ seconds: 1 });
+    // Taliyah's Q stuns monsters only; her E's stones stun champions.
+    const tal = read("champions/Taliyah").abilities;
+    expect(D.ccOf(tal.find((a: any) => a.slot === "Q"), 1, {})).toBeNull();
+    expect(D.ccOf(tal.find((a: any) => a.slot === "E"), 1, {})).toMatchObject({ word: "stunning" });
+    // Evelynn's W charms champions for its own length; the monsters' line after it doesn't count.
+    const eve = read("champions/Evelynn").abilities.find((a: any) => a.slot === "W");
+    expect(D.ccOf(eve, 1, {})).toMatchObject({ word: "charms", seconds: D.ccOf({ ...eve, text: eve.text.split("<li>Against monsters")[0] }, 1, {}).seconds });
+  });
 });
 
 describe("a jungler at a level", () => {
@@ -225,6 +238,20 @@ describe("real junglers", () => {
     expect(keys(1)[0]).toBe("E");
     expect(r.log.some((e: any) => e.who === 1 && e.kind === "cc" && e.key === "Q")).toBe(true);
     expect(r.finished).toBe(true);
+  });
+
+  it("Udyr, Taliyah and Zaahen play their written combos", () => {
+    // Udyr opens with E's stun; Taliyah's E then W stuns (her Q's boulder stuns only monsters); Zaahen's Q recast knocks up.
+    const vs = (id: string, ult = true) => D.duel(real(id, ult), real("Garen", ult), data, { head: 3 });
+    const cc = (r: any) => r.log.filter((e: any) => e.who === 0 && e.kind === "cc").map((e: any) => [e.key, e.word]);
+    expect(real("Udyr", false).opening).toEqual(["E", "A", "A", "Q", "A", "A", "W", "A", "A"]);
+    expect(cc(vs("Udyr"))[0]).toEqual(["E", "stun"]);
+    expect(cc(vs("Taliyah")).slice(0, 2)).toEqual([["E", "stunning"], ["W", "knocking"]]);
+    expect(cc(vs("Taliyah")).some(([k]: any) => k === "Q")).toBe(false);
+    const z = vs("Zaahen");
+    expect(cc(z).slice(0, 2)).toEqual([["W", "pulls"], ["Q", "knocks"]]);
+    const qs = z.log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q").map((e: any) => e.t);
+    expect(qs.length).toBeGreaterThanOrEqual(2); // the double slash, then the recast's own hit
   });
 
   it("a longer head start never hurts the one starting", () => {

@@ -37,6 +37,9 @@ export function ccOf(ability, rank, x) {
     const silence = SILENCE.test(word);
     if (!STOPS.test(word) && !silence) continue;
     if (/immun|ignor|cleans|remov|reduc|resist/i.test(strip(ability.text.slice(Math.max(0, m.index - 50), m.index)))) continue;
+    // Only on monsters or minions: the sentence so far names them and not champions or enemies.
+    const sentence = strip(ability.text.slice(0, m.index).replace(/<(br|li)\s*\/?>/gi, ". ")).split(/[.!?](?:\s+|(?=[A-Z]))/).at(-1);
+    if (/\b(monsters?|minions?)\b/i.test(sentence) && !/\b(champions?|enem(y|ies))\b/i.test(sentence)) continue;
     const said = lasting(ability, m.index + m[0].length, rank, x);
     const seconds = Math.min(2.5, Number.isFinite(said) && said > 0 ? said : MOVED.test(word) ? 0.5 : 1);
     const cc = { seconds, word, moved: MOVED.test(word), silence };
