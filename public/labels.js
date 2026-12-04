@@ -119,8 +119,11 @@ export const RESETS = {
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
  * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
  */
+// stance: 1 for a form's own resists: on from the start (form 0) and after each cast of this ability (the swap back),
+// off at each swap away (R). Jayce's hammer stance.
 export const GUARDS = {
   Hecarim: { W: { armor: "resistamount", mr: "resistamount", leech: "leechamount", seconds: "buffduration" } },
+  Jayce: { R2: { armor: "spell.jaycestancehtg:resists", mr: "spell.jaycestancehtg:resists", stance: 1 } },
 };
 
 /**

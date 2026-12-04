@@ -866,6 +866,25 @@ describe("Jayce's swaps and Hyper Charge", () => {
     expect(h.slice(0, 5).map((x: any) => x[0])).toEqual([0.5, 0.5 + 1 / 3, 0.5 + 2 / 3, 1.5, 1.5 + 1 / 0.735973].map((v) => expect.closeTo(v, 3)));
   });
 
+  it("the hammer stance's 12 armor and magic resist at level 6: on from the start, off at the cannon swap, on at the swap back", () => {
+    // 5 + 7 at level 6, no bonus AD. A plain attacker (level 18: 2,300 health, an attack at 0, then every 1.24 s) hits Jayce
+    // at 0 in the hammer, through 12 more armor, and at 1.24 s in the cannon, after his swap at 0.52 s; he swaps back later.
+    const X = J(), armor = X.me.armor.total;
+    expect(X.guards.R2).toMatchObject({ armor: 12, mr: 12, stance: 1 });
+    const A = D.prepare({ champ: champ("A", 100), level: 18, items: [], runes: [], shards: [], ranks: {} }, data), ad = A.me.ad.total;
+    const r = D.duel(A, X, data);
+    const guards = r.log.filter((e: any) => e.who === 1 && e.kind === "guard");
+    const off = r.log.find((e: any) => e.who === 1 && e.kind === "unguard");
+    const swap = r.log.find((e: any) => e.who === 1 && e.kind === "hit" && e.key === "R2");
+    expect(guards[0]).toMatchObject({ t: 0, amount: 12 });
+    expect(off.t).toBeGreaterThan(0.4);
+    expect(off.t).toBeLessThan(1);
+    expect(guards[1]).toMatchObject({ t: swap.t, amount: 12 });
+    const hits = r.log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "A").map((e: any) => e.amount);
+    expect(hits[0]).toBeCloseTo((ad * 100) / (100 + armor + 12), 6);
+    expect(hits[1]).toBeCloseTo((ad * 100) / (100 + armor), 6);
+  });
+
   it("swapping back to the hammer casts Mercury Hammer: 60 magic damage at level 6 (shred over by then)", () => {
     expect(hits(["R", "wait6", "R"], 6.3)[0]).toEqual([6.25, "R2", expect.closeTo(30, 6)]);
   });

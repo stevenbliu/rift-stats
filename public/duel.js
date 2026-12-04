@@ -243,9 +243,14 @@ function timeline(X, Y, data, seconds) {
       ready = e.t + BURN.refill;
     }
   }
+  // A form's own resists (Jayce's hammer): up before the fight (duel()), off at each swap away, on at each swap back.
+  for (const [key, g] of Object.entries(X.guards)) if (g.stance) for (const c of r.casts) {
+    if (c.key === "R" && !c.recast) events.push({ t: c.t, kind: "unguard", key, cast: true });
+    else if (c.key === key) events.push({ t: c.t, kind: "guard", key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: Infinity });
+  }
   for (const c of r.casts) {
     const g = X.guards[c.key];
-    if (g && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
+    if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
@@ -270,7 +275,8 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
       free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null, wounds: -1,
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
-      guards: [], // GUARDS cast: bonus resists and healing back a share of damage, until a time
+      // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
+      guards: Object.entries(X.guards).filter(([, g]) => g.stance).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, until: Infinity })),
 
     };
   });
@@ -278,6 +284,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   const when = (s, q) => (q.i < q.events.length ? Math.max(plan(s, q), s.free, q.cast ? s.mute : 0) : Infinity);
   const log = [];
   sides.forEach((s, n) => { if (s.shields.length) log.push({ t: 0, who: n, kind: "shield", key: "Mosstomper", amount: s.X.pet.shield }); });
+  sides.forEach((s, n) => { for (const g of s.guards) log.push({ t: 0, who: n, kind: "guard", key: g.key, amount: g.armor || g.mr, until: Infinity }); });
   // Damage over time already on the target: it ticks whatever its dealer does next.
   const dots = [];
   /** The heal factor for side s at t: Ignite's cut. */
@@ -347,8 +354,10 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "guard") {
-      me.guards.push({ armor: e.armor, mr: e.mr, leech: e.leech, until: t + e.lasts });
+      me.guards.push({ key: e.key, armor: e.armor, mr: e.mr, leech: e.leech, until: t + e.lasts });
       log.push({ t, who: n, kind: "guard", key: e.key, amount: e.armor || e.mr, until: t + e.lasts });
+    } else if (e.kind === "unguard") {
+      for (const g of me.guards) if (g.key === e.key && g.until > t) { g.until = t; log.push({ t, who: n, kind: "unguard", key: e.key }); }
     } else if (e.kind === "shield") {
       me.shields.push({ amount: e.amount, until: t + e.lasts });
       log.push({ t, who: n, kind: "shield", key: e.key, amount: e.amount, until: t + e.lasts });

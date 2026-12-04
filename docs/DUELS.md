@@ -317,6 +317,14 @@ All from what the site already collects, per champion, role and patch, for the c
   move speed for 5 s, 1 s untargetable, 2 more Packmates for the last 3.75 s; AD on a timer isn't supported), Prey Drive
   (Packmates' next attack after an ability +30%, up to 3 stored), Packmates attacking while she casts, R's Packmate
   dash damage (10% of R's each), and Packmates' own health (Lee's E and R can kill them).
+- **Jayce's hammer stance (2026-12-04, `stance` in `GUARDS`, duel `unguard` events).** Mercury Cannon's text (R2 in
+  the data) gives the hammer 5 armor and magic resist (+7 at 6, 11 and 16, +7.5% bonus AD). A `stance` guard is up
+  before the fight (every fight starts in form 0, the hammer), ends at each swap to the cannon (an R cast) and comes
+  back at each swap to the hammer (R2), on Jayce's own clock, so crowd control on him delays the swap and the change
+  with it. Level 6, no items, both Q3 W1 E1 R1, even start: Lee still wins with 285 left, the fight 1.2 s longer.
+  Live Master+ data (`duel-gaps.mjs 0 Jayce`), Jayce's fights won before/after vs games won: Lee 34/36 (48), Jarvan
+  29/30 (48), Viego 30/30 (46), Graves 41/43 (46), Kha'Zix 41/46 (43), Talon 46/47 (45), Qiyana 46/56 (48), Nidalee
+  41 (43). His range (cannon poke and kiting) is still the biggest thing left out.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier
