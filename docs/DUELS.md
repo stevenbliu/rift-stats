@@ -435,3 +435,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Hecarim 27 to 39% (53), Talon 34 to 37% (53), Graves 39 to 44% (49), Kha'Zix 39 to 40% (48), Qiyana 40 to 47% (44).
   Still 20-28 points under against Viego, Jarvan and Lee; next suspects: on-hit effects on E's strikes, W's knock-up
   and slow, and her Q's damage to the target only once per dash.
+
+## Lee Sin's Q2 grows with missing health (2026-12-04)
+
+- The text: Resonating Strike deals `RecastDamage` to `EmpoweredDamage` (= 2x) by the target's missing health. LABELS
+  LeeSin Q part 1 (the recast's) has `grow: 1`, as Bel'Veth's E strikes do: 1.5x at half health, 1.9x at 10%. The
+  gap on his side card is gone. The page test that showed a gap list used Lee; the sample data has no other jungler
+  with a listed gap, so the list's rendering has no page test now (queued).
+- Live Master+ data (`duel-gaps.mjs 0 LeeSin`), fights won before to after vs games won: Qiyana 73 to 74% (50), Jayce
+  64 to 69% (52), Graves 63 to 66% (52), Nidalee 57 to 59% (45), Naafiri 51 to 57% (49), Jarvan 43 to 54% (50), Vi 43
+  to 47% (51), Viego 50 to 53% (49). More accurate, but Qiyana, Jayce and Graves now sit 14-24 points over.

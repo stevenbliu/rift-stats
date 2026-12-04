@@ -319,7 +319,7 @@ export const LABELS = {
   Kindred: { P: { 0: off, 1: off } }, // part of W and E
   KogMaw: { W: { 0: everyAttack } },
   Leblanc: { R: { 1: { times: 1 }, 2: off, 4: off } },
-  LeeSin: { R: { 1: off } },
+  LeeSin: { Q: { 1: { grow: 1 } }, R: { 1: off } }, // Q2 grows to double (EmpoweredDamage) at no health left
   Lucian: { P: { 0: next(), 2: off }, R: { 0: off, 1: { times: 1 } } },
   Lulu: { P: { 0: everyAttack } },
   Lux: { P: { 0: next() } },
@@ -384,7 +384,6 @@ export const GAPS = {
   Jayce: [["R", "swap bonuses beyond R's own damage"]],
   Karthus: [["P", "casting after death"]],
   Khazix: [["P", "evolutions (Q refund, W slow)"]],
-  LeeSin: [["Q", "Q2 more damage at low health"]],
   Naafiri: [["P", "Prey Drive's length (3 s assumed)"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
   Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "cleanse"], ["R", "leap"]],

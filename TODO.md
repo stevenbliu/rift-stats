@@ -13,7 +13,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **Why Bel'Veth still loses to Viego, Jarvan IV and Lee Sin** (26-30% of fights vs 50-58% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Lee Sin Q2 grows with missing health** (to double at low health; the `grow` label does it); done when a test shows it against a hurt target.
 - [ ] **Shyvana's dragon form** (R needs a full fury bar; bonus health and dragon E/W after); done when the fury bar is from the game files and a test shows her swap.
 - [ ] **Rengar's empowered Q attack speed and Q's attack reset** (he loses more since Q stopped counting an attack twice); done when a test shows both.
 - [ ] **Why Rengar still loses 61-84% of fights** (real 45-55% of games; empowered Q attack speed, Bonetooth, R leap are out); done when the next cause is fixed or listed in DUELS.md.
@@ -22,6 +21,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.
 - [ ] **Why Karthus beats Taliyah** (100% of fights vs 59% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
+- [ ] **Why Lee Sin beats Qiyana, Jayce and Graves** (66-74% of fights vs 50-52% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
 - [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
 
 ### Code health

@@ -1274,6 +1274,21 @@ describe("Bel'Veth's E strikes", () => {
     expect(eDamage(0, 10)).toBeCloseTo(114, 6);
   });
 
+  it("Lee Sin's Q2 grows with missing health, to double at none left (text: RecastDamage to EmpoweredDamage = 2x)", () => {
+    const X = D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 1, R: 1 } }, data);
+    const q2 = (hpPct: number) => {
+      const r = E.simulate({ build: X.build, data, target: E.plainTarget({ hp: 1e7, armor: 0, mr: 0, kind: "champion" }, hpPct), ranks: X.ranks, parts: X.parts, onHit: X.onHit, recasts: X.recasts, opening: ["Q", "Q"], fight: { seconds: 2, attack: false, casts: X.casts }, endless: true });
+      const qs = r.hits.filter((h: any) => h.action === "Q");
+      expect(qs).toHaveLength(2);
+      return qs[1].raw;
+    };
+    // Q5 with no bonus AD: 180 at full health, 1.5x at half, 1.9x at 10%.
+    expect(q2(100)).toBeCloseTo(180, 0);
+    expect(q2(50) / q2(100)).toBeCloseTo(1.5, 3);
+    expect(q2(10) / q2(100)).toBeCloseTo(1.9, 3);
+    expect(X.gaps.map(([k]: any) => k)).not.toContain("Q");
+  });
+
   it("the real E carries both: 6 strikes, perAs 40, grows to double", () => {
     const X = D.prepare({ champ: read("champions/Belveth"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
     const e = X.parts.E.filter((p: any) => p.times);
