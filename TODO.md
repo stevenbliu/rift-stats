@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier; Shadow Assassin's E cooldown 10 s); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (Rengar's Ferocity stacked earlier; Shadow Assassin's E cooldown 10 s; Kha'Zix's evolved W); done when one more is on the page with a test.
+- [ ] **Why evolved-Q Kha'Zix beats Talon and Hecarim** (71% and 70% of fights vs 47% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Measure Kayn's Shadow Assassin on live data** (`COND=assassin duel-gaps.mjs 0 Kayn`); done when the gap change is in DUELS.md.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
 - [ ] **Measure Kayn's Darkin Slayer on live data** (`COND=darkin duel-gaps.mjs 0 Kayn`); done when the gap change is in DUELS.md.

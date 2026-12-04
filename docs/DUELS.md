@@ -633,3 +633,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   magic; in an 8 s fight (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56) bonus hits land at 0.25-2.78 and 3.03-5.56, none at 6.57 or
   7.84. Left out: W cast while moving and longer ranges (W, R), E's slow immunity and 10 s cooldown, the 8 s
   out-of-combat rule (the duel starts out of combat). R's damage still lands on the cast, not 2.5 s later on exit.
+- Kha'Zix's evolved Q (2026-12-04, `learned` and `cdLess` in a condition): Evolved Taste Their Fear, his usual first
+  evolution at 6. On an isolated target (every duel) its cooldown is `Effect4Amount` = 45% shorter, cut from the base
+  cooldown before haste: 4 s to 2.2 s. `learned: "R"` keeps it when "ultimates down" takes R's rank away, since an
+  evolution stays (Bel'Veth's `need` doesn't). Known answers (level 9, Q5 W1 E2 R1, no items, no haste): Q at 0, 2.2,
+  4.4 in 5 s (0 and 4 off); 4 s at level 3 (R not learned). Live Master+ (`COND=evolvedq duel-gaps.mjs 0 Khazix`, his
+  side only), fights won vs games won: Jarvan 36 to 54 (53), Viego 37 to 54 (53), Lee 40 to 54 (52), Graves 49 to 54
+  (55), Naafiri 33 to 43 (44), but Talon 53 to 71 (47) and Hecarim 49 to 70 (47); RMS gap 10.9 to 12.4 (equal levels),
+  17.2 to 12.2 (time-weighted). Left out: the evolved Q's range, the other evolutions (W's 3 spikes rarely all hit one
+  champion; E's reset needs a takedown; R's longer stealth), and that he evolves Q only at his first R point.

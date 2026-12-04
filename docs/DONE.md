@@ -62,3 +62,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Evelynn's "Demon Shade" arrive-with toggle (first E empowered; from 6 camouflage arms Sudden Impact), with known-answer test; replaces the separate camouflage item.
 - 2026-12-04: InvadeOrNot: Kayn's "Darkin Slayer" arrive-with toggle (max-health Q and R, the form's healing via ability `drain`), with known-answer test; base Kayn's W no longer knocks up (form-only paragraphs in `ccOf`).
 - 2026-12-04: InvadeOrNot: Kayn's "Shadow Assassin" arrive-with toggle (20-40% of each hit again as magic damage for 3 s from the first hit and from R; engine `burst`), exclusive with Darkin Slayer on the page, with known-answer and page tests.
+- 2026-12-04: InvadeOrNot: Kha'Zix's evolved Q arrive-with toggle (Q cooldown 45% shorter on an isolated target, kept with R down).

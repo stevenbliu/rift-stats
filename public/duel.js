@@ -109,7 +109,7 @@ export function prepare(side, data) {
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
   // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
-  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0));
+  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0) && (!c.learned || (side.ranks?.[c.learned] ?? 0) > 0));
   const relabel = (key) => {
     const l = isolated(champ.id, key);
     for (const c of conditions) for (const [i, o] of Object.entries(c.parts?.[key] ?? {})) l[key][i] = { ...l[key][i], ...o };
@@ -153,7 +153,9 @@ export function prepare(side, data) {
   const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
-    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
+    // A condition's shorter cooldown (Kha'Zix's evolved Q on an isolated target): the percent read from the ability's text.
+    const less = conditions.reduce((m, c) => { const v = c.cdLess?.[a.key] && a.nums[c.cdLess[a.key]]; return v ? m * (1 - evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: ranks[a.key] }) / 100) : m; }, 1);
+    return cd >= 1 ? [{ key: a.key, cd: cd * less, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
@@ -262,6 +264,7 @@ export function countsAt(id, minute) {
  * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4);
  * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off);
  * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned;
+ * learned: the same, but kept when "ultimates down" takes R's rank away (an evolution); cdLess: { Q: token } cooldown cut by that percent from the ability's text;
  * empower: the side's empower spec while on (EMPOWER's fields, gain 0: no stacks from casts); armed: Sudden Impact armed at
  * the start once that ability is learned (Evelynn's camouflage from 6); form: the FORM_ONLY name it takes, so that form's
  * paragraphs count; excludes: keys of the side's conditions it can't go with (switching it on switches them off);
@@ -274,6 +277,7 @@ export const CONDITIONS = {
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
   Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
     { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] } }],
+  Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

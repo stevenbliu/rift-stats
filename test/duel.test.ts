@@ -621,6 +621,34 @@ describe("Kayn's Shadow Assassin (CONDITIONS)", () => {
   });
 });
 
+describe("Kha'Zix's evolved Q (CONDITIONS)", () => {
+  const at = (conditions: string[] = [], more: any = {}) => D.prepare({ champ: read("champions/Khazix"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions, ...more }, data);
+  const qcd = (X: any) => X.casts.find((c: any) => c.key === "Q").cd;
+
+  it("cuts Q's 4 s cooldown by the text's 45% to 2.2 s; off, or before R is learned: 4 s", () => {
+    expect(qcd(at())).toBe(4);
+    expect(qcd(at(["evolvedq"]))).toBeCloseTo(2.2, 9);
+    expect(qcd(at(["evolvedq"], { level: 3, ranks: { Q: 2, W: 1, E: 0, R: 0 } }))).toBe(4);
+  });
+
+  it("keeps the evolution with his ultimate down (R's rank gone, the evolution stays)", () => {
+    const X = at(["evolvedq"], { ult: false });
+    expect(X.ranks.R).toBe(0);
+    expect(qcd(X)).toBeCloseTo(2.2, 9);
+  });
+
+  it("casts Q every 2.2 s with no haste: 0, 2.2, 4.4 in a 5 s fight (0, 4 without)", () => {
+    const qs = (X: any) => {
+      expect(X.me.haste.total).toBe(0);
+      const target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
+      const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: ["Q"], fight: { seconds: 5, attack: false, casts: X.casts.filter((c: any) => c.key === "Q") }, endless: true });
+      return [...new Set(r.hits.filter((h: any) => h.action === "Q").map((h: any) => +h.t.toFixed(2)))];
+    };
+    expect(qs(at(["evolvedq"]))).toEqual([0, 2.2, 4.4]);
+    expect(qs(at())).toEqual([0, 4]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");
