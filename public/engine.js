@@ -621,8 +621,9 @@ export function simulate(s) {
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
     }
     let first = true;
+    const low = sim.x(rank).low; // parts marked low count only against a target below half health when the cast starts
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
-      const c = p.on === "cast" && !skip(i) ? now(slot, p) : null;
+      const c = p.on === "cast" && !skip(i) && (!p.low || low) ? now(slot, p) : null;
       if (!c?.times) continue;
       const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);

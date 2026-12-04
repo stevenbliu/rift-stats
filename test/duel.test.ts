@@ -548,6 +548,28 @@ describe("resets and first-hit parts (Qiyana)", () => {
       expect(E.partsOf(ab.find((a: any) => a.key === "W"), LABELS.Qiyana)[0].times).toBe(0);
     }));
   });
+
+  it("a low part counts only against a target below half health when the cast starts (Qiyana's Rock Q)", () => {
+    // Q 100, plus 60 marked low, every second against 500 health: casts start at 500, 400, 300 and 200 left; only the
+    // fourth starts below 250, so it adds the 60.
+    const target = E.plainTarget({ hp: 500, armor: 0, mr: 0, kind: "champion" });
+    const X = side(champ("A", 60));
+    const r = E.simulate({ build: X.build, data: made, target, ranks: { Q: 1 }, onHit: {}, parts: { Q: [flat("cast", 100), flat("cast", 60, { low: 1 })] },
+      fight: { seconds: 3.5, attack: false, casts: [{ key: "Q", cd: 1 }] } });
+    expect(r.hits.filter((h: any) => h.slot === "Q").map((h: any) => h.dealt)).toEqual([100, 100, 100, 100, 60]);
+    // Qiyana in a duel: the tremor (0.6 x the slash) is on and marked low; the calculator keeps it as an option.
+    const Q = D.prepare({ champ: read("champions/Qiyana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data).parts.Q;
+    expect(Q[1]).toMatchObject({ times: 1, low: 1 });
+    expect(E.evaluate(Q[1].terms[0].e, { rank: 3, level: 6, me: {}, target: {} })).toBeCloseTo(78, 6); // 0.6 x 130
+    // Ice's root holds nothing: both sides stay in range and keep attacking.
+    const garen = D.prepare({ champ: read("champions/Garen"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    const q6 = D.prepare({ champ: read("champions/Qiyana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    const log = D.duel(q6, garen, data).log;
+    expect(log.some((e: any) => e.who === 0 && e.kind === "cc" && e.key === "Q")).toBe(false);
+    // The tremor lands in the fight once Garen is low.
+    const qs = log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+    expect(new Set(qs.map((e: any) => e.t)).size).toBeLessThan(qs.length);
+  });
 });
 
 describe("marks and form swaps (Nidalee's Hunted)", () => {

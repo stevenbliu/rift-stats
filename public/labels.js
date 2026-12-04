@@ -51,10 +51,12 @@ export const ISOLATED = {
 /**
  * How a jungler is set up when a duel starts, merged over LABELS in duels only like ISOLATED. Qiyana fights enchanted (W
  * cast on a camp before), so W's on-hit magic damage counts on every attack; her passive lands with her first attack or
- * ability and again after each W (taken as a new terrain, which resets its 25 s cooldown).
+ * ability and again after each W (taken as a new terrain, which resets its 25 s cooldown). Her Q is Rock's: the tremor
+ * (part 1) adds its damage when the target is below half health (low). Ice's root and Wild's stealth change nothing
+ * when both stand in range.
  */
 export const SET_UP = {
-  Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, W: { 0: everyAttack } },
+  Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
 };
 
 /**

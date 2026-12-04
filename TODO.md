@@ -12,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Qiyana Q's terrain:** Ice root before the slow, Rock's bonus below 50% health; done when tests show each.
+- [ ] **Why Qiyana loses too often** (23-36% of fights vs ~48% of games against 7 of 8 usual opponents); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 - [ ] **Lee Sin's Flurry:** 40% attack speed for the two attacks after each cast; done when a test shows the faster attacks.

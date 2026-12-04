@@ -164,8 +164,15 @@ All from what the site already collects, per champion, role and patch, for the c
     bonus damage were missing. Fixed 2026-12-04 (duels only): `RESETS` in labels.js makes Q ready when W is cast
     (engine `resets`); `SET_UP` (merged like `ISOLATED`) has her fight enchanted, so W's on-hit counts on every attack,
     and her passive lands with her first attack or ability (engine part `on: "first"`) and again after each W, taken as
-    a new terrain. Assumed: she is enchanted before the fight and every W picks a different terrain. Not modeled: Q's
-    terrain effects (Ice root, Rock execute, Wild stealth), R's terrain stun length. Not re-measured on live data yet.
+    a new terrain. Assumed: she is enchanted before the fight and every W picks a different terrain. Not modeled:
+    R's terrain stun length.
+    Q's terrain (2026-12-04, duels only): her Q is Rock's. The tremor (0.6 x the slash) is added when the target is
+    below half health as the cast starts (`low` on a part, `SET_UP` in labels.js). Ice's half-second root and Wild's
+    stealth change nothing when both stand in range, so Rock is the best pick in this model. The health checked is the
+    one in her own simulated fight (her damage only), so the tremor comes late when the other side's damage isn't
+    counted. Live Master+ data after the change (`duel-gaps.mjs 0 Qiyana`): fights won vs games won Lee 23/50, Hecarim
+    23/48, Viego 26/48, Jarvan 26/47, Sylas 33/54, Talon 34/47, Graves 36/48, Jayce 49/54; Lee went 77% to 77%, so the
+    tremor isn't what she is missing.
   - Nidalee (and the other form swappers): the combo's Q, W and E after R were the human abilities again, so she
     never fought as a cougar, and R spun every 3 s doing nothing. Fixed 2026-12-04: in the opening each R swaps form
     and Q/W/E become the other form's ("Q2") where it has one; the fight then stays in the form the combo ends in
