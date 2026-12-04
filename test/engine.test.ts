@@ -137,6 +137,26 @@ describe("a fight", () => {
     expect(trues(["A", "A", "wait6", "A", "A"])).toEqual([4, 8, 4, 8]); // the 5 s mark ran out
     expect(trues(["A", "wait3", "A", "wait3", "A"])).toEqual([4, 8, 12]); // each hit refreshes it (a swing is 1.67 s)
   });
+  it("lets an ability apply on-hit effects at a share, a pile dealt as it stands (Bel'Veth Q and E)", () => {
+    const R = [{ type: "true", on: "attack", times: 1, pile: 5, terms: [{ e: 4, scale: 1, of: null }] }];
+    const Q = [{ type: "magic", on: "cast", times: 1, terms: [{ e: 100, scale: 1, of: null }] }];
+    const trues = (onHit: object, parts: object = { R, Q }) => fight(["A", "A", "Q", "A"], { parts, onHit }).hits.filter((h: any) => h.type === "true").map((h: any) => h.raw);
+    expect(trues({ Q: true })).toEqual([4, 8, 12, 16]); // a full on-hit adds to the pile
+    expect(trues({ Q: { share: 1, stack: false } })).toEqual([4, 8, 8, 12]); // deals the pile so far, adds nothing
+    expect(trues({})).toEqual([4, 8, 12]);
+    // 12% growing to 24% with missing health: Q's 5000 true damage leaves half, so 18% of 100
+    const big = { R: [{ ...R[0], terms: [{ e: 100, scale: 1, of: null }] }], Q: [{ ...Q[0], type: "true", terms: [{ e: 5000, scale: 1, of: null }] }] };
+    const r = fight(["Q"], { parts: big, onHit: { Q: { share: 0.12, grow: 1, stack: false } }, target: { hp: 10000 } });
+    expect(r.hits.map((h: any) => h.raw)).toEqual([5000, expect.closeTo(18, 6)]);
+  });
+  it("spreads a held ability's strikes' on-hit effects over its ticks (Bel'Veth E: 6 strikes at 12%)", () => {
+    const parts = { E: [{ type: "physical", on: "cast", times: 6, terms: [{ e: 1, scale: 1, of: null }] }], R: [{ type: "true", on: "attack", times: 1, pile: 5, terms: [{ e: 100, scale: 1, of: null }] }] };
+    const run = (onHit: object) => E.simulate({ build: build(), data: made, target: { ...E.plainTarget({ hp: 1e9, armor: 0, mr: 0 }), kind: "champion" }, actions: [], fight: { seconds: 1, attack: false, casts: [{ key: "E", cd: 100, held: { over: 1 } }] }, ranks: { E: 1 }, crits: "average", parts, onHit, stacks: {} }).hits.filter((h: any) => h.type === "true");
+    const strikes = run({ E: { share: 0.12, strikes: true, stack: false } });
+    expect(strikes.length).toBe(4); // a quarter-second tick each
+    expect(strikes.reduce((n: number, h: any) => n + h.raw, 0)).toBeCloseTo(6 * 0.12 * 100, 6);
+    expect(run({ E: true }).map((h: any) => h.raw)).toEqual([100]); // without strikes: once, with the first damage
+  });
   it("stops at zero health", () => expect(fight(["A", "A"], { target: { hp: 40 } }).left).toBe(0));
   it("takes missing health as it is at the time", () => {
     const parts = { Q: [{ type: "true", terms: [{ e: 0.1, scale: 1, of: "missingHp" }], on: "cast", times: 1, dot: 0 }] };

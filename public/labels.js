@@ -155,6 +155,17 @@ export const GUARDS = {
  * its cooldown a stack; more: percent more damage a stack; max stacks; seconds a stack lasts (refreshed on hit).
  * Hecarim Q (Rampage).
  */
+/**
+ * Duels only: on-hit effects from abilities whose text doesn't say so, in place of the wording check. share: of a full
+ * hit; grow: that fraction more at no health left; strikes: per strike of a held ability; stack: false, so a pile (R) deals
+ * what attacks piled without adding to it. Bel'Veth (wiki, 26.16): Q's first target takes on-hit effects (full share
+ * assumed; the page states none); E's strikes 12% to 24% by the target's missing health, R's true damage included.
+ * Whether Q and E strikes add to R's pile isn't stated: assumed not.
+ */
+export const ONHIT = {
+  Belveth: { Q: { share: 1, stack: false }, E: { share: 0.12, grow: 1, strikes: true, stack: false } },
+};
+
 export const RAMPS = {
   Hecarim: { Q: { less: "rampagecooldownreduction", more: "rampagebonusdamageperc", max: "maxstacks", seconds: "buffduration" } },
 };

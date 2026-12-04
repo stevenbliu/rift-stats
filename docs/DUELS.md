@@ -446,6 +446,17 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   carry R's true damage at reduced effectiveness), the cap against epic monsters (no duel need). Still 18-23 points
   under against Viego, Jarvan and Lee, losing every even start up to level 11.
 
+- On-hit effects from Q and E (2026-12-04, wiki 26.16, `ONHIT` in labels.js, engine `onHit` objects). Q's first target
+  takes on-hit effects and life steal and can crit; the page states no reduced share, so full is assumed (crit and Q's
+  life steal are not modeled). E's strikes apply on-hit effects "reduced to 12% - 24%" by the target's missing health,
+  R's true damage included; each quarter-second tick carries its share of the strikes. Whether either adds to R's pile
+  isn't stated: assumed not (`stack: false`, they deal the pile as attacks built it). Known-answer tests in
+  test/engine.test.ts. Fights won, before to after (`duel-gaps.mjs 0 Belveth`): Viego 36 to 43% (59% of games), Lee 34
+  to 40% (52), Jarvan 30 to 39% (50), Talon 43 to 47% (53), Hecarim 46 to 53% (53), Kha'Zix 44 to 49% (48), Graves 46
+  to 49% (49), Qiyana 50 to 56% (45, now 11 over). Still 12-16 points under against Viego, Lee and Jarvan, losing even
+  starts up to level 9-11. Next suspects: W's knock-up and slow (no crowd control on her side), Q's crit, and whether Q
+  and E strikes add to R's pile.
+
 ## Lee Sin's Q2 grows with missing health (2026-12-04)
 
 - The text: Resonating Strike deals `RecastDamage` to `EmpoweredDamage` (= 2x) by the target's missing health. LABELS

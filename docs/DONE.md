@@ -47,3 +47,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Bel'Veth's passive gives 20% attack speed for 3 s after any cast (game files: flat, not by level), timed like Lee Sin's Flurry instead of dropped; fights won rose 1-12 points (Viego 23 to 30%, Hecarim 27 to 39%).
 - 2026-12-04: InvadeOrNot: Lee Sin's Q2 grows with the target's missing health to double at none left (`grow` label, gap removed); his fights won rose 1-11 points (Jarvan IV 43 to 54%).
 - 2026-12-04: InvadeOrNot: Bel'Veth's R true damage piles up per attack while a 5 s mark lasts (nth hit n times, engine `pile` label); her fights won rose 2-7 points (Viego 30 to 36%, Lee 27 to 34%).
+- 2026-12-04: InvadeOrNot: Bel'Veth's Q (first target, full) and E strikes (12-24%) apply on-hit effects, R's true damage included; Viego/Lee/Jarvan fights 30-36% to 39-43%.

@@ -221,6 +221,14 @@ describe("abilities that wait for what they need", () => {
     expect(r.log.filter((e: any) => e.who === 0 && e.key === "A").length).toBeGreaterThan(0);
   });
 
+  it("Bel'Veth's Q and E strikes apply on-hit effects though their text doesn't say so (wiki: Q full, E 12-24%)", () => {
+    const b = prep("Belveth", { Q: 5, W: 1, E: 2, R: 1 });
+    expect(b.onHit.Q).toEqual({ share: 1, stack: false });
+    expect(b.onHit.E).toEqual({ share: 0.12, grow: 1, strikes: true, stack: false });
+    expect(b.onHit.W).toBe(false);
+    expect(prep("Graves", { Q: 5, W: 1, E: 2, R: 1 }).onHit.Q).toBe(false); // others still go by their text
+  });
+
   it("Bel'Veth starts with her Lavender stacks: 21 at minute 10, each 0.7% attack speed at level 9", () => {
     // 2.5 a minute from 1:30: floor(2.5 x 8.5) = 21. A stack is 0.1% at level 1, 0.05% more a level and 0.1% more
     // from 6: 0.7% at 9. 21 x 0.7% = 14.7% bonus attack speed, times her 0.67 ratio, over a Bel'Veth with none.

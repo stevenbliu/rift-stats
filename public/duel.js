@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -102,7 +102,7 @@ export function prepare(side, data) {
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
   const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, isolated(champ.id, a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
-  const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
+  const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   build.opt = { ...stacksAt(build, data), ...side.opt };
   const bare = computeStats(build, data);

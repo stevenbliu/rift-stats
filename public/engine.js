@@ -418,7 +418,9 @@ export function plainTarget(t, hpPct = 100) {
  * Play a sequence of actions on a target. s: {
  *   build, data, target (from computeStats or plainTarget, with kind: "champion" | "dummy" | "camp" | "dragon" | "epic" | "minion"),
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
- *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
+ *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks, onHit can be { share, grow, strikes, stack }: on-hit effects at
+ *     that share, grown by grow at no health left; strikes: per strike of a held ability (each tick its share of
+ *     them); stack: false, piled parts deal as piled so far without adding a hit (ONHIT in labels.js, Bel'Veth Q and E).
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
  *   timed: [{ slot, by, take: { armor: 0.25 }, give: { as: 0.4 }, seconds, hits }] what starts when that ability (or one in by) is
  *     cast, after its damage: reductions on the target, and attack speed for the next attacks (up to hits of them),
@@ -596,21 +598,29 @@ export function simulate(s) {
     sim.state[key] = { n, until: sim.t + p.pile };
     return n;
   };
-  /** On-hit effects. repeat: an attack's second time, without what one attack does only once. */
-  const onHits = (share = 1, repeat = false) => {
+  /** On-hit effects. repeat: an attack's second time, without what one attack does only once. keep: piles don't grow. */
+  const onHits = (share = 1, repeat = false, keep = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       if (repeat && (p.once || p.after)) continue;
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
-      const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat ? pileOf(slot, p) : pile(slot, p));
+      const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat || keep ? pileOf(slot, p) : pile(slot, p));
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
       else {
         const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
         if (p.drain && sim.champion) sim.heal(dealt * p.drain, slot); // a share of what it dealt, against champions (Viego's Q)
       }
     }
+  };
+  /** On-hit effects from an ability (onHit[slot] true or { share, grow, stack }), scaled by share (strikes of a held one). */
+  const abilityOnHits = (slot, share = 1) => {
+    const o = s.onHit?.[slot];
+    if (!o) return;
+    if (o === true) return onHits(share);
+    const missing = sim.target.hp.total > 0 ? Math.min(1, sim.target.missingHp / sim.target.hp.total) : 0;
+    onHits((o.share ?? 1) * (1 + (o.grow ?? 0) * missing) * share, false, o.stack === false);
   };
   /** The parts that take the place of the normal attack damage, such as Jinx's rockets: [slot, parts]. */
   const instead = () => {
@@ -628,7 +638,7 @@ export function simulate(s) {
       // The attack counts as an ability, such as Azir's soldiers: no critical strikes, and on-hit effects only if the ability applies them.
       other.forEach((p, i) => sim.deal(p.type, partAmount(p, sim.x(s.ranks?.[slot] ?? 1)) * p.times, "Ability", "ability", { slot, first: i === 0, aoe: s.aoe?.[slot] }));
       for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
-      if (s.onHit?.[slot]) onHits();
+      abilityOnHits(slot);
       sim.t += swing();
       return;
     }
@@ -719,7 +729,7 @@ export function simulate(s) {
     }
     if (!first) firsts();
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
-    if (!first && s.onHit?.[slot]) onHits();
+    if (!first) abilityOnHits(slot);
     const ramp = s.ramps?.[slot];
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
@@ -744,10 +754,10 @@ export function simulate(s) {
           dealt = true;
         }
       }
-      if (dealt && !i) {
-        for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
-        if (s.onHit?.[slot]) onHits();
-      }
+      if (dealt && !i) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
+      // strikes: each tick carries its share of the strikes' on-hit effects; otherwise they apply once, with the first damage.
+      if (dealt && s.onHit?.[slot]?.strikes) abilityOnHits(slot, Math.max(0, ...parts.map(timesOf)) / n);
+      else if (dealt && !i) abilityOnHits(slot);
     }
     sim.t = Math.min(start + seconds, until);
   };
