@@ -582,7 +582,7 @@ describe("marks and form swaps (Nidalee's Hunted)", () => {
     expect(N.opening).toEqual(["Q", "R", "W2", "E2", "Q2"]);
     expect([N.ranks.R, N.ranks.Q2, N.ranks.W2, N.ranks.E2]).toEqual([2, 2, 2, 2]);
     expect(N.mark).toEqual({ by: ["Q", "W"], seconds: 4, more: { Q2: 0.3 }, cd: { W2: 2.5 } });
-    expect(N.casts.filter((c: any) => !c.combo).map((c: any) => c.key)).toEqual(["Q2", "W2", "E2"]);
+    expect(N.casts.map((c: any) => `${c.key}${c.swap ? "!" : c.form}`)).toEqual(["Q0", "Q21", "W0", "W21", "E0", "E21", "R!"]);
     const fight = (mark: any) => E.simulate({
       build: N.build, data, target: dummy(), ranks: N.ranks, parts: N.parts, onHit: N.onHit, opening: N.opening, mark,
       fight: { seconds: 5, attack: true, casts: N.casts }, endless: true,
@@ -595,5 +595,44 @@ describe("marks and form swaps (Nidalee's Hunted)", () => {
     expect(pounces(hunted)[1] - pounces(hunted)[0]).toBeGreaterThanOrEqual(2.5 - 1e-9);
     expect(pounces(hunted)[1] - pounces(hunted)[0]).toBeLessThan(3);
     expect(pounces(plain).length).toBe(1);
+  });
+});
+
+describe("form swaps mid-fight", () => {
+  const flat = (e: number) => ({ type: "magic", terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0 });
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const casts = [{ key: "Q", cd: 10, form: 0 }, { key: "Q2", cd: 2, form: 1 }, { key: "R", cd: 3, swap: true }];
+  const run = (opening: string[], seconds: number) => {
+    const X = side(champ("A", 60));
+    return E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1, Q2: 1, R: 1 }, parts: { Q: [flat(100)], Q2: [flat(10)] }, onHit: {}, opening, fight: { seconds, attack: false, casts } });
+  };
+
+  it("swaps back when the other form has something ready and the current one has nothing", () => {
+    // Opening: Q at 0, R at 0.25 (now form 1), Q2 at 0.5. Q2 every 2 s: 2.5, 4.5, 6.5, 8.5. At 10 Q2 waits until 10.5
+    // and Q is back: swap at 10, Q at 10.25. Then Q2 is ready at 10.5 but R (cast at 10) only at 13: swap at 13, Q2 at 13.25.
+    const r = run(["Q", "R", "Q2"], 14);
+    const at = (slot: string) => r.hits.filter((h: any) => h.slot === slot).map((h: any) => h.t);
+    expect(at("Q")).toEqual([0, 10.25].map((v) => expect.closeTo(v, 6)));
+    expect(at("Q2")).toEqual([0.5, 2.5, 4.5, 6.5, 8.5, 13.25].map((v) => expect.closeTo(v, 6)));
+    expect(r.casts.filter((c: any) => c.key === "R").map((c: any) => c.t)).toEqual([0.25, 10, 13].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("starts in the first form and never casts the other form's abilities without swapping", () => {
+    // No opening: Q at 0; Q2 belongs to the other form, so R swaps at 0.25 and Q2 follows at 0.5.
+    const r = run([], 1);
+    expect(r.casts.map((c: any) => `${c.key}@${c.t}`)).toEqual(["Q@0", "R@0.25", "Q2@0.5"]);
+  });
+
+  it("Nidalee swaps back to human form after her cougar combo", () => {
+    const N = D.prepare({ champ: read("champions/Nidalee"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    const r = E.simulate({
+      build: N.build, data, target: dummy(), ranks: N.ranks, parts: N.parts, onHit: N.onHit, opening: N.opening, mark: N.mark,
+      fight: { seconds: 15, attack: true, casts: N.casts }, endless: true,
+    });
+    const keys = r.casts.map((c: any) => c.key);
+    // The combo ends as a cougar (its R); a later R takes her back to human form, and a human ability follows it.
+    const swaps = keys.flatMap((k: string, i: number) => (k === "R" ? [i] : []));
+    expect(swaps.length).toBeGreaterThanOrEqual(2);
+    expect(["Q", "W", "E"]).toContain(keys[swaps[1] + 1]);
   });
 });

@@ -410,7 +410,9 @@ export function plainTarget(t, hpPct = 100) {
  *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
  *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges, combo }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. With charges, cd is the
- *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening.
+ *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening. Form swappers: form (0 or 1) casts only
+ *     in that form, and the one cast with swap switches form; after the opening it is cast when the current form has
+ *     nothing ready and the other form has something ready (Nidalee, Jayce, Elise). Every fight starts in form 0.
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself).
@@ -695,13 +697,18 @@ export function simulate(s) {
     const last = { ...seed.last };
     let next = seed.next ?? 0;
     const at = (c) => readyAt(c, last);
-    const later = casts.filter((c) => !c.combo); // combo: only in the opening (a form swapper's other form)
+    const later = casts.filter((c) => !c.combo && !c.swap); // combo: only in the opening
+    const swap = casts.find((c) => c.swap);
+    let form = seed.form ?? 0;
+    const mine = (c) => c.form === undefined || c.form === form;
     for (let n = 0; n < 5000 && sim.t < seconds - 1e-9 && sim.died === undefined; n++) {
       sim.action = "";
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined) break;
-      const t = sim.t, ready = later.find((c) => at(c) <= t + 1e-9);
-      if (ready) {
+      const t = sim.t, ready = later.find((c) => mine(c) && at(c) <= t + 1e-9);
+      const other = !ready && swap && at(swap) <= t + 1e-9 && later.some((c) => !mine(c) && at(c) <= t + 1e-9);
+      if (other) { sim.action = swap.key; spend(swap, last, t); cast(swap.key, swap.held, seconds); form = 1 - form; }
+      else if (ready) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
       }
@@ -710,13 +717,13 @@ export function simulate(s) {
         attack();
         next = sim.t;
         sim.t = t + (next - t) / 5;
-      } else sim.t = Math.min(t + 0.25, seconds, ...later.map(at), ...(attacks ? [next] : []));
+      } else sim.t = Math.min(t + 0.25, seconds, ...later.filter(mine).map(at), ...(swap ? [Math.max(at(swap), Math.min(...later.filter((c) => !mine(c)).map(at)))] : []), ...(attacks ? [next] : []));
     }
     if (sim.died === undefined) for (const f of effects) f.rule.tick?.(sim, f);
   };
   /** A combo before the fight: abilities in its order, attacks as in onClock. */
   const open = ({ seconds, casts }) => {
-    const seed = { last: {}, next: 0 }, recasts = {};
+    const seed = { last: {}, next: 0, form: 0 }, recasts = {};
     for (const a of s.opening) {
       if (sim.died !== undefined || sim.t >= seconds - 1e-9) break;
       sim.action = a;
@@ -737,6 +744,7 @@ export function simulate(s) {
         continue;
       }
       if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
+      if (c?.swap) seed.form = 1 - seed.form;
       cast(a, c?.held, seconds);
     }
     return seed;

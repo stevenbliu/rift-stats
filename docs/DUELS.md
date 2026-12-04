@@ -172,9 +172,15 @@ All from what the site already collects, per champion, role and patch, for the c
     (casts marked `combo` only play in the opening). A form swap's R starts with a rank at level 1 plus points spent
     (was the larger of 1 and the points), and Nidalee's cougar abilities take R's rank (`RANKED_BY_R`). Hunted (`MARKS`,
     engine `mark`): javelin or trap marks the target for 4 s; Takedown deals 30% more and Pounce is back after its
-    3/2.5/2/1.5 s instead of 6. Assumed: the javelin lands at once (no flight time), she never swaps back to heal, and
-    Jayce fights in cannon form and Elise as a spider after their combos. Javelin still at minimum damage (queued).
+    3/2.5/2/1.5 s instead of 6. Assumed: the javelin lands at once (no flight time). Javelin still at minimum damage (queued).
     Lee Sin vs Nidalee at level 6, no items: Lee won with 372 health left before, 86 after. Not re-measured on live data.
+  - Form swaps mid-fight (2026-12-04): after the combo, R swaps form whenever the current form has nothing ready and the
+    other form has something ready (engine casts with `form` 0/1 and one `swap`; every fight starts in form 0). Q, W, E
+    are the first form's, Q2, W2, E2 the other's; a slot with no second version has nothing to cast in the other form
+    (Jayce's cannon E, Elise's spider W and E). Each form's cooldowns run on their own. Lee Sin (Q3 W1 E1 R1) vs Nidalee
+    (same points), level 6, no items: Nidalee now swaps back for Bushwhack and Primal Surge about 4 s in and wins at
+    head starts -3, 0 and +3 (152 health left at 0). Not modeled: Jayce's free swap bonuses beyond R's own parts,
+    Elise's spider passive healing; whether swapping as soon as possible is the best play.
   - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
     the first things to check.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
