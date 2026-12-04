@@ -115,14 +115,15 @@ export function prepare(side, data) {
   const has = (k) => abilities.some((a) => a.key === k);
   const opening = text ? comboSteps(text).map((s) => (s.key === "AA" ? "A" : s.key)).map((k) => {
     if (form && k === "R") { other = !other; return k; }
-    return form && other && ["Q", "W", "E"].includes(k) && has(`${k}2`) ? `${k}2` : k;
-  }).filter((k) => k === "A" || (ranks[k] > 0 && !needs[k]?.never)) : [];
+    // In the other form a slot with no second version has nothing to cast (Jayce's Acceleration Gate, Elise's spider W and E).
+    return form && other && ["Q", "W", "E"].includes(k) ? (has(`${k}2`) ? `${k}2` : null) : k;
+  }).filter((k) => k !== null && k === "A" || (ranks[k] > 0 && !needs[k]?.never)) : [];
   const castKeys = form ? ["Q", "W", "E", "Q2", "W2", "E2", "R"] : ["Q", "W", "E", "R"];
   const formOf = (k) => (!form || k === "R" ? {} : { form: k.endsWith("2") ? 1 : 0 });
   const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
-    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true }) }] : [];
+    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });

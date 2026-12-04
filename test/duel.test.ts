@@ -839,6 +839,38 @@ describe("form swaps mid-fight", () => {
   });
 });
 
+describe("Jayce's swaps and Hyper Charge", () => {
+  // Level 6, ranks Q3 W1 E1 R1, no items: 75.7875 AD, no bonus AD. Target: 100 armor and magic resist.
+  const J = () => D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+  const hits = (opening: string[], seconds = 2) => {
+    const X = J();
+    return E.simulate({
+      build: X.build, data, target: E.plainTarget({ hp: 100000, armor: 100, mr: 100, kind: "champion" }), ranks: X.ranks, parts: X.parts,
+      onHit: X.onHit, opening, timed: X.timed, fight: { seconds, attack: false, casts: X.casts }, endless: true,
+    }).hits.map((h: any) => [h.t, h.slot ?? h.kind, h.dealt]);
+  };
+
+  it("drops the combo's E after the swap to the cannon: Acceleration Gate deals nothing", () => {
+    expect(J().opening).toEqual(["A", "Q", "R", "Q2", "A"]);
+  });
+
+  it("the cannon swap shreds 25% armor at level 6: Shock Blast 162 x 100/175 instead of 162 x 100/200", () => {
+    expect(hits(["Q2"])[0][2]).toBeCloseTo(81, 6);
+    expect(hits(["R", "Q2"])[0][2]).toBeCloseTo(16200 / 175, 6);
+  });
+
+  it("Hyper Charge: three attacks of 70% AD at the 3 a second cap, the next one after them as fast", () => {
+    const h = hits(["R", "W2", "A", "A", "A", "A", "A"]);
+    const charged = (0.7 * 75.7875 * 100) / 175, plain = (75.7875 * 100) / 175;
+    expect(h.slice(0, 5).map((x: any) => x[2])).toEqual([charged, charged, charged, plain, plain].map((v) => expect.closeTo(v, 6)));
+    expect(h.slice(0, 5).map((x: any) => x[0])).toEqual([0.5, 0.5 + 1 / 3, 0.5 + 2 / 3, 1.5, 1.5 + 1 / 0.735973].map((v) => expect.closeTo(v, 3)));
+  });
+
+  it("swapping back to the hammer casts Mercury Hammer: 60 magic damage at level 6 (shred over by then)", () => {
+    expect(hits(["R", "wait6", "R"], 6.3)[0]).toEqual([6.25, "R2", expect.closeTo(30, 6)]);
+  });
+});
+
 describe("damage that grows with distance", () => {
   const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
   const fight = (X: any, seconds: number) => E.simulate({

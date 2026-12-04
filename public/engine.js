@@ -355,10 +355,10 @@ export function heldFor(ability, held, rank) {
 export function abilityBuffs(abilities, buffs, ranks, set, x) {
   const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {}, timed = [];
   for (const [slot, all] of Object.entries(buffs ?? {})) {
-    const a = abilities.find((y) => y.slot === slot && !y.alt), rank = slot === "P" ? 1 : ranks[slot] ?? 0;
+    const a = abilities.find((y) => y.key === slot) ?? abilities.find((y) => y.slot === slot && !y.alt), rank = slot === "P" ? 1 : ranks[slot] ?? 0; // "W2": a second form's
     if (!a || rank < 1) continue;
     all.forEach((b, i) => {
-      const value = (token) => { const v = a.nums[token]; return v ? evaluate(v.e, { ...x, rank }) * (b.frac ? 100 : v.pct ? 100 : v.x ?? 1) : 0; };
+      const value = (token) => { if (typeof token === "number") return token; const v = a.nums[token]; return v ? evaluate(v.e, { ...x, rank }) * (b.frac ? 100 : v.pct ? 100 : v.x ?? 1) : 0; };
       const less = b.less ? lessOf(a, b, x, rank) : 0;
       const give = {}, take = {};
       for (const [k, token] of Object.entries(b.give ?? {})) {
@@ -414,7 +414,7 @@ export function plainTarget(t, hpPct = 100) {
  *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges, combo }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. With charges, cd is the
  *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening. Form swappers: form (0 or 1) casts only
- *     in that form, and the one cast with swap switches form; after the opening it is cast when the current form has
+ *     in that form, and the one cast with swap switches form (back: the ability cast when it swaps back to form 0); after the opening it is cast when the current form has
  *     nothing ready and the other form has something ready (Nidalee, Jayce, Elise). Every fight starts in form 0.
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
@@ -739,7 +739,7 @@ export function simulate(s) {
       if (sim.died !== undefined) break;
       const t = sim.t, ready = later.find((c) => mine(c) && at(c) <= t + 1e-9 && stacked(c.key));
       const other = !ready && swap && at(swap) <= t + 1e-9 && later.some((c) => !mine(c) && at(c) <= t + 1e-9);
-      if (other) { sim.action = swap.key; spend(swap, last, t); cast(swap.key, swap.held, seconds); form = 1 - form; }
+      if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); form = 1 - form; }
       else if (ready) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
@@ -777,8 +777,9 @@ export function simulate(s) {
       }
       if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it
       if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
+      const key = c?.swap && seed.form && c.back ? c.back : a; // swapping back: the other form's R (Jayce's Mercury Hammer)
       if (c?.swap) seed.form = 1 - seed.form;
-      cast(a, c?.held, seconds); gain(a);
+      cast(key, c?.held, seconds); gain(a);
     }
     return seed;
   };

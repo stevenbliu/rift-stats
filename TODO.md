@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Why Lee Sin beats Jayce and Naafiri** (79% and 73% of fights vs ~50% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Lee Sin beats Naafiri and Qiyana** (73% of fights each vs 49-51% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Jayce's hammer stance armor and magic resist** (R's text; only while in hammer form, his opening form); done when a test shows them on and off with the swaps.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 - [ ] **Why Kha'Zix beats Rengar and Viego beats Hecarim** (79% and 69% of fights vs 45% and 44% of games); done when the next cause is fixed or listed in DUELS.md.

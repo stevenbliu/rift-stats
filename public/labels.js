@@ -187,6 +187,8 @@ export const BUFFS = {
   Hecarim: { P: [pas({ give: { ad: "bonusad" } })] },
   Irelia: { P: [as("singlestackas", { max: 4 })] },
   JarvanIV: { Q: [shred("basearshred*100", null, { cast: "effect3amount" })], E: [pas(as("permanentattackspeed*100")), as("baseauraas*100", { cast: "effect4amount" })] },
+  // Jayce: Mercury Cannon's next attack shreds (taken from the swap), Hyper Charge's three attacks at the most attack speed.
+  Jayce: { R: [shred("spell.jaycestancehtg:rangedformshred", "spell.jaycestancehtg:rangedformshred", { cast: "spell.jaycestancehtg:shredduration" })], W2: [as(1000, { cast: 5, hits: 3 })] },
   Jax: { P: [as("attackspeedperstack", { max: 8 })], R: [armorMr("basearmor", "basemr")] },
   Jinx: { P: [as("asbuff")], Q: [as("minigunattackspeedmax")] },
   Kaisa: { E: [as("effect5amount*100")] },
@@ -274,6 +276,7 @@ export const LABELS = {
   Hwei: { Q: { 1: off, 3: off, 4: off }, E: { 1: off, 2: off } },
   JarvanIV: { P: { 0: once } },
   Jhin: { P: { 0: nth(4) }, R: { 0: { times: 5 } } }, // three shots and one that counts twice
+  Jayce: { W2: { 0: { on: "instead", times: 1, after: 3 } } }, // Hyper Charge: its next three attacks deal this instead
   Jinx: { Q: { 0: { on: "instead", times: 0 } } },
   Kaisa: { P: { 0: { ...everyAttack, follow: { term: 1, cycle: 5, for: 4 } }, 1: nth(5) }, Q: { 0: { times: 6 } } },
   Khazix: { W: { 2: off, 3: off }, E: { 1: off } }, // the evolved forms, with the same numbers

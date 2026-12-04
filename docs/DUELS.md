@@ -285,6 +285,26 @@ All from what the site already collects, per champion, role and patch, for the c
   Udyr (Lee 7/14 of 60, Hecarim 14/27 of 49), Rek'Sai (Lee 11/23 of 48, Kha'Zix 34/49 of 44), Kindred (Graves 14/23
   of 52); now too high: Wukong (Lee 27/56 of 51, Rengar 73/89 of 50, Hecarim 50/70 of 54), Briar (Qiyana 34/79 of 57,
   Graves 39/67 of 49), Jarvan IV (Jayce 70/80 of 52, Hecarim 56/69 of 52), Viego (Talon 59/69 of 45). Queued.
+- **Lee Sin vs Jayce (2026-12-04).** Lee won 79% of fights vs 52% of games. Read from the level 6 fight (no items, both
+  Q3 W1 E1 R1, even start; Lee won with 382 health left), four things on Jayce's side were wrong or missing:
+  - Swapping back to the hammer is the data's second R (R2, Mercury Hammer: the next attack deals 25 magic damage, +35 at
+    6, 11 and 16, plus 30% bonus AD), but every swap cast R, which deals nothing. A swap's cast now has `back: "R2"`
+    when the champion has one; swapping back to form 0 casts it (engine `back`). Dealt at the swap, not on the next attack.
+  - The swap to the cannon shreds 20% armor and magic resist (+5% at 6, 11 and 16) for 5 s on the next attack: now a
+    `cast` shred on R in `BUFFS`, from the swap.
+  - Hyper Charge (W2) dealt its 70-110% AD once, as a cast. It is three attacks at the most attack speed that deal that
+    instead: `LABELS` makes it `instead` for the 3 attacks `after` it, and `BUFFS` gives W2 attack speed to the cap for
+    3 hits (5 s; a number set by hand, shown as "the most attack speed" in the calculator). `BUFFS` now finds an
+    ability by key first, so a second form's ability (`W2`) can carry a buff.
+  - The combo's E after the swap to the cannon cast the hammer's Thundering Blow (knock back and 8% max health). The
+    data has no cannon E (Acceleration Gate deals nothing itself), so in the other form a slot with no second version
+    is now dropped from the opening, as it already was mid-fight (Elise's spider W and E too).
+  Same fight after: Lee wins with 285 left. Live Master+ data (`duel-gaps.mjs 0 LeeSin Jayce`), fights won vs games
+  won: Lee vs Jayce 66/52 (was 79), Jayce vs Jarvan 29/48, Viego 30/46, Graves 41/47, Hecarim 44/46, Kha'Zix 41/43,
+  Talon 46/44, Qiyana 46/47. Lee vs Jarvan 43/50 and Viego 46/50 (were 57 and 60, from the timed Jarvan IV and Viego
+  buffs before this), Naafiri 73/49, Qiyana 73/51. What is left for Jayce: his 500-unit cannon range (every fight
+  starts and stays in range, so poke and kiting count for nothing), the hammer stance's armor and magic resist (queued),
+  hammer W's mana, the gated Shock Blast (1.4x; his combo casts the gate after the blast), and the swap's move speed.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

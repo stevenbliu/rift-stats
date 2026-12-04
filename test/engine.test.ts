@@ -445,11 +445,13 @@ describe("the game data", () => {
       for (const [id, slots] of Object.entries(BUFFS as Record<string, any>)) {
         const c = champs.find((y) => y.id === id);
         for (const [slot, l] of Object.entries<any>(slots)) for (const b of l) {
-          const a = keyed(c).find((y: any) => y.slot === slot && !y.alt);
-          for (const token of [...Object.values(b.give ?? {}), ...Object.values(b.take ?? {}), ...(b.less ? [b.less] : [])]) expect(a.nums[token as string], `${id} ${slot} ${token}`).toBeTruthy();
+          const a = keyed(c).find((y: any) => y.key === slot) ?? keyed(c).find((y: any) => y.slot === slot && !y.alt);
+          for (const token of [...Object.values(b.give ?? {}), ...Object.values(b.take ?? {}), ...(b.less ? [b.less] : [])]) if (typeof token !== "number") expect(a.nums[token as string], `${id} ${slot} ${token}`).toBeTruthy();
         }
+        // A number set by hand (Jayce's Hyper Charge: to the attack speed cap) isn't read from the text.
+        const hand = new Set(Object.entries<any>(slots).flatMap(([slot, l]) => l.flatMap((b: any, i: number) => (Object.values(b.give ?? {}).some((v) => typeof v === "number") ? [`${slot}${i}`] : []))));
         for (const level of [1, 18]) for (const { key, give, take } of own(id, {}, { level }).list) {
-          for (const [k, v] of Object.entries<number>(give)) { if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
+          for (const [k, v] of Object.entries<number>(give)) { if (hand.has(key)) continue; if (k === "as") { expect(v, `${id} ${key}`).toBeGreaterThan(0.02); expect(v, `${id} ${key}`).toBeLessThan(1.6); } else { expect(v, `${id} ${key} ${k}`).toBeGreaterThanOrEqual(0); expect(v, `${id} ${key} ${k}`).toBeLessThan(250); } }
           for (const [k, v] of Object.entries<number>(take)) { expect(v, `${id} ${key} ${k}`).toBeGreaterThan(0.05); expect(v, `${id} ${key} ${k}`).toBeLessThan(k.endsWith("Flat") ? 100 : 0.6); }
         }
       }
