@@ -466,3 +466,21 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
 - Live Master+ data (`duel-gaps.mjs 0 LeeSin`), fights won before to after vs games won: Qiyana 73 to 74% (50), Jayce
   64 to 69% (52), Graves 63 to 66% (52), Nidalee 57 to 59% (45), Naafiri 51 to 57% (49), Jarvan 43 to 54% (50), Vi 43
   to 47% (51), Viego 50 to 53% (49). More accurate, but Qiyana, Jayce and Graves now sit 14-24 points over.
+
+## Bel'Veth vs Viego, Jarvan IV and Lee Sin: what's left (2026-12-04)
+
+- `scripts/duel-gaps.mjs` played each side's written combo, while the page (invade.js `compute`) plays `bestOrders`.
+  It now calls `bestOrders` too, so its numbers are the page's. Fights won vs games won, after: Viego 46% (57),
+  Jarvan 39% (51), Lee 40% (52), Qiyana 53% (45), Talon 47 (54), Kha'Zix 43 (48), Hecarim 56 (53), Graves 47 (49).
+  Gaps of 12 points on 100-190 games are about 2.5 standard errors: real, but not large.
+- Checked and ruled out: both sides' builds by level look like the champions' real ones (Viego and Bel'Veth both buy
+  Hearthbound Axe, Rectrix, then Kraken); E's strike damage (10-18 + 12% AD, 6 at rank 1, ~12.5 after Viego's armor at
+  level 3) matches the text; W's knock-up is in. The wiki (26.16) says nothing on whether Q's dash or E's strikes add
+  to R's pile, so `stack: false` stays.
+- Level 9, even start, vs Viego: Viego wins with 113 of 1,455 health after 6.4 s; Bel'Veth deals 1,516 (attacks 671,
+  Q 598, E 152), Viego 1,485 (attacks 935, Q 355, R 101) and heals 174 on attacks. Fights this close flip on small
+  effects, so no single ability explains the gap.
+- Next cause (proposed, not decided): the fight share weights levels 2-18 equally, while Bel'Veth's game wins come from
+  scaling: she wins every even start from level 11 (13 vs Lee) and loses every one before. Real games spend more fight
+  time at some levels than others; weighting by that (from the levels-by-minute the site has) would test whether the
+  gap is the model or the measure. Queued.

@@ -12,7 +12,7 @@ globalThis.fetch = async (u) => {
 };
 const imp = (f) => import(pathToFileURL(`${root}/public/${f}`).href);
 const { gameData } = await imp("abilities.js");
-const { duel, jungleBuild, prepare } = await imp("duel.js");
+const { bestOrders, duel, jungleBuild, prepare } = await imp("duel.js");
 const { COMBOS } = await imp("combos.js");
 const { usualOpponents, modelShare } = await imp("invade.js");
 const [items, runeFile] = await Promise.all(["items", "runes"].map(gameData));
@@ -31,8 +31,9 @@ function compute(a, b) {
   const [ua, ub] = ULTS[U];
   return LEVELS.map((level) => {
     const ult = level >= 6;
-    const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data);
-    const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data);
+    const [A, B] = bestOrders( // as the page does (invade.js compute): each side plays its best opening order
+      prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data),
+      prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data), data);
     return { level, cells: HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) })) };
   });
 }
