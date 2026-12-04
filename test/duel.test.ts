@@ -232,11 +232,43 @@ describe("empowered casts (Rengar's Ferocity)", () => {
     // Opening R Q AA E W Q ...: from the bush leap's 1, Q, E and W make 4, so the second Q is empowered.
     const qs = r.casts.filter((c: any) => c.key === "Q");
     expect(qs.map((c: any) => !!c.empowered).slice(0, 2)).toEqual([false, true]);
-    const qHits = r.hits.filter((h: any) => h.action === "Q");
+    // Q's damage comes with the attack after it (next test); the empowered one is the bigger.
     const x = { rank: 5, level: 9, me: r.me, target, melee: true };
-    expect(qHits[0].raw).toBeCloseTo(E.partAmount(g.parts.Q[0], x), 6);
-    expect(qHits[1].raw).toBeCloseTo(E.partAmount(g.parts.Q[1], x), 6);
-    expect(qHits[1].raw).toBeGreaterThan(qHits[0].raw);
+    expect(E.partAmount(g.parts.Q[1], x)).toBeGreaterThan(E.partAmount(g.parts.Q[0], x));
+  });
+
+  it("an empowered cast whose parts replace the next attack: that attack deals the empowered part, once", () => {
+    // Q's parts take the next attack's place (instead, after 1): plain 100, empowered 300. Attacks deal 60 physical against 0 armor.
+    const inst = (n: number, m: number) => [{ type: "true", terms: [{ e: n, scale: 1 }], on: "instead", times: 1, after: 1 }, { type: "true", terms: [{ e: m, scale: 1 }], on: "instead", times: 0, after: 1 }];
+    const r = E.simulate({
+      build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+      target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1, W: 1, E: 1 }, onHit: {},
+      parts: { Q: inst(100, 300), W: two(50, 150), E: two(20, 60) }, actions: ["Q", "A", "W", "E", "Q", "A", "A"], empower: spec,
+    });
+    // Q (no damage of its own), its attack 100, W 50, E 20, empowered Q, its attack 300, then a plain attack 60.
+    expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 50, 20, 300, 60]);
+  });
+
+  it("Rengar: one hit per Q, his combo's attack after Q is the Q's attack", () => {
+    const g = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    const target = { ...g.me, kind: "champion" };
+    const r = E.simulate({
+      build: g.build, data, target, ranks: g.ranks, parts: g.parts, onHit: g.onHit, timed: g.timed,
+      opening: g.opening, recasts: g.recasts, fight: { seconds: 6, attack: true, casts: g.casts }, endless: true, empower: g.empower,
+    });
+    // Opening R Q A E W Q A A A: no damage at either Q's cast; the attack after each is the Q (plain, then empowered).
+    const x = { rank: 5, level: 9, me: r.me, target, melee: true };
+    expect(r.hits.filter((h: any) => h.action === "Q" && h.kind !== "attack")).toEqual([]);
+    // The second Q waits for its cooldown (4.25 s); plain attacks in between deal AD.
+    const attacks = r.hits.filter((h: any) => h.kind === "attack");
+    const after = (t: number) => attacks.find((h: any) => h.t > t);
+    const [q1, q2] = r.casts.filter((c: any) => c.key === "Q");
+    expect(q2.empowered).toBe(true);
+    expect(after(q1.t).raw).toBeCloseTo(E.partAmount(g.parts.Q[0], x), 6);
+    expect(after(q2.t).raw).toBeCloseTo(E.partAmount(g.parts.Q[1], x), 6);
+    const plain = attacks.filter((h: any) => h !== after(q1.t) && h !== after(q2.t));
+    expect(plain.length).toBeGreaterThan(2);
+    for (const h of plain) expect(h.raw).toBeCloseTo(r.me.ad.total, 6);
   });
 });
 

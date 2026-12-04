@@ -345,6 +345,17 @@ All from what the site already collects, per champion, role and patch, for the c
   Talon 37/47 (55), Hecarim 30/31 (44), Qiyana 40/60 (53), Graves 41/47 (51); mean gap 18.0 to 12.9 points. Still out:
   empowered Q's attack speed, W's cleanse, Bonetooth. His Q's text damage includes the attack it empowers, and the
   combo's attack after it is counted too (about one attack too many per Q); queued.
+- **Rengar's Q is his next attack (2026-12-04, `LABELS` Rengar Q `instead`, engine `charge`).** Savagery's text
+  damage (rank + 105% AD; empowered: level + 120% AD) is the empowered attack itself, but it was dealt at the cast and the
+  combo's attack after it dealt AD again: about one attack too many per Q. Both parts now replace the next attack
+  (`on: "instead", after: 1`), and an empowered cast charges only its empowered part (`empower.parts`), counted once
+  even though its default count is 0 (the engine's `boosted` keys). Known answers: made-up Q 100/300 instead of the next
+  attack, Ferocity from 1: hits 100, 50, 20, 300, 60; Rengar level 9 (Q5): the attack after each Q is that Q's part,
+  every other attack his AD. Rengar without items, even start, vs Lee Sin, Jarvan IV, Graves, Hecarim, Viego, Kha'Zix:
+  level 3 left 2 wins of 6 to 1 (e.g. Lee -170 to -272), level 6 3 wins to 0 (Lee -11 to -172, Viego +105 to -83).
+  So he now loses even more often than before against real 45-55% of games; still out: empowered Q's attack speed
+  (+50-101% for 5 s), Q resetting the attack timer, Bonetooth AD, W's cleanse, the bush leap. Not re-measured on live
+  data (no live run here).
 - **Viego vs Hecarim (2026-12-04).** Viego won 76% of fights vs 44% of games; at level 6 (live builds, both Q3 W1 E1
   R1, even start) he won with 93 left. Two crowd-control readings were wrong (`ccOf`, every champion): a length given as
   a range ("for @StunDuration@ to @MaxStunTT@ seconds", by charge or distance) wasn't read and fell back to 1 s, and

@@ -289,6 +289,7 @@ export const LABELS = {
   Jhin: { P: { 0: nth(4) }, R: { 0: { times: 5 } } }, // three shots and one that counts twice
   Jayce: { W2: { 0: { on: "instead", times: 1, after: 3 } } }, // Hyper Charge: its next three attacks deal this instead
   Jinx: { Q: { 0: { on: "instead", times: 0 } } },
+  Rengar: { Q: { 0: { on: "instead", times: 1, after: 1 }, 1: { on: "instead", times: 0, after: 1 } } }, // the next attack is the Q's (empowered: part 1)
   Kaisa: { P: { 0: { ...everyAttack, follow: { term: 1, cycle: 5, for: 4 } }, 1: nth(5) }, Q: { 0: { times: 6 } } },
   Khazix: { W: { 2: off, 3: off }, E: { 1: off } }, // the evolved forms, with the same numbers
   Kalista: { E: { 1: { follow: { abilities: { Q: 1 }, plus: -1, for: 4 } } } }, // spears beyond the first

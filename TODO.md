@@ -12,13 +12,13 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Rengar's Q counts its attack twice** (the text's damage is the empowered attack, and the combo's attack after it is dealt too); done when a test shows one hit per Q.
 - [ ] **Viego Q's second hit** (first attack after an ability hits again for 20% AD and heals 150% of it); done when a test shows it in a duel.
 - [ ] **Naafiri's W** (22% AD for 5 s, 2 more Packmates, 1 s untargetable) and Prey Drive (+30% Packmate hit after an ability); done when a test shows both in a duel.
 - [ ] **Bel'Veth's Lavender stacks** (permanent attack speed from takedowns by the minute; she starts every duel at 0 now); done when a test shows them at minute 10.
 - [ ] **Lee Sin Q2 grows with missing health** (to double at low health; the `grow` label does it); done when a test shows it against a hurt target.
 - [ ] **Shyvana's dragon form** (R needs a full fury bar; bonus health and dragon E/W after); done when the fury bar is from the game files and a test shows her swap.
-- [ ] **Why Rengar still loses 61-84% of fights** (real 45-55% of games; empowered Q attack speed, W heal, Bonetooth, R leap are out); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Rengar's empowered Q attack speed and Q's attack reset** (he loses more since Q stopped counting an attack twice); done when a test shows both.
+- [ ] **Why Rengar still loses 61-84% of fights** (real 45-55% of games; empowered Q attack speed, Bonetooth, R leap are out); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
 - [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.

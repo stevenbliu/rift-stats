@@ -538,10 +538,16 @@ export function simulate(s) {
     if (!f.keep) marks.delete(partKey(slot, p));
     return { part: p, times: n };
   };
-  const charge = (from) => {
+  // strong: the parts of an empowered cast (empower in simulate), which charge instead of its plain ones and count once.
+  const boosted = new Set();
+  const charge = (from, strong = null) => {
     charged.clear();
-    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
-      if (p.after && !p.once && (slot === from || slot === "P")) { const key = partKey(slot, p); charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after * (p.casts?.[from] ?? 1))); }
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const [i, p] of parts.entries()) {
+      if (!p.after || p.once || (slot !== from && slot !== "P")) continue;
+      const key = partKey(slot, p);
+      if (slot === from && strong) { if (!strong.includes(i)) continue; boosted.add(key); }
+      else if (slot === from && s.empower?.by.includes(from) && !p.times && s.empower.parts?.[from]?.includes(i)) continue;
+      charges.set(key, Math.min(p.max ?? p.after, (charges.get(key) ?? 0) + p.after * (p.casts?.[from] ?? 1)));
     }
   };
   /** Parts dealt with the first damaging attack or ability (on: "first"), then not until a cast of their reset slot. */
@@ -573,8 +579,8 @@ export function simulate(s) {
   /** The parts that take the place of the normal attack damage, such as Jinx's rockets: [slot, parts]. */
   const instead = () => {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) {
-      const list = (s.ranks?.[slot] ?? 1) < 1 ? [] : parts.filter((q) => q.on === "instead" && q.times && !["heal", "shield"].includes(q.type) && due(slot, q));
-      if (list.length) return [slot, list];
+      const list = (s.ranks?.[slot] ?? 1) < 1 ? [] : parts.filter((q) => q.on === "instead" && (q.times || boosted.has(partKey(slot, q))) && !["heal", "shield"].includes(q.type) && due(slot, q));
+      if (list.length) return [slot, list.map((q) => (q.times ? q : { ...q, times: 1 }))];
     }
     return null;
   };
@@ -639,7 +645,7 @@ export function simulate(s) {
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
-    charge(slot);
+    charge(slot, strongParts);
     if (!recast) rearm(slot);
     if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot); return; }
     if (held?.before && !recast) {
