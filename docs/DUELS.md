@@ -336,6 +336,15 @@ All from what the site already collects, per champion, role and patch, for the c
   Live Master+ data (`duel-gaps.mjs 0 Jayce`), Jayce's fights won before/after vs games won: Lee 34/36 (48), Jarvan
   29/30 (48), Viego 30/30 (46), Graves 41/43 (46), Kha'Zix 41/46 (43), Talon 46/47 (45), Qiyana 46/56 (48), Nidalee
   41 (43). His range (cannon poke and kiting) is still the biggest thing left out.
+- **Rengar's W heal (2026-12-04, `RECOVERS` in labels.js, duel `recover` events).** Battle Roar heals 50% of the damage
+  taken in the last 1.5 s (empowered or not); it wasn't read at all. Each W cast now heals that share of what landed on
+  him in the window, the cast's moment included, shields' share counted, healing changes and Ignite applied. Kha'Zix vs
+  Rengar at level 6 (live builds, both Q3 W1 E1 R1, even start): Kha'Zix won with both at 0; now Rengar wins with 202
+  left (his W at 0.9 s heals about 200 of Kha'Zix's opening). Live Master+ data (`duel-gaps.mjs 0 Rengar`), Rengar's
+  fights won before/after vs games won: Kha'Zix 44/53 (55), Lee Sin 24/27 (54), Viego 29/30 (54), Jarvan 26/30 (48),
+  Talon 37/47 (55), Hecarim 30/31 (44), Qiyana 40/60 (53), Graves 41/47 (51); mean gap 18.0 to 12.9 points. Still out:
+  empowered Q's attack speed, W's cleanse, Bonetooth. His Q's text damage includes the attack it empowers, and the
+  combo's attack after it is counted too (about one attack too many per Q); queued.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

@@ -116,6 +116,14 @@ export const RESETS = {
 };
 
 /**
+ * Duels only: casts that heal back a share of the damage taken just before them, by the names of numbers in the text.
+ * share: percent healed; window: seconds counted back from the cast. Rengar's W (Battle Roar, empowered or not).
+ */
+export const RECOVERS = {
+  Rengar: { W: { share: "damagepercentagehealed", window: "healingwindow" } },
+};
+
+/**
  * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
  * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
  */
@@ -360,7 +368,7 @@ export const GAPS = {
   LeeSin: [["Q", "Q2 more damage at low health"]],
   Naafiri: [["P", "Prey Drive's stronger Packmate hit"], ["W", "AD, more Packmates, untargetable"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
-  Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "heal and cleanse"], ["R", "leap"]],
+  Rengar: [["P", "Bonetooth stacks"], ["Q", "empowered attack speed"], ["W", "cleanse"], ["R", "leap"]],
   Shyvana: [["R", "dragon form"]],
   Skarner: [["Q", "buff set off by attacks"]],
   Sylas: [["P", "attacks after spells"], ["R", "stolen ultimate"]],

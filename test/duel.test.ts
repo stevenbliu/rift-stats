@@ -600,6 +600,29 @@ describe("guards and ramps (Hecarim)", () => {
     expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 110, 120, 130].map((v) => expect.closeTo(v, 6)));
   });
 
+  it("a recover heals a share of the damage taken in the window before the cast", () => {
+    // B starts 2 s early: its attacks land at 0 and 1.667 (76.9 each). A's W comes at 2 and heals half of what landed
+    // after 0.5 (the 1.5 s window): the hit at 1.667 only, so 38.5.
+    const A = side(champ("A", 60, [plainW]), { recovers: { W: { share: 50, window: 1.5 } } });
+    const r = D.duel(A, side(champ("B", 100)), made, { head: -2 });
+    const heals = r.log.filter((e: any) => e.who === 0 && e.kind === "heal" && e.key === "W");
+    expect(heals).toHaveLength(1);
+    expect(heals[0].t).toBeCloseTo(2, 6);
+    expect(heals[0].amount).toBeCloseTo(HIT_B / 2, 6);
+  });
+
+  it("a recover with nothing taken in its window heals nothing", () => {
+    // Even start: A's W at 0 comes before B's first attack (A first on ties), so there is nothing to heal back.
+    const A = side(champ("A", 60, [plainW]), { recovers: { W: { share: 50, window: 1.5 } } });
+    const r = D.duel(A, side(champ("B", 100)), made);
+    expect(r.log.filter((e: any) => e.who === 0 && e.kind === "heal")).toEqual([]);
+  });
+
+  it("Rengar's W reads 50% of the last 1.5 s from the text", () => {
+    const X = D.prepare({ champ: read("champions/Rengar"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(X.recovers.W).toEqual({ share: 0.5, window: 1.5 });
+  });
+
   it("Hecarim's W and Q read their numbers from the text", () => {
     // Rank 1, level 1, no items: W 5 armor and magic resist, 25% healed, 4 s; Q 0.75 s and 3% (+3% per 100 bonus AD: none) a stack, 3, 8 s.
     const X = D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

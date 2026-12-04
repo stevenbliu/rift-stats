@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RESETS, SET_UP, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, EMPOWER, GAPS, GUARDS, HELD, ISOLATED, LABELS, MARKS, NEEDS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -141,12 +141,13 @@ export function prepare(side, data) {
     }))]];
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
+  const recovers = Object.entries(side.recovers ?? named(RECOVERS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, share: (r.share ?? 0) / 100 } }), {});
   const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
   // Toggled auras: per-second damage at the side's stats, worked out against the target in timeline().
   const auras = [...toggles].map((k) => ({ key: k, parts: parts[k].filter((p) => p.dot && p.times && !p.alternative && ["physical", "magic", "true"].includes(p.type)) }));
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
-  return { gaps, auras, empower, pet, ignite, guards, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { gaps, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** EMPOWER with max read from the passive's text when it names a number. */
@@ -253,6 +254,8 @@ function timeline(X, Y, data, seconds) {
   for (const c of r.casts) {
     const g = X.guards[c.key];
     if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
+    const back = X.recovers?.[c.key];
+    if (back && !c.recast) events.push({ t: c.t, kind: "recover", key: c.key, cast: true, share: back.share, window: back.window ?? 0 });
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
@@ -276,6 +279,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
       free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null, wounds: -1,
+      taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
       guards: Object.entries(X.guards).filter(([, g]) => g.stance).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, until: Infinity })),
@@ -313,6 +317,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: "leech", amount: me.hp - before });
     }
     foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
+    foe.taken.push({ t, amount });
     let rest = amount;
     for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
     foe.hp -= rest;
@@ -354,6 +359,12 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     } else if (e.kind === "heal") {
       const before = me.hp;
       me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * healing(me, t));
+      if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
+    } else if (e.kind === "recover") {
+      // A share of the damage taken in the last window seconds, the cast's own moment included (Rengar's W).
+      const taken = me.taken.filter((h) => h.t > t - e.window + 1e-9 && h.t <= t + 1e-9).reduce((v, h) => v + h.amount, 0);
+      const before = me.hp;
+      me.hp = Math.min(me.X.me.hp.total, me.hp + taken * e.share * (1 + me.X.me.healsReceived.total) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
     } else if (e.kind === "guard") {
       me.guards.push({ key: e.key, armor: e.armor, mr: e.mr, leech: e.leech, until: t + e.lasts });
