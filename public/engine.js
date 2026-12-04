@@ -413,7 +413,9 @@ export function plainTarget(t, hpPct = 100) {
  *     refresh of one charge, one at a time (Vi E).
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
- *   endless: keep going past the target's death (the duel adds the other side's healing itself). }
+ *   endless: keep going past the target's death (the duel adds the other side's healing itself).
+ *   ramps: { Q: { less, more, max, seconds } } a stack each time the ability hits: less seconds off its cooldown and
+ *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
  */
 export function simulate(s) {
@@ -599,7 +601,7 @@ export function simulate(s) {
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
       const c = p.on === "cast" && !skip(i) ? now(slot, p) : null;
       if (!c?.times) continue;
-      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1);
+      const amount = partAmount(c.part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot));
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
@@ -609,6 +611,8 @@ export function simulate(s) {
     }
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first && s.onHit?.[slot]) onHits();
+    const ramp = s.ramps?.[slot];
+    if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     mark(slot);
     leave(slot);
     sim.t += 0.25;
@@ -637,7 +641,9 @@ export function simulate(s) {
     }
     sim.t = Math.min(start + seconds, until);
   };
-  const cdOf = (c) => (c.fixed ? c.cd : cooldown(c.cd, hasteFor(sim.me, c.key)));
+  /** Stacks an ability has now (ramps). */
+  const rampOf = (slot) => { const r = sim.state[`ramp${slot}`]; return r && sim.t < r.until - 1e-9 ? r.n : 0; };
+  const cdOf = (c) => (c.fixed ? c.cd : cooldown(Math.max(0, c.cd - (s.ramps?.[c.key]?.less ?? 0) * rampOf(c.key)), hasteFor(sim.me, c.key)));
   /** When c can be cast again. last[key]: the last cast's time, or with charges the times each spent charge is back. */
   const readyAt = (c, last) => {
     const l = last[c.key];

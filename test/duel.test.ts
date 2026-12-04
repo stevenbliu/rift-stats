@@ -448,3 +448,46 @@ describe("isolated targets", () => {
     }));
   });
 });
+
+describe("guards and ramps (Hecarim)", () => {
+  const plainW = ability("W", "Gains armor.");
+  it("a guard's bonus armor rescales the hits that land while it lasts", () => {
+    // B casts W at 0 for 20 armor over 4 s. A's hits come at 0 (before the guard: A first on ties), 1.667, 3.333 and 5:
+    // the middle two against 50 armor instead of 30, so 100/150 instead of 100/130 of 60.
+    const B = side(champ("B", 100, [plainW]), { guards: { W: { armor: 20, mr: 0, seconds: 4 } } });
+    const r = D.duel(side(champ("A", 60)), B, made);
+    expect(r.log.find((e: any) => e.kind === "guard")).toMatchObject({ who: 1, t: 0, until: 4 });
+    const hits = r.log.filter((e: any) => e.who === 0 && e.kind === "hit").map((e: any) => e.amount);
+    expect(hits.slice(0, 4)).toEqual([HIT_A, HIT_A * 130 / 150, HIT_A * 130 / 150, HIT_A].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("a guard's leech heals a share of the caster's damage while it lasts", () => {
+    // A casts W at 0 (half its damage back for 4 s), then attacks at 0.25, 1.917, 3.583 (healed) and 5.25 (not).
+    // B's attack at 0 has taken 76.9 by then, so each healed hit gives back 23.1.
+    const A = side(champ("A", 60, [plainW]), { guards: { W: { leech: 50, seconds: 4 } } });
+    const r = D.duel(A, side(champ("B", 100)), made);
+    const heals = r.log.filter((e: any) => e.who === 0 && e.kind === "heal" && e.key === "leech");
+    expect(heals.map((e: any) => e.t)).toEqual([0.25, 0.25 + 1 / 0.6, 0.25 + 2 / 0.6].map((v) => expect.closeTo(v, 6)));
+    expect(heals[0].amount).toBeCloseTo(HIT_A / 2, 6);
+  });
+
+  it("a ramp: each hit a stack, shorter cooldown and more damage, up to the max", () => {
+    // Q 100 damage, 4 s cooldown; a stack takes 0.75 s off and adds 10%, up to 3.
+    // Casts at 0 (100), 3.25 (110), 5.75 (120), 7.5 (130, still 3 stacks); the next would be at 9.25, after 8 s.
+    const q = ability("Q", "Deals <physicalDamage>@Damage@ physical damage</physicalDamage>.", { damage: { e: 100 } }, 4);
+    const X = side(champ("A", 60, [q]), { ramps: { Q: { less: 0.75, more: 10, max: 3, seconds: 8 } } });
+    const r = E.simulate({
+      build: X.build, data: made, target: E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" }), ranks: X.ranks,
+      parts: X.parts, onHit: X.onHit, fight: { seconds: 8, attack: false, casts: X.casts }, ramps: X.ramps,
+    });
+    expect(r.hits.map((h: any) => h.t)).toEqual([0, 3.25, 5.75, 7.5].map((v) => expect.closeTo(v, 6)));
+    expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 110, 120, 130].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("Hecarim's W and Q read their numbers from the text", () => {
+    // Rank 1, level 1, no items: W 5 armor and magic resist, 25% healed, 4 s; Q 0.75 s and 3% (+3% per 100 bonus AD: none) a stack, 3, 8 s.
+    const X = D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    expect(X.guards.W).toEqual({ armor: 5, mr: 5, leech: 0.25, seconds: 4 });
+    expect(X.ramps.Q).toEqual({ less: 0.75, more: expect.closeTo(0.03, 9), max: 3, seconds: 8 });
+  });
+});

@@ -155,8 +155,11 @@ All from what the site already collects, per champion, role and patch, for the c
   - Kha'Zix Q always dealt its plain damage; the isolated version (x2.1) is parsed as an off alternative. Fixed
     2026-12-04: `ISOLATED` in labels.js turns it on in duels only (the calculator keeps the plain damage). Not modeled:
     evolved Q's 45% cooldown refund and evolved W's stronger slow on isolated targets (the evolution choice isn't known).
-  - Hecarim W parses as damage only: no armor and magic resist, no healing for a share of his damage. Q's stacks
-    (shorter cooldown, more damage) are missing, and E deals its minimum (no distance travelled).
+  - Hecarim W parsed as damage only, and Q's stacks were missing. Fixed 2026-12-04 (duels only): `GUARDS` in labels.js
+    gives W's bonus armor and magic resist for 4 s from the cast (the other side's hits landing then are rescaled with
+    its penetration and reductions) and heals 25% of all his damage meanwhile (Ignite cuts it); `RAMPS` gives Q a stack
+    per hit (0.75 s off its cooldown, +3% +3% per 100 bonus AD damage, up to 3, 8 s). W's 12.5% from allies doesn't
+    apply. E still deals its minimum (no distance travelled; queued). Not re-measured on live data yet.
   - Qiyana: W refreshes Q's cooldown (her combo's second Q never comes), W's on-hit magic damage and her passive's
     bonus damage are missing; only W's attack speed counts.
   - Nidalee: javelin at its minimum damage (no distance), no Hunted mark, so Takedown and Pounce lose their bonuses.

@@ -49,6 +49,23 @@ export const ISOLATED = {
 };
 
 /**
+ * Duels only: what an ability gives its caster for a while after the cast, by the names of numbers in its text.
+ * armor, mr: bonus resists; leech: percent of the caster's damage healed back; seconds: how long. Hecarim W.
+ */
+export const GUARDS = {
+  Hecarim: { W: { armor: "resistamount", mr: "resistamount", leech: "leechamount", seconds: "buffduration" } },
+};
+
+/**
+ * Duels only: an ability that gains a stack each time it hits, by the names of numbers in its text. less: seconds off
+ * its cooldown a stack; more: percent more damage a stack; max stacks; seconds a stack lasts (refreshed on hit).
+ * Hecarim Q (Rampage).
+ */
+export const RAMPS = {
+  Hecarim: { Q: { less: "rampagecooldownreduction", more: "rampagebonusdamageperc", max: "maxstacks", seconds: "buffduration" } },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */

@@ -2,8 +2,8 @@
 // calculator's simulate(); here they are merged in time order: damage against the other's health and shields, healing,
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
-import { abilityBuffs, appliesOnHit, computeStats, evaluate, heldFor, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, HELD, ISOLATED, LABELS, RECASTS } from "./labels.js";
+import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partsOf, simulate } from "./engine.js";
+import { BUFFS, CHARGES, GUARDS, HELD, ISOLATED, LABELS, RAMPS, RECASTS } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -92,7 +92,19 @@ export function prepare(side, data) {
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
-  return { pet, ignite, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  // Numbers named in GUARDS and RAMPS, read from the ability's text at its rank.
+  const named = (table) => Object.fromEntries(Object.entries(table ?? {}).flatMap(([slot, spec]) => {
+    const a = abilities.find((y) => y.key === slot), rank = ranks[slot] ?? 0;
+    if (!a || rank < 1) return [];
+    const x = { rank, level, me, target: {}, melee: me.melee };
+    return [[slot, Object.fromEntries(Object.entries(spec).map(([k, token]) => {
+      const v = typeof token === "number" ? null : a.nums[token];
+      return [k, typeof token === "number" ? token : v ? evaluate(v.e, x) * (v.x ?? 1) : 0];
+    }))]];
+  }));
+  const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100 } }), {});
+  const ramps = Object.entries(side.ramps ?? named(RAMPS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, more: (r.more ?? 0) / 100 } }), {});
+  return { pet, ignite, guards, ramps, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -148,7 +160,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true,
+    opening: X.opening, recasts: X.recasts, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
@@ -175,6 +187,8 @@ function timeline(X, Y, data, seconds) {
     }
   }
   for (const c of r.casts) {
+    const g = X.guards[c.key];
+    if (g && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, lasts: g.seconds ?? 0 });
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x);
@@ -199,6 +213,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
       free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, dead: null, wounds: -1,
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
+      guards: [], // GUARDS cast: bonus resists and healing back a share of damage, until a time
 
     };
   });
@@ -208,9 +223,29 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   sides.forEach((s, n) => { if (s.shields.length) log.push({ t: 0, who: n, kind: "shield", key: "Mosstomper", amount: s.X.pet.shield }); });
   // Damage over time already on the target: it ticks whatever its dealer does next.
   const dots = [];
-  /** n deals amount to the other side at t, through its shields; true when that kills. */
-  const strike = (n, t, amount, key) => {
-    const foe = sides[1 - n];
+  /** The heal factor for side s at t: Ignite's cut. */
+  const healing = (s, t) => (t < s.wounds ? 1 - IGNITE.cut : 1);
+  /**
+   * n deals amount of type to the other side at t, through its guards' resists and its shields, and heals back what
+   * its own guards leech; true when that kills. Hits were worked out against the plain resists: the guard's bonus
+   * rescales them, with n's penetration and reductions.
+   */
+  const strike = (n, t, amount, key, type) => {
+    const me = sides[n], foe = sides[1 - n];
+    const k = type === "physical" ? "armor" : type === "magic" ? "mr" : null;
+    const bonus = k ? foe.guards.filter((g) => g.until > t).reduce((v, g) => v + g[k], 0) : 0;
+    if (bonus > 0) {
+      const a = me.X.me, r = me.X.reduce ?? {};
+      const cut = { flatCut: r[`${k}Flat`] ?? 0, cut: r[k] ?? 0, pen: k === "armor" ? a.armorPen.total : a.magicPenPct.total, flatPen: k === "armor" ? a.lethality.total : a.magicPen.total };
+      const plain = foe.X.me[k].total;
+      amount *= mitigation(effectiveResist(plain + bonus, cut)) / mitigation(effectiveResist(plain, cut));
+    }
+    const leech = me.guards.filter((g) => g.until > t).reduce((v, g) => v + g.leech, 0);
+    if (leech > 0 && me.dead === null) {
+      const before = me.hp;
+      me.hp = Math.min(me.X.me.hp.total, me.hp + amount * leech * (1 + me.X.me.healsReceived.total) * healing(me, t));
+      if (me.hp > before) log.push({ t, who: n, kind: "heal", key: "leech", amount: me.hp - before });
+    }
     foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
     let rest = amount;
     for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
@@ -231,7 +266,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const dot = dots.reduce((a, d) => (!a || d.t < a.t ? d : a), null);
     if (dot && dot.t <= seconds && (!best || dot.t < best.t)) {
       dots.splice(dots.indexOf(dot), 1);
-      if (strike(dot.n, dot.t, dot.amount, dot.key)) break;
+      if (strike(dot.n, dot.t, dot.amount, dot.key, "true")) break;
       continue;
     }
     if (!best || !(best.t <= seconds)) break;
@@ -241,7 +276,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     q.held += t - stopped;
     const e = q.events[q.i++];
     if (e.kind === "hit") {
-      if (strike(n, t, e.amount, e.key)) break;
+      if (strike(n, t, e.amount, e.key, e.type)) break;
       if (e.burn) for (let k = 1; k <= BURN.ticks; k++) dots.push({ t: t + k, n, amount: e.burn / BURN.ticks, key: "Scorchclaw" });
     } else if (e.kind === "ignite") {
       for (let k = 1; k <= IGNITE.ticks; k++) dots.push({ t: t + k, n, amount: e.amount / IGNITE.ticks, key: "Ignite" });
@@ -249,8 +284,11 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       log.push({ t, who: n, kind: "ignite", key: "Ignite", amount: e.amount, until: t + IGNITE.ticks });
     } else if (e.kind === "heal") {
       const before = me.hp;
-      me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * (t < me.wounds ? 1 - IGNITE.cut : 1));
+      me.hp = Math.min(me.X.me.hp.total, me.hp + e.amount * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
+    } else if (e.kind === "guard") {
+      me.guards.push({ armor: e.armor, mr: e.mr, leech: e.leech, until: t + e.lasts });
+      log.push({ t, who: n, kind: "guard", key: e.key, amount: e.armor || e.mr, until: t + e.lasts });
     } else if (e.kind === "shield") {
       me.shields.push({ amount: e.amount, until: t + e.lasts });
       log.push({ t, who: n, kind: "shield", key: e.key, amount: e.amount, until: t + e.lasts });
