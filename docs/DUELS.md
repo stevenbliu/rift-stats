@@ -599,4 +599,11 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a
   round mid-game count, not measured; the range Marks give (75 at 4) isn't modeled, as duels don't model range.
+- Bel'Veth's true form (2026-12-04, `buffs` and `need` in a condition): she ate a Void Coral before the fight. BUFFS
+  Belveth R0 gives R's max health (100/250/400 + 1.5 bonus AD + 1.5 AP) and total attack speed (6/13/20%, engine
+  `asMult`, multiplying total attack speed before the cap); the condition turns R0 on and adds 1 Lavender (P1), only
+  with R learned. True form lasts 45 s, longer than any duel, so it holds the whole fight. Known answers (level 9, R1, no
+  items, 10 Lavender): health 1,287.7 to 1,387.7, attack speed 0.7169 to 0.7649, unchanged before R. Left out: the
+  25/75/125 range (duels don't model range); "ultimate down" removes R's rank, so it also drops true form, though in
+  game the form outlasts R's cooldown; the 3 s attack speed after a cast (P0, a timed buff) adds after the multiplier.
 

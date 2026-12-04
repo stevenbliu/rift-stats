@@ -237,7 +237,7 @@ export const BUFFS = {
   Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
   Ambessa: { P: [as("calc_attack_speed")] },
   Ashe: { Q: [as("bonusas")] },
-  Belveth: { P: [as("sheenspeedperstack", { cast: "sheenduration", by: ["Q", "W", "E", "R"] }), as("attackspeedperstack", { max: 200 })] }, // P0: 3 s after any cast; P1: Lavender stacks, one per count
+  Belveth: { P: [as("sheenspeedperstack", { cast: "sheenduration", by: ["Q", "W", "E", "R"] }), as("attackspeedperstack", { max: 200 })], R: [{ give: { hp: "maxhealthondevour", asMult: "totalasmod*100" } }] }, // P0: 3 s after any cast; P1: Lavender stacks, one per count; R0: true form after eating a Void Coral (off unless set)
   Blitzcrank: { W: [as("attackspeedmod*100")] },
   Braum: { W: [armorMr("grantedbraumarmor", "grantedbraummr")] },
   Briar: { W: [as("berserkas*100", { cast: "berserkduration" })] },

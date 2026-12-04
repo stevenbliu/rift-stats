@@ -540,6 +540,13 @@ describe("conditions: abilities cast before the fight", () => {
     const dealt = (X: any) => E.simulate({ build: X.build, data, target: { ...lee().me, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, timed: X.timed, opening: X.opening, recasts: X.recasts, stacks: X.stacks, fight: { seconds: 6, attack: true, casts: X.casts }, endless: true }).total;
     expect(dealt(on)).toBeGreaterThan(dealt(off));
   });
+
+  it("Bel'Veth's true form at level 9, R1, 10 Lavender: health 1,287.7 + 100 = 1,387.7; attack speed 0.67 x 1.07 = 0.7169 to 0.67 x 1.077 x 1.06 = 0.7649; nothing before R", () => {
+    const at = (conditions: string[] = [], R = 1) => D.prepare({ champ: read("champions/Belveth"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R }, counts: { P1: 10 }, conditions }, data);
+    const off = at(), on = at(["trueform"]), early = at(["trueform"], 0);
+    expect([off.me.hp.total, on.me.hp.total, early.me.hp.total].map((v) => +v.toFixed(1))).toEqual([1287.7, 1387.7, 1287.7]);
+    expect([off.me.as.total, on.me.as.total, early.me.as.total].map((v) => +v.toFixed(4))).toEqual([0.7169, 0.7649, 0.7169]);
+  });
 });
 
 describe("crowd control from ability texts", () => {

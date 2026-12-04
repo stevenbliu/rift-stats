@@ -58,3 +58,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Rengar's R leap stays first in the best-order search (only Q, E, W trade); next cause of his Lee/Viego gap listed in DUELS.md (Ferocity he arrives with; decision under Needs Steven).
 - 2026-12-04: InvadeOrNot: Lee Sin's Q cooldown starts on Q1 (wiki patch 8.11); the engine already did, now a known-answer test.
 - 2026-12-04: InvadeOrNot: Kindred's "4 Marks" arrive-with toggle (Marks grow Q's attack speed, W's and E's health-share damage; 0 when off), with known-answer test.
+- 2026-12-04: InvadeOrNot: Bel'Veth's "True form" arrive-with toggle (R's max health and total attack speed, +1 Lavender, R learned only), with known-answer test.

@@ -108,9 +108,11 @@ export function prepare(side, data) {
   build.opt = { ...stacksAt(build, data), ...(dashes.start && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
   const bare = computeStats(build, data);
   // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
-  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key));
+  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0));
   const stacks = Object.assign({ ...side.stacks }, ...conditions.map((c) => c.counts ?? {}));
-  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics, stacks });
+  const counts = { ...(side.counts ?? countsAt(champ.id, build.minute)) };
+  for (const c of conditions) for (const [k, n] of Object.entries(c.buffs ?? {})) counts[k] = (counts[k] ?? 0) + n;
+  const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, counts, { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics, stacks });
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
   const [pre, post] = side.combos ?? COMBOS[champ.id] ?? [];
@@ -233,10 +235,12 @@ export function countsAt(id, minute) {
  * Conditions a jungler can arrive with, switched on per side on the page (the fight's default is off).
  * cast: abilities used ago seconds before the fight, so they start on cooldown; stacks: each of them adds a stack to
  * the side's empower count on top of its usual start (Rengar: Q, W and E in a bush, plus the leap's 1, make 4);
- * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off).
+ * counts: the abilities' "stacks" counters by id (Kindred's Marks, which her Q, W and E grow; 0 when off);
+ * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
+  Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

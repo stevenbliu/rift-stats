@@ -222,7 +222,7 @@ export async function viewCalculator({ view, params, dd, esc, version }) {
   /** The champion's own ability effects, under the combo they change. */
   function effectsBox(own) {
     if (!own.length) return "";
-    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? (v >= 3 ? "the most attack speed" : `${num(v * 100)}% attack speed`) : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
+    const says = (b) => [...Object.entries(b.give).map(([k, v]) => `+${k === "as" ? (v >= 3 ? "the most attack speed" : `${num(v * 100)}% attack speed`) : k === "asMult" ? `${num(v * 100)}% total attack speed` : `${num(v)} ${STAT[k]}`}`), ...Object.entries(b.take).map(([k, v]) => `−${k.endsWith("Flat") ? num(v) : `${num(v * 100)}%`} ${k.startsWith("armor") ? "armor" : "magic resist"} on the target`)].join(", ");
     const when = (b) => `<select data-buff="${b.key}" aria-label="When ${esc(b.name)} counts">${[["", `when ${b.slot} is cast`], ["1", "from the start"], ["0", "off"]].map(([v, t]) => `<option value="${v}" ${(b.onCast ? "" : String(b.n)) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     const input = (b) => (b.cast ? when(b) : `<input type="${b.max > 1 ? "number" : "checkbox"}" data-buff="${b.key}" ${b.max > 1 ? `min="0" max="${b.max}" value="${b.n}"` : b.n ? "checked" : ""}>`);
     // Stacks the ability's numbers count, such as Garen's resists from kills: set here too.

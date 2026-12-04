@@ -320,7 +320,7 @@ export function computeStats(build, data) {
   for (const k of ["armor", "mr"]) if (mult[`${k}Bonus`]) set(k, base[k] + (out[k].total - base[k]) * mult[`${k}Bonus`], base[k]);
   set("ap", (flat.ap ?? 0) * (mult.ap ?? 1), 0);
   const asBonus = flat.as ?? 0;
-  out.as = { total: Math.min(AS_CAP, st.as + st.asRatio * asBonus), base: st.as, bonus: asBonus };
+  out.as = { total: Math.min(AS_CAP, (st.as + st.asRatio * asBonus) * (1 + (flat.asMult ?? 0))), base: st.as, bonus: asBonus }; // asMult: total attack speed (Bel'Veth's true form)
   out.asPercent = { total: asBonus, base: 0, bonus: asBonus };
   set("ms", softCap((base.ms + (flat.ms ?? 0)) * (1 + (flat.msPct ?? 0))), base.ms);
   set("crit", Math.min(1, flat.crit ?? 0), 0);
@@ -371,7 +371,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const give = {}, take = {};
       for (const [k, token] of Object.entries(b.give ?? {})) {
         const v = value(token) - less;
-        give[k] = k === "as" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
+        give[k] = k === "as" || k === "asMult" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
       }
       for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
