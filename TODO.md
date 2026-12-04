@@ -12,8 +12,13 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Jungle levels by minute from timelines** instead of a fixed table. Done when the crawler records them and the page uses them.
 - [ ] **Compare with real jungle matchup win rates.** Show both side by side and list the pairs that disagree most.
+
+### Code health
+- [ ] **Split `public/app.js` into one module per page** (champion, builds, lists), loaded on demand like the calculator and crawler. Done when `app.js` keeps only routing and shared helpers and `npm run check` passes.
+
+### Stats over time
+- [ ] **Gold, damage, CS and XP curves vs the role average.** Record per-minute frames from timelines (small per-champion rows, 1-minute steps, page can group to 5), chart "+120 gold over average" by minute instead of raw per-minute numbers. Done when the champion page shows the curves and the row writes fit the free tier.
 
 ### Damage calculator
 Built on branch `todo/calculator` (on top of `todo/champion-page`), first version live since 2026-11-30: game data, abilities on the champion page, engine, item and rune effects, calculator page, daily update. What was checked off on 2026-12-01 was pushed to `main` on 2026-12-02 (d1b5a7f) but isn't live until that build runs (see "Waiting for a deploy").

@@ -159,3 +159,18 @@ export function firstPath(t: TimelineDto, puuid: string, team: number): `${PathS
   ends.sort((a, b) => a[0] - b[0]);
   return `${start}|${ends[0]?.[1] ?? "other"}`;
 }
+
+/**
+ * When a player reached each level, in whole seconds, from the timeline's LEVEL_UP events: [level, seconds] for levels
+ * 2 to 18, first time each. Empty when the player isn't in the timeline.
+ */
+export function levelTimes(t: TimelineDto, puuid: string): [number, number][] {
+  const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
+  if (!id) return [];
+  const seen = new Map<number, number>();
+  for (const e of t.info.frames.flatMap((f) => f.events ?? [])) {
+    if (e.type !== "LEVEL_UP" || e.participantId !== id || !e.level || e.level < 2 || e.level > 18 || seen.has(e.level)) continue;
+    seen.set(e.level, Math.round(e.timestamp / 1000));
+  }
+  return [...seen].sort((a, b) => a[0] - b[0]);
+}

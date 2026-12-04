@@ -3,7 +3,7 @@
 
 import { gameData } from "./abilities.js";
 import { COMBOS } from "./combos.js";
-import { LEVEL_MINUTE, duel, jungleBuild, needed, prepare } from "./duel.js";
+import { duel, jungleBuild, levelMinutes, needed, prepare } from "./duel.js";
 import { SHARDS } from "./engine.js";
 
 const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
@@ -11,7 +11,7 @@ const HEADS = [-5, -3, -1, 0, 1, 3, 5]; // B first ... A first
 const ULTS = [[true, true, "Both"], [true, false, "Only A"], [false, true, "Only B"], [false, false, "Neither"]];
 const JUNGLERS = Object.keys(COMBOS);
 
-const clock = (min) => `${Math.floor(min)}:${String(Math.round((min % 1) * 60)).padStart(2, "0")}`;
+export const clock = (min) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /** Draws the page into view. query: the site's filters (tier, patch, server, players) for the builds. */
 export async function viewInvade({ view, params, dd, esc, api, query }) {
@@ -47,7 +47,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data);
       const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data);
       const cells = HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) }));
-      return { level, A, B, cells, need: needed(cells) };
+      return { level, A, B, cells, need: needed(cells), when: [levelMinutes(a.row), levelMinutes(b.row)] };
     });
   }
 
@@ -82,11 +82,19 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <p class="muted">${line(na, name(S.a), name(S.b))}. ${line(nb, name(S.b), name(S.a))}.</p></div>`;
   }
 
+  /** When each side reaches the level: one clock (the earlier), both on hover, "~" when either is the fixed estimate. */
+  function when(r) {
+    const [wa, wb] = r.when, l = r.level;
+    const guess = !wa.measured[l] || !wb.measured[l];
+    const tip = [[S.a, wa], [S.b, wb]].map(([id, w]) => `${name(id)} ${clock(w[l])}${w.measured[l] ? "" : " (estimate)"}`).join(" · ");
+    return `<small class="muted iv-when" data-tip="${esc(tip)}">${guess ? "~" : ""}${clock(Math.min(wa[l], wb[l]))}</small>`;
+  }
+
   function grid(rows) {
     return `<div class="card"><div class="tscroll"><table class="iv-table">
       <thead><tr><th>Level</th>${HEADS.map((h) => `<th class="iv-h">${headLabel(h)}</th>`).join("")}</tr>
         <tr class="iv-sub"><th></th><th colspan="3">${name(S.b)} starts first</th><th></th><th colspan="3">${name(S.a)} starts first</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b><small class="muted">${clock(LEVEL_MINUTE[r.level])}</small></th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
+      <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b>${when(r)}</th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
     </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits. Smite, the jungle pet and Ignite (when the pair is usual) count; Flash changes nothing. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
   }
 

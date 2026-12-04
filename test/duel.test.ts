@@ -200,6 +200,21 @@ describe("a jungler at a level", () => {
     expect(b.spells).toEqual([4, 11]);
   });
 
+  it("reaches levels when timelines say, once a level has 20 games", () => {
+    const lm = { 2: [100 * 20, 20], 3: [130 * 19, 19], 6: [300 * 40, 40], 7: [200 * 20, 20] };
+    const w = D.levelMinutes({ lm });
+    expect(w[2]).toBeCloseTo(100 / 60); // measured: 1:40
+    expect(w[3]).toBe(D.LEVEL_MINUTE[3]); // 19 games: still the fixed 2.3
+    expect([w[4], w[5]]).toEqual([3.3, 4.5]); // not recorded
+    expect(w[6]).toBe(5); // 300 s
+    expect(w[7]).toBe(5); // 200 s would be before level 6: held at level 6's time
+    expect(w.measured.slice(2, 8)).toEqual([true, false, false, false, true, true]);
+    expect([...D.levelMinutes(null)]).toEqual(D.LEVEL_MINUTE);
+    // Level 6 at 7:30 instead of 5:48: the build is the one bought at the 7:30 recall.
+    const late = D.jungleBuild({ ...row, lm: { 6: [450 * 25, 25] } }, 6, { ...made, items: { ...made.items, 1101: { gold: 450, stats: {} } }, runes: data.runes });
+    expect(late).toMatchObject({ minute: 7.5, recall: 7.5, items: [1101, 12, 13] });
+  });
+
   it("ranks Udyr's R like a basic ability: from level 1, up to 6, not forced at 6", () => {
     const udyr = read("champions/Udyr");
     expect(D.basicR(udyr)).toBe(true);

@@ -272,8 +272,25 @@ export function basicR(champ) {
   return (r?.ranks ?? 0) > 4;
 }
 
-/** When a jungler usually reaches each level, in minutes: a fixed estimate until timelines measure it. */
+/** When a jungler usually reaches each level, in minutes: a fixed estimate, used where timelines haven't measured it. */
 export const LEVEL_MINUTE = [0, 0, 1.75, 2.3, 3.3, 4.5, 5.8, 7, 8.2, 9.5, 11, 12.5, 14, 15.5, 17, 18.5, 20.5, 22.5, 25];
+/** Games a level needs in the row's lm before its measured time replaces the fixed one. */
+export const LEVEL_MIN_GAMES = 20;
+
+/**
+ * When this jungler reaches each level, in minutes (index = level), from its role row's lm (level: [sum of seconds,
+ * games], from timelines); levels with fewer than LEVEL_MIN_GAMES games keep LEVEL_MINUTE. Never earlier than the
+ * level before. measured[level] says which came from timelines.
+ */
+export function levelMinutes(row) {
+  const minutes = [...LEVEL_MINUTE], measured = LEVEL_MINUTE.map(() => false);
+  for (let l = 2; l < minutes.length; l++) {
+    const [sum, games] = row?.lm?.[l] ?? [0, 0];
+    if (games >= LEVEL_MIN_GAMES) { minutes[l] = sum / games / 60; measured[l] = true; }
+    minutes[l] = Math.max(minutes[l], minutes[l - 1]);
+  }
+  return Object.assign(minutes, { measured });
+}
 
 const top = (o, keep = () => true) => Object.entries(o ?? {}).filter(([k]) => keep(k)).sort((a, b) => b[1][0] - a[1][0])[0]?.[0];
 
@@ -305,7 +322,7 @@ export const RECALLS = [3.6, 7.5, 11, 14.5, 18, 21.5, 25];
  * spells (the most common pair, ids) }.
  */
 export function jungleBuild(row, level, data, champ) {
-  const minute = LEVEL_MINUTE[level];
+  const minute = levelMinutes(row)[level];
   const ranks = { Q: 0, W: 0, E: 0, R: 0 };
   const basic = basicR(champ);
   // The max order covers Q, W and E; a basic R comes last when not recorded.

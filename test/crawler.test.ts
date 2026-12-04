@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {}, lm: {},
         km: { // one game's numbers, by keystone
           "8010|secs": [1700, 1], "8010|dmg": [10000, 1], "8010|taken": [0, 1], "8010|mitigated": [0, 1], "8010|gold": [9000, 1],
           "8010|cs": [100, 1], "8010|kills": [1, 1], "8010|deaths": [1, 1], "8010|assists": [1, 1], "8010|ally_heal": [0, 1],
@@ -556,6 +556,7 @@ describe("clear times", () => {
     const jungle = (await saved(101, "na1", "CHALLENGER")).JUNGLE!;
     expect(jungle.g).toBe(40); // timelines add no games
     expect(jungle.d.clr).toEqual({ "172|red|100": [40, 40] });
+    expect(jungle.d.lm).toEqual({ 4: [172 * 40, 40] }); // level 4 at 2:52.431, rounded
     expect(summary().totals.CHALLENGER.matches).toBe(40);
     expect(summary().clears["101|CHALLENGER"]).toEqual([40, 172, 172 * 40, 172, 172]);
     expect(summary().cells["101|JUNGLE|CHALLENGER"][0]).toBe(40);

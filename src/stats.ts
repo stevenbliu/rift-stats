@@ -235,9 +235,10 @@ export type Pair = [games: number, wins: number];
  *  cmp components held when one of the first three items was finished, in the order bought ("1|item|part>part", "1|item|" when bought at once),
  *  bt boots per keystone: "ks|1|items|minute" plain, "ks|2|items|minute" finished (items = other items done by then, minutes in steps of 2),
  *  "ks|no" no finished boots by the end, "ks|n" games,
- *  mx skill max order ("QEW"), lv skill taken at each level ("1Q"). */
+ *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
+ *  lm when a jungler reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts. */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm"] as const;
 /**
  * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
  * rank keeps its own, and games from before it was recorded simply aren't in it.
@@ -375,6 +376,16 @@ export function topEntries(rec: Record<string, Pair>, max: number): Record<strin
 /** Count one jungler's first path. */
 export function addPath(cell: Cell, path: string, win: boolean) {
   bump((cell.d.jp ??= {}), path, win);
+}
+
+/** Add when a jungler reached each level: lm[level] = [sum of seconds, games]. */
+export function addLevels(cell: Cell, times: [number, number][]) {
+  const lm = (cell.d.lm ??= {});
+  for (const [level, sec] of times) {
+    const cur = (lm[level] ??= [0, 0]);
+    cur[0] += sec;
+    cur[1] += 1;
+  }
 }
 
 /** Count one clear for a champion in both saved forms. */

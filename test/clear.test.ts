@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type TimelineDto, firstClear, firstPath, startSide } from "../src/clear";
-import { type Clears, addClears, fastestClear } from "../src/stats";
+import { type TimelineDto, firstClear, firstPath, levelTimes, startSide } from "../src/clear";
+import { type Cell, type Clears, addClears, addLevels, fastestClear } from "../src/stats";
 
 /** One jungler (participant 2, blue team): snapshots each minute plus events. */
 function timeline(o: {
@@ -170,5 +170,26 @@ describe("firstPath", () => {
     expect(go({ cs: [0, 0, 4, 8, 12], pos: [BASE, BASE, RED, RED, RED] })).toBe("other|other");
     expect(go({ cs: [0] })).toBeNull();
     expect(go({ level4: 172_000, pos: [BASE, undefined, RED, RED, RED] })).toBe("other|full");
+  });
+});
+
+describe("levelTimes", () => {
+  const up = (timestamp: number, level: number, participantId = 2) => ({ type: "LEVEL_UP", timestamp, participantId, level });
+  const t = (events: object[][]): TimelineDto => ({
+    info: { participants: [{ participantId: 2, puuid: "me" }], frames: events.map((ev, i) => ({ timestamp: i * 60_000, participantFrames: {}, events: ev as any })) },
+  });
+
+  it("takes each level's first level-up, rounded to seconds, for this player only", () => {
+    const tl = t([[up(1000, 1)], [up(100_400, 2), up(101_000, 2, 3)], [up(139_600, 3), up(139_700, 3), { type: "SKILL_LEVEL_UP", timestamp: 140_000, participantId: 2, level: 4 }], [up(190_000, 4), up(9_000_000, 19)]]);
+    expect(levelTimes(tl, "me")).toEqual([[2, 100], [3, 140], [4, 190]]);
+    expect(levelTimes(tl, "someone else")).toEqual([]);
+  });
+
+  it("adds up as [sum of seconds, games] per level", () => {
+    const cell: Cell = { g: 0, w: 0, d: {} };
+    addLevels(cell, [[2, 100], [3, 140]]);
+    addLevels(cell, [[2, 110]]);
+    addLevels(cell, []);
+    expect(cell.d.lm).toEqual({ 2: [210, 2], 3: [140, 1] });
   });
 });

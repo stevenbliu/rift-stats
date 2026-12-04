@@ -50,7 +50,8 @@ const full = (games: number, clears: boolean, per = 7) => ({
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
     cmp: { "1|3031|1038>1037": pair(20), "1|3031|1037>1038": pair(6), "1|3031|": pair(4), "2|3072|": pair(3), "2|3031|1037": pair(9) },
     bt: { "8001|n": pair(40), "8001|1|0|2": pair(20), "8001|1|0|4": pair(20), "8001|2|0|8": pair(10), "8001|2|1|14": pair(20), "8001|no": pair(10), "8102|n": pair(5) },
-    ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair>, jp: { "red|full": pair(60), "blue|full": pair(25), "red|recall3": pair(10), "red|invade": pair(4), "enemy|other": pair(1) } as Record<string, Pair> }),
+    ...(clears && { clr: { "172|red|100": pair(20), "181|blue|200": pair(20), "195|red|200": pair(3) } as Record<string, Pair>, jp: { "red|full": pair(60), "blue|full": pair(25), "red|recall3": pair(10), "red|invade": pair(4), "enemy|other": pair(1) } as Record<string, Pair>,
+      lm: { 2: [100 * 5, 5], 6: [370 * 30, 30] } as Record<string, Pair> }), // level 6 at 6:10; level 2 too few games
   },
 });
 /** Like games collected before metrics, runes, item orders and clears were recorded. */
@@ -737,6 +738,11 @@ describe("calculator", () => {
 });
 
 describe("InvadeOrNot", () => {
+  it("prints minutes as m:ss, carrying 60 seconds into the minute", async () => {
+    const { clock } = await import("../public/invade.js");
+    expect([clock(1.75), clock(5.999), clock(100 / 60), clock(25)]).toEqual(["1:45", "6:00", "1:40", "25:00"]);
+  });
+
   beforeEach(() => store(db, DATA));
 
   it("fights one pair of junglers at every level and head start", async () => {
@@ -744,6 +750,11 @@ describe("InvadeOrNot", () => {
     ok(page);
     expect(page.querySelectorAll(".iv-table tbody tr").length).toBe(10);
     expect(page.querySelectorAll(".iv-cell").length).toBe(70);
+    const when = (level: number) => page.querySelectorAll(".iv-table tbody tr").find((r) => r.querySelector("th b")?.textContent === String(level))!.querySelector(".iv-when")!;
+    expect(when(6).textContent).toBe("6:10"); // measured from timelines for both
+    expect(when(6).getAttribute("data-tip")).toBe("Lee Sin 6:10 · Xin Zhao 6:10");
+    expect(when(2).textContent).toBe("~1:45"); // 5 games: the fixed estimate
+    expect(when(2).getAttribute("data-tip")).toMatch(/Lee Sin 1:45 \(estimate\)/);
     expect(page.querySelectorAll(".iv-cell").filter((c) => / [ab] /.test(` ${c.getAttribute("class")} `)).length, page.querySelectorAll(".iv-cell").map((c) => c.getAttribute("class")).join("|")).toBeGreaterThan(60);
     expect($(page, ".iv-head").textContent).toMatch(/Lee Sin wins an even fight at .*Xin Zhao wins an even fight at/s);
     expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 6 Even start · /);

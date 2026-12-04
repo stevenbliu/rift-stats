@@ -76,9 +76,14 @@ For a pair of junglers (A against B), one table per ultimate state:
 
 All from what the site already collects, per champion, role and patch, for the chosen rank and player filter.
 
-- **Level to minute:** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
-  4 after a full clear). First from a fixed clear table (`LEVEL_MINUTE`: 1:45, 2:18, 3:18, 4:30, 5:48, ... 18 at 25:00); then measured from jungler timelines (participant frames have
-  the level every minute), which the crawler already reads for clear times.
+- **Level to minute (built 2026-12-04):** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
+  4 after a full clear). Measured from jungler timelines: the crawler records each level's first `LEVEL_UP` event, in
+  seconds, as `lm` (level: [sum of seconds, games]; `levelTimes` in `src/clear.ts`, `addLevels` in `src/stats.ts`), on
+  the same timelines it reads for clear times. The page takes the average once a level has 20 games (`levelMinutes` in
+  `public/duel.js`) and the fixed table otherwise (`LEVEL_MINUTE`: 1:45, 2:18, 3:18, 4:30, 5:48, ... 18 at 25:00), never
+  earlier than the level before. The average is over games that reach the level, so late levels lean to long games. The
+  table's level column shows the earlier side's time, both on hover, with "~" when either is the estimate. Empty until
+  the crawler change is deployed; about 17 more keys per jungle row.
 - **Gold at that minute:** 500 to start plus (gold per minute - 120) for each minute; the average includes the passive
   gold, which starts at 1:05. Less 450 for the pet.
 - **Shopping (built):** only at recalls (`RECALLS`: 3:36, 7:30, 11:00, then every 3.5 minutes), with the gold earned by
