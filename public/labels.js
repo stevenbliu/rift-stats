@@ -6,7 +6,8 @@
 // follow: the count comes from the combo, until it's set by hand: attacks before it on the target (and abilities: { Q: 1 }), up to
 // max, gone after "for" seconds without another or when used (unless keep), plus a fixed number. term: the stacks multiply only that
 // piece of the sum, cycle: they start over after so many.
-// casts: how many charges a cast gives instead of one ("after").
+// casts: how many charges a cast gives instead of one ("after"); by: the slots whose casts give them (its own and P's if left out).
+// drain: heals that share of the damage it dealt, against champions.
 // In place of an attack: spell (counts as an ability: no critical strikes), critTimes and critMult (how often on a critical
 // strike, and the share of the bonus critical damage it gets).
 const off = { times: 0 };
@@ -340,7 +341,7 @@ export const LABELS = {
   Urgot: { W: { 0: { on: "cast", times: 12 } } }, // 3 a second for 4 seconds
   Varus: { W: { 0: everyAttack, 1: { on: "cast", times: 3 }, 3: off } },
   Vayne: { W: { 0: nth(3) } },
-  Viego: { R: { 1: off }, Q: { 1: off } },
+  Viego: { R: { 1: off }, Q: { 1: { ...next(1), by: ["Q", "W", "R"], drain: 1.5 } } }, // first attack after a damaging ability hits again; HealModVsChamps 150%
   Volibear: { R: { 0: off, 1: off } },
   Warwick: { R: { 0: { on: "cast", times: 1 } } },
   Xerath: { R: { 0: { times: 4 }, 1: off } },

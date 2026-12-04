@@ -356,6 +356,15 @@ All from what the site already collects, per champion, role and patch, for the c
   So he now loses even more often than before against real 45-55% of games; still out: empowered Q's attack speed
   (+50-101% for 5 s), Q resetting the attack timer, Bonetooth AD, W's cleanse, the bush leap. Not re-measured on live
   data (no live run here).
+- **Viego's Q second hit (2026-12-04, `LABELS` Viego Q `by`, `drain`; engine `charge`, `onHits`).** Blade of the Ruined
+  King's passive: his first attack after a damaging ability hits again for 20% AD + 15% AP and heals 150% of what it
+  dealt (HealModVsChamps; against champions only). Part 1 of Q, read as a cast part and switched off, is now an on-attack
+  part charged once (`after: 1, max: 1`) by any Q, W or R cast (`by`; E deals no damage), healing `drain` x what it
+  dealt. "Recently damaged" has no window in the text, so any earlier cast counts. Known answers: made-up Q/W with a 30
+  true second hit: Q A A W A E A gives 100, 60, 30, 60, 50, 60, 30, 60 and heals 45, 45; two casts before an attack
+  give one second hit; no heal against a monster. Viego without items, even start, vs Lee Sin, Jarvan IV, Graves,
+  Hecarim, Rengar, Kha'Zix (Rengar's Q fix also in): level 3 wins 1 of 6 to 3 (Lee -165 to -80), level 6 0 to 3 (Lee
+  -126 to +20, Hecarim -172 to -122). Not re-measured on live data.
 - **Viego vs Hecarim (2026-12-04).** Viego won 76% of fights vs 44% of games; at level 6 (live builds, both Q3 W1 E1
   R1, even start) he won with 93 left. Two crowd-control readings were wrong (`ccOf`, every champion): a length given as
   a range ("for @StunDuration@ to @MaxStunTT@ seconds", by charge or distance) wasn't read and fell back to 1 s, and

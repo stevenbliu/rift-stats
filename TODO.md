@@ -12,7 +12,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Viego Q's second hit** (first attack after an ability hits again for 20% AD and heals 150% of it); done when a test shows it in a duel.
 - [ ] **Naafiri's W** (22% AD for 5 s, 2 more Packmates, 1 s untargetable) and Prey Drive (+30% Packmate hit after an ability); done when a test shows both in a duel.
 - [ ] **Bel'Veth's Lavender stacks** (permanent attack speed from takedowns by the minute; she starts every duel at 0 now); done when a test shows them at minute 10.
 - [ ] **Lee Sin Q2 grows with missing health** (to double at low health; the `grow` label does it); done when a test shows it against a hurt target.

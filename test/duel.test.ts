@@ -272,6 +272,45 @@ describe("empowered casts (Rengar's Ferocity)", () => {
   });
 });
 
+describe("a second hit after any ability (Viego's Q passive)", () => {
+  // Q's own cast deals 100 true; part 1 is 30 true on the first attack after a Q or W cast, healing 150% of it.
+  const play = (actions: string[], target = "champion") => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: target }), ranks: { Q: 1, W: 1, E: 1 }, onHit: {},
+    parts: {
+      Q: [{ type: "true", terms: [{ e: 100, scale: 1 }], on: "cast", times: 1 }, { type: "true", terms: [{ e: 30, scale: 1 }], on: "attack", times: 1, after: 1, max: 1, by: ["Q", "W"], drain: 1.5 }],
+      W: [{ type: "true", terms: [{ e: 50, scale: 1 }], on: "cast", times: 1 }], E: [],
+    },
+    actions,
+  });
+
+  it("the first attack after Q or W hits again and heals 150% of it; not the attack after that, nor after E", () => {
+    // Q 100, attack 60, second hit 30 (heals 45), attack 60; W 50, attack 60 + 30 (heals 45); E, attack 60 alone.
+    const r = play(["Q", "A", "A", "W", "A", "E", "A"]);
+    expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 60, 30, 60, 50, 60, 30, 60]);
+    expect(r.heals.map((h: any) => h.amount)).toEqual([45, 45]);
+  });
+
+  it("two casts before an attack still give one second hit; none without a cast", () => {
+    expect(play(["Q", "W", "A", "A"]).hits.map((h: any) => h.dealt)).toEqual([100, 50, 60, 30, 60]);
+    expect(play(["A", "A"]).hits.map((h: any) => h.dealt)).toEqual([60, 60]);
+  });
+
+  it("the heal is against champions only", () => {
+    expect(play(["Q", "A"], "monster").heals).toEqual([]);
+  });
+
+  it("Viego: Q then his attack hits again for 20% AD and heals 150% of what it dealt", () => {
+    const g = D.prepare({ champ: read("champions/Viego"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    const target = { ...g.me, kind: "champion" };
+    const r = E.simulate({ build: g.build, data, target, ranks: g.ranks, parts: g.parts, onHit: g.onHit, timed: g.timed, actions: ["Q", "A", "A"], endless: true });
+    const second = r.hits.filter((h: any) => h.raw > 0 && Math.abs(h.raw - 0.2 * r.me.ad.total) < 1e-6);
+    expect(second).toHaveLength(1);
+    expect(second[0].t).toBeGreaterThan(r.casts[0].t);
+    expect(r.heals.map((h: any) => h.amount)).toContainEqual(expect.closeTo(1.5 * second[0].dealt * (1 + r.me.healPower.total) * (1 + r.me.healsReceived.total), 6));
+  });
+});
+
 describe("recasts", () => {
   // True damage, so the numbers are the parts' own.
   const part = (n: number) => ({ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 });

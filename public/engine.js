@@ -543,7 +543,7 @@ export function simulate(s) {
   const charge = (from, strong = null) => {
     charged.clear();
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const [i, p] of parts.entries()) {
-      if (!p.after || p.once || (slot !== from && slot !== "P")) continue;
+      if (!p.after || p.once || !(p.by ? p.by.includes(from) : slot === from || slot === "P")) continue;
       const key = partKey(slot, p);
       if (slot === from && strong) { if (!strong.includes(i)) continue; boosted.add(key); }
       else if (slot === from && s.empower?.by.includes(from) && !p.times && s.empower.parts?.[from]?.includes(i)) continue;
@@ -573,7 +573,10 @@ export function simulate(s) {
       const c = now(slot, p);
       const amount = partAmount(c.part, sim.x(s.ranks?.[slot] ?? 1)) * c.times * share;
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
-      else sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
+      else {
+        const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
+        if (p.drain && sim.champion) sim.heal(dealt * p.drain, slot); // a share of what it dealt, against champions (Viego's Q)
+      }
     }
   };
   /** The parts that take the place of the normal attack damage, such as Jinx's rockets: [slot, parts]. */
