@@ -143,6 +143,12 @@ export const HIDES = {
 };
 
 /**
+ * Duels only: junglers whose fights open with a dash, leap or stealth exit, so Sudden Impact is armed for its first 4 s.
+ * Rengar: the bush leap (passive) or R's leap starts every fight.
+ */
+export const LEAPS_IN = new Set(["Rengar"]);
+
+/**
  * Duels only: a form a cast turns on (by), which lasts while its bar holds and ends when it runs dry. The bar starts
  * full at the cast, drains by the second and fills by strike (an attack, or a cast that deals damage), mult times more
  * in the form. health: the name of the bonus health it gives (by's text, at by's rank). parts: [slot, index] of the

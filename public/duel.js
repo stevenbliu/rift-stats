@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, HIDES, ISOLATED, LABELS, LEAPS_IN, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -104,7 +104,7 @@ export function prepare(side, data) {
   const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, isolated(champ.id, a.key)), (side.distance ?? DISTANCE[champ.id])?.[a.key])]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
-  build.opt = { ...stacksAt(build, data), ...side.opt };
+  build.opt = { ...stacksAt(build, data), ...(LEAPS_IN.has(champ.id) && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap
   const bare = computeStats(build, data);
   const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, side.counts ?? countsAt(champ.id, build.minute), { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };

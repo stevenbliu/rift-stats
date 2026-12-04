@@ -303,6 +303,24 @@ describe("empowered casts (Rengar's Ferocity)", () => {
     expect(r.hits.map((h: any) => h.dealt)).toEqual([100, 50, 20, 300, 60]);
   });
 
+  it("Sudden Impact armed at the start fires once, on the first hit within its 4 s; Rengar's leap arms it, Lee's start doesn't", () => {
+    // Toy side at level 9 with the rune armed, attacks only for 30 s: 20 + 60 x 8/17 = 48.235 true damage at t = 0, then none
+    // (the next chance after the 10 s cooldown is past the 4 s it stays armed).
+    const t = D.prepare({ champ: champ("T", 60), level: 9, items: [], runes: [8143], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 }, opt: { "r8143.on": 1 } }, data);
+    const r = E.simulate({ build: t.build, data, target: { ...t.me, kind: "champion" }, ranks: t.ranks, parts: t.parts, fight: { seconds: 30, attack: true, casts: [] }, endless: true });
+    const procs = r.hits.filter((h: any) => h.label === "Sudden Impact");
+    expect(procs.length).toBe(1);
+    expect(procs[0].t).toBe(0);
+    expect(procs[0].raw).toBeCloseTo(20 + (60 * 8) / 17, 6);
+    // Not armed: never.
+    const off = D.prepare({ champ: champ("T", 60), level: 9, items: [], runes: [8143], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
+    const r2 = E.simulate({ build: off.build, data, target: { ...off.me, kind: "champion" }, ranks: off.ranks, parts: off.parts, fight: { seconds: 30, attack: true, casts: [] }, endless: true });
+    expect(r2.hits.filter((h: any) => h.label === "Sudden Impact")).toEqual([]);
+    const side9 = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [8143], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    expect(side9("Rengar").build.opt["r8143.on"]).toBe(1);
+    expect(side9("LeeSin").build.opt["r8143.on"]).toBeUndefined();
+  });
+
   it("Rengar: one hit per Q, his combo's attack after Q is the Q's attack", () => {
     const g = D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
     const target = { ...g.me, kind: "champion" };
