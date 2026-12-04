@@ -345,6 +345,17 @@ All from what the site already collects, per champion, role and patch, for the c
   Talon 37/47 (55), Hecarim 30/31 (44), Qiyana 40/60 (53), Graves 41/47 (51); mean gap 18.0 to 12.9 points. Still out:
   empowered Q's attack speed, W's cleanse, Bonetooth. His Q's text damage includes the attack it empowers, and the
   combo's attack after it is counted too (about one attack too many per Q); queued.
+- **Viego vs Hecarim (2026-12-04).** Viego won 76% of fights vs 44% of games; at level 6 (live builds, both Q3 W1 E1
+  R1, even start) he won with 93 left. Two crowd-control readings were wrong (`ccOf`, every champion): a length given as
+  a range ("for @StunDuration@ to @MaxStunTT@ seconds", by charge or distance) wasn't read and fell back to 1 s, and
+  "Other nearby enemies are Knocked Back" (Viego R, Camille R) was put on the target. A range now gives its low end
+  (casts aren't charged and land up close): Viego W 0.25 s (was 1), Hecarim R 0.75 (1), Galio W 0.5 (1), Sion Q 1.25
+  and R 0.75 (1), Qiyana R unchanged (its later "Stun" still defaults to 1 s); a sentence starting "Other" is skipped.
+  Live Master+ data (`duel-gaps.mjs 0 Hecarim Viego`), fights won before/after vs games won: Viego vs Hecarim 76/63
+  (44), Talon 69/59 (45), Kha'Zix 67/59 (47), Qiyana 70/66 (52), Jayce 70/64 (54), Graves 60/49 (50), Lee Sin 54/40
+  (50), Jarvan 53/36 (54), mean gap 15.8 to 12.5 points; Hecarim vs Viego 24/40 (56), Lee 31/29 (54), Jarvan 34/31
+  (49), mean gap 12.1 to 10.4. Still missing on Viego's side, which would raise him: Q's second hit on the first attack
+  after an ability (20% AD, heals 150% of it). Viego W's charge time isn't modeled either (no stun past 0.25 s).
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

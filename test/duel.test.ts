@@ -311,6 +311,24 @@ describe("crowd control from ability texts", () => {
     const eve = read("champions/Evelynn").abilities.find((a: any) => a.slot === "W");
     expect(D.ccOf(eve, 1, {})).toMatchObject({ word: "charms", seconds: D.ccOf({ ...eve, text: eve.text.split("<li>Against monsters")[0] }, 1, {}).seconds });
   });
+
+  it("a range of lengths gives its low end (no charging, up close)", () => {
+    const nums = { min: { e: 0.25 }, max: { e: 1.25 } };
+    expect(D.ccOf(ability("W", "<status>Stuns</status> for @Min@ to @Max@ seconds.", nums), 1, {})).toMatchObject({ seconds: 0.25 });
+    expect(D.ccOf(ability("W", "<status>Stuns</status> for between @Min@ and 2 seconds.", nums), 1, {})).toMatchObject({ seconds: 0.25 });
+    expect(D.ccOf(ability("W", "<status>Stuns</status> for between 0.5 and @Max@ seconds.", nums), 1, {})).toMatchObject({ seconds: 0.5 });
+    // Viego W was 1 s (the unread range fell back to the default); Hecarim R's fear 0.75 (0.75 to 1.5 by distance).
+    expect(D.ccOf(read("champions/Viego").abilities.find((a: any) => a.slot === "W"), 1, {})).toMatchObject({ seconds: 0.25 });
+    expect(D.ccOf(read("champions/Hecarim").abilities.find((a: any) => a.slot === "R"), 1, {})).toMatchObject({ seconds: 0.75 });
+  });
+
+  it("skips crowd control on the other enemies around the target", () => {
+    expect(D.ccOf(ability("R", "Hits the champion. Other nearby enemies are <status>Knocked Back</status>."), 1, {})).toBeNull();
+    // "each other" isn't others: Irelia E still stuns.
+    expect(D.ccOf(ability("E", "They fly towards each other <status>Stunning</status> for 0.75 seconds."), 1, {})).toMatchObject({ seconds: 0.75 });
+    expect(D.ccOf(read("champions/Viego").abilities.find((a: any) => a.slot === "R"), 1, {})).toBeNull();
+    expect(D.ccOf(read("champions/Camille").abilities.find((a: any) => a.slot === "R"), 1, {})).toBeNull();
+  });
 });
 
 describe("a jungler at a level", () => {

@@ -17,10 +17,13 @@ const STOPS = /^(stun|knock|airborne|suppress|charm|fear|flee|taunt|asleep|sleep
 const MOVED = /^(knock|airborne|pull|drag|suppress)/i; // tenacity doesn't shorten these
 const SILENCE = /^silenc/i;
 const strip = (s) => s.replace(/<[^>]+>/g, "");
-/** "for 2 seconds" or "for @Duration@ seconds" right after a tag, in seconds, or NaN. */
+/**
+ * "for 2 seconds" or "for @Duration@ seconds" right after a tag, in seconds, or NaN. A range ("for @Min@ to @Max@
+ * seconds", by charge or distance) gives its low end: casts here aren't charged and land up close.
+ */
 function lasting(ability, from, rank, x) {
   const after = strip(ability.text.slice(from, from + 140));
-  const d = /^[^.]*?\bfor (?:up to )?(?:@([^@]+)@|([\d.]+)) seconds?/i.exec(after);
+  const d = /^[^.]*?\bfor (?:up to |between )?(?:@([^@]+)@|([\d.]+))(?: (?:to|and) (?:@[^@]+@|[\d.]+))? seconds?/i.exec(after);
   const v = d?.[1] ? ability.nums[d[1].toLowerCase()] : null;
   return d ? (d[2] ? Number(d[2]) : v ? evaluate(v.e, { ...x, rank }) * (v.x ?? 1) : NaN) : NaN;
 }
@@ -40,6 +43,8 @@ export function ccOf(ability, rank, x) {
     // Only on monsters or minions: the sentence so far names them and not champions or enemies.
     const sentence = strip(ability.text.slice(0, m.index).replace(/<(br|li)\s*\/?>/gi, ". ")).split(/[.!?](?:\s+|(?=[A-Z]))/).at(-1);
     if (/\b(monsters?|minions?)\b/i.test(sentence) && !/\b(champions?|enem(y|ies))\b/i.test(sentence)) continue;
+    // Only on the others around the target ("Other nearby enemies are Knocked Back": Viego R): none in a 1v1.
+    if (/^\s*other\b/i.test(sentence)) continue;
     const said = lasting(ability, m.index + m[0].length, rank, x);
     const seconds = Math.min(2.5, Number.isFinite(said) && said > 0 ? said : MOVED.test(word) ? 0.5 : 1);
     const cc = { seconds, word, moved: MOVED.test(word), silence };
