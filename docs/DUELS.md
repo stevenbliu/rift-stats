@@ -186,8 +186,14 @@ All from what the site already collects, per champion, role and patch, for the c
     minus min); later casts are up close at the minimum. Chosen: halfway for Nidalee's javelin (minimum within 525
     units, maximum 3.25x at 1,300, so about 900 units) and Hecarim's E. Level 6, no items, Lee Sin vs Nidalee at an even
     start: Nidalee wins with 493 health left (152 at the minimum). Hecarim vs Lee unchanged (rank 1 E adds 15 damage).
-  - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
-    the first things to check.
+  - Lee Sin beat 6 of his 8 usual opponents at every level. Checked 2026-12-04: the cause was his opponents (the Vi,
+    Kha'Zix, Hecarim, Qiyana and Nidalee fixes above), not Lee. Re-measured (`duel-gaps.mjs 0 LeeSin`): model 77% vs real
+    50% against Qiyana, Jayce 70/52, Naafiri 63/49, Nidalee 53/46, Graves 57/52, Viego and Jarvan 53/50-51, Vi 36/50.
+    Energy ruled out: replaying his casts in 60 fights (Jarvan, Vi, Qiyana, Graves, Viego; levels 3, 6, 11, 18; head
+    starts -5, 0, 5; no items) with 200 energy, 10 a second, 50 a cast, recasts charged 30 and Flurry's refunds, his
+    lowest energy is 5 (level 6) and over 60 from level 11, so costs would delay at most one late cast. Lee's own model
+    is short, not long: Flurry's 40% attack speed for two attacks after each cast is off (`BUFFS` has it as a hand-set
+    buff), and Q2 always deals its minimum (it grows to double with the target's missing health). Both are queued.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

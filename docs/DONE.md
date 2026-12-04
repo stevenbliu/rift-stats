@@ -21,3 +21,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: form swappers fight in their other form after R (Nidalee as a cougar), R's free rank, Nidalee's Hunted mark (Takedown +30%, quick Pounce; `MARKS`, `RANKED_BY_R` in labels.js).
 - 2026-12-04: InvadeOrNot: form swappers swap back mid-fight when the other form has an ability ready (Nidalee's heal and javelin, Jayce, Elise); engine casts with `form` and `swap`.
 - 2026-12-04: InvadeOrNot: opening Nidalee javelin and Hecarim charge deal damage from halfway between minimum and maximum (`DISTANCE` in labels.js).
+- 2026-12-04: InvadeOrNot: Lee Sin's high win share traced to his opponents' missing mechanics (now fixed); energy ruled out by replaying his casts (DUELS.md).
