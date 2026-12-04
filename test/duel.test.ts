@@ -959,3 +959,47 @@ describe("toggled auras", () => {
     expect(S.casts.map((c: any) => c.key)).not.toContain("R");
   });
 });
+
+describe("the best order of the opening combo", () => {
+  // A (100 AD, hits of 76.9) opens "W Q": W deals 10 true damage, Q stuns 1.5 s. B (100 AD) only attacks, every 1.667 s.
+  // Written: W at 0, Q at 0.25. B's first hit lands at 0; the stun frees it at 1.75, so its next hit (planned 1.667)
+  // moves to 1.75 and the 8th, which kills, to 11.75. A attacks from 0.5: 7 hits by then, 7 x 76.9 + 10 = 548. B wins.
+  // Q first: the stun at 0 comes before B's hit (A first on ties), so all of B moves by 1.5: 8th hit at 13.17. A's 8th
+  // at 12.17: 8 x 76.9 + 10 = 625 kills B first.
+  const stun = ability("Q", "<status>Stuns</status> the target for 1.5 seconds.");
+  const bolt = ability("W", "Deals <trueDamage>@D@ true damage</trueDamage>.", { d: { e: 10 } });
+  const A = () => side(champ("A", 100, [stun, bolt]), { combos: ["W Q", "W Q"] });
+  const HIT = 100 / 1.3;
+
+  it("lists each trade of abilities, the written order first", () => {
+    const o = D.orders(A());
+    expect(o.map((x: any) => x.opening.join(" "))).toEqual(["W Q", "Q W"]);
+    expect(o[0].swap).toBeNull();
+  });
+
+  it("a reordered combo wins the fight the written order loses", () => {
+    const B = side(champ("B", 100));
+    const written = D.duel(A(), B, made);
+    expect(written.winner).toBe(1);
+    expect(written.time).toBeCloseTo(1.75 + 6 / 0.6, 6);
+    expect(written.left[1]).toBeCloseTo(600 - 7 * HIT - 10, 6);
+    const [best, same] = D.bestOrders(A(), B, made);
+    expect(same).toBe(B); // nothing to reorder
+    expect(best.combo).toBe("Q W");
+    expect(best.written).toBe("W Q");
+    const r = D.duel(best, B, made);
+    expect(r.winner).toBe(0);
+    expect(r.time).toBeCloseTo(0.5 + 7 / 0.6, 6);
+    expect(r.left[0]).toBeCloseTo(600 - 7 * HIT, 6);
+  });
+
+  it("keeps the written order when no other does better", () => {
+    const X = side(champ("A", 100, [stun, bolt]), { combos: ["Q W", "Q W"] });
+    expect(D.bestOrders(X, side(champ("B", 100)), made)[0]).toBe(X);
+  });
+
+  it("form swappers keep theirs", () => {
+    const J = D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(D.orders(J)).toHaveLength(1);
+  });
+});

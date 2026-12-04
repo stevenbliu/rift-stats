@@ -104,7 +104,7 @@ export function prepare(side, data) {
   const buffs = abilityBuffs(abilities, BUFFS[champ.id], ranks, {}, { level, me: bare, target: {}, melee: bare.melee, epics: bare.epics });
   build.extra = { ...buffs.extra };
   const me = computeStats(build, data);
-  const [pre, post] = COMBOS[champ.id] ?? [];
+  const [pre, post] = side.combos ?? COMBOS[champ.id] ?? [];
   const ult = ranks.R > 0 && !form && !basic;
   const text = ult || form || (basic && ranks.R > 0) ? post : pre;
   // Form swappers: each R in the combo swaps form, and Q, W and E then mean the other form's ("Q2") where it has one.
@@ -202,7 +202,7 @@ export function stacksAt(build, data) {
 
 /** One side's fight against the other, as events on its own clock: hit, heal, shield, cc. */
 function timeline(X, Y, data, seconds) {
-  const kept = X.vs?.get(Y); // the same for every head start
+  const kept = X.vs?.get(Y.base ?? Y); // the same for every head start, and for each order Y tries
   if (kept?.seconds === seconds) return kept.events;
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
@@ -257,7 +257,7 @@ function timeline(X, Y, data, seconds) {
     if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
-  (X.vs ??= new Map()).set(Y, { seconds, events: sorted });
+  (X.vs ??= new Map()).set(Y.base ?? Y, { seconds, events: sorted });
   return sorted;
 }
 
@@ -373,6 +373,49 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   // Not finished: whoever has the larger share of health left is ahead.
   const winner = dead >= 0 ? 1 - dead : left[0] / max[0] === left[1] / max[1] ? null : left[0] / max[0] > left[1] / max[1] ? 0 : 1;
   return { winner, finished: dead >= 0, left, max, time, log };
+}
+
+// ---------- the best order of the opening combo ----------
+
+/** Every ordering of a list (n! of them). */
+function permutations(list) {
+  if (list.length < 2) return [list];
+  return list.flatMap((x, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map((p) => [x, ...p]));
+}
+
+/**
+ * Every order of a side's opening: the abilities trade places, so each spot the written combo casts its first, second,
+ * ... ability gets each other one in turn (recasts follow the ability, attacks keep their places). The written order
+ * comes first. Form swappers keep theirs: their R changes what Q, W and E mean.
+ */
+export function orders(X) {
+  const keys = [...new Set(X.opening.filter((k) => k !== "A"))];
+  if (FORMS.has(X.id) || keys.length < 2) return [{ opening: X.opening, swap: null }];
+  return permutations(keys).map((p) => {
+    const swap = Object.fromEntries(keys.map((k, i) => [k, p[i]]));
+    return { opening: X.opening.map((k) => swap[k] ?? k), swap: p.every((k, i) => k === keys[i]) ? null : swap };
+  });
+}
+
+/** How well side n did: its share of health left minus the other's (a dead side has none). */
+const margin = (r, n) => r.left[n] / r.max[n] - r.left[1 - n] / r.max[1 - n];
+
+/**
+ * Each side's best order against the other's written one, from an even start: A and B as they are, or copies playing
+ * the order that leaves them most ahead. A tie keeps the written order. A copy carries `written` (the combo as
+ * published) and its `combo` with the keys traded.
+ */
+export function bestOrders(A, B, data, { seconds = SECONDS } = {}) {
+  const pick = (X, n) => {
+    let best = X, score = -Infinity;
+    for (const { opening, swap } of orders(X)) {
+      const Z = swap ? { ...X, base: X.base ?? X, vs: undefined, opening, written: X.combo, combo: X.combo?.split(" ").map((k) => swap[k] ?? k).join(" ") ?? null } : X;
+      const s = margin(n ? duel(A, Z, data, { seconds }) : duel(Z, B, data, { seconds }), n);
+      if (s > score + 1e-9) [best, score] = [Z, s];
+    }
+    return best;
+  };
+  return [pick(A, 0), pick(B, 1)];
 }
 
 // ---------- a jungler at a level, from the champion's stats ----------
@@ -504,8 +547,9 @@ export function shop(bag, gold, path, cmp, items) {
 export function matchup(a, b, level, data, heads = [-5, -3, -1, 0, 1, 3, 5]) {
   const ultStates = level >= 6 ? [[true, true], [true, false], [false, true], [false, false]] : [[false, false]];
   return ultStates.map(([ua, ub]) => {
-    const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ua }, data);
-    const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ub }, data);
+    const [A, B] = bestOrders(
+      prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ua }, data),
+      prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ub }, data), data);
     return { ult: [ua, ub], A, B, cells: heads.map((head) => ({ head, ...duel(A, B, data, { head }) })) };
   });
 }

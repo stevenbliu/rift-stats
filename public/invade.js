@@ -3,7 +3,7 @@
 
 import { gameData } from "./abilities.js";
 import { COMBOS } from "./combos.js";
-import { duel, jungleBuild, levelMinutes, needed, prepare } from "./duel.js";
+import { bestOrders, duel, jungleBuild, levelMinutes, needed, prepare } from "./duel.js";
 import { SHARDS } from "./engine.js";
 
 const LEVELS = [2, 3, 4, 6, 8, 9, 11, 13, 16, 18];
@@ -70,8 +70,9 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     const [ua, ub] = ULTS[S.u];
     return LEVELS.map((level) => {
       const ult = level >= 6;
-      const A = prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data);
-      const B = prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data);
+      const [A, B] = bestOrders(
+        prepare({ champ: a.champ, ...jungleBuild(a.row, level, data, a.champ), ult: ult && ua }, data),
+        prepare({ champ: b.champ, ...jungleBuild(b.row, level, data, b.champ), ult: ult && ub }, data), data);
       const cells = HEADS.map((head) => ({ head, ...duel(A, B, data, { head }) }));
       return { level, A, B, cells, need: needed(cells), when: [levelMinutes(a.row), levelMinutes(b.row)] };
     });
@@ -155,7 +156,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <thead><tr><th>Level</th>${HEADS.map((h) => `<th class="iv-h">${headLabel(h)}</th>`).join("")}</tr>
         <tr class="iv-sub"><th></th><th colspan="3">${name(S.b)} starts first</th><th></th><th colspan="3">${name(S.a)} starts first</th></tr></thead>
       <tbody>${rows.map((r) => `<tr><th><b>${r.level}</b>${when(r)}</th>${r.cells.map((c) => cell(r, c)).join("")}</tr>`).join("")}</tbody>
-    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play their usual combo, then use whatever is ready. Every ability hits. Smite, the jungle pet and Ignite (when the pair is usual) count; Flash changes nothing. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
+    </table></div><p class="muted note">Cells: who wins and the health they have left. Head start: how long one side hits before the other can act. Both play the order of their usual combo that does best (↻ marks a reordered one), then use whatever is ready. Every ability hits. Smite, the jungle pet and Ignite (when the pair is usual) count; Flash changes nothing. Builds are each champion's most common jungle runes and item order, bought through the recipes at their last recall; stacking runes grow with the minute.</p></div>`;
   }
 
   function sideCard(X, c, n, id) {
@@ -166,7 +167,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       <div class="iv-items">${X.build.items.map(itemIcon).join("") || `<span class="muted">Only the starting items</span>`}</div>
       <small class="muted">${X.recall === null ? "Before the first recall" : `Bought at ${clock(X.recall)} with ${Math.round(X.budget).toLocaleString()} gold`}</small>
       <div class="iv-runes">${X.build.runes.map(runeIcon).join("")}<span class="iv-shards" data-tip="${esc(X.build.shards.map((id) => SHARDS[id]?.[0] ?? id).join(" · "))}">${X.build.shards.length} shards</span></div>
-      <div class="iv-combo">${keys.length ? keys.map((k) => `<span class="key ${k === "AA" || k === "EAA" ? "aa" : ""}">${k === "EAA" ? "AA+" : k}</span>`).join("") : `<span class="muted">Best ready ability first</span>`}</div>
+      <div class="iv-combo">${keys.length ? keys.map((k) => `<span class="key ${k === "AA" || k === "EAA" ? "aa" : ""}">${k === "EAA" ? "AA+" : k}</span>`).join("") : `<span class="muted">Best ready ability first</span>`}${X.written ? `<span class="iv-reorder" data-tip="${esc(`Reordered; usual: ${X.written.replace(/EAA/g, "AA+")}`)}" aria-label="Reordered combo">↻</span>` : ""}</div>
     </div>`;
   }
 

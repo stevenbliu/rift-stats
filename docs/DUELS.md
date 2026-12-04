@@ -115,8 +115,15 @@ All from what the site already collects, per champion, role and patch, for the c
   recast carrying its second hit and knock-up (`RECASTS`). Udyr's R has 6 ranks like his other stances (`basicR`: an R with more than 4 ranks): builds give it points at any level (rank n from level 2n-1, last in the max order when nothing is recorded), "ultimates down" leaves it, and his combo plays R whenever it has a point. The page's "Ultimates ready" toggle changes nothing for him.
 - **Crowd control on monsters only** doesn't count: a sentence that names monsters or minions and not champions or
   enemies (Taliyah's Q boulder stun, Evelynn W's monster charm). Jayce, Nidalee and Elise use R (form swap) from level 1. Sylas's stolen
-  ultimate is left out; Kindred and Ekko cast R when low. Later: try every order of the opening combo and keep the
-  best, so both sides play well.
+  ultimate is left out; Kindred and Ekko cast R when low.
+- **Best order of the opening (2026-12-04):** `bestOrders()` tries every trade of the opening's abilities (up to 4! = 24:
+  the spot of the 1st, 2nd... ability gets each other one; recasts follow their ability, attacks keep their places) and
+  keeps, per side, the one that leaves it most ahead (its share of health left minus the other's) against the other's
+  written order from an even start; a tie keeps the written order. The chosen order is used for every head start of
+  that level. Form swappers (Jayce, Nidalee, Elise) keep theirs. The page marks a reordered combo with ↻ (the usual
+  one on hover). Cost: about 15 ms a level on a desktop, 150 ms a pair. Seen: Lee Sin vs Xin Zhao at 6 plays
+  "Q R E Q AA W AA" (kick before E), at 2 "Q AA AA E AA E AA W W"; in three test pairs 23-60 of 68 side-states reorder.
+  Not tried: orders chosen per head start, or each side answering the other's best.
 - **Assumed:** every ability hits, both start in range (no kiting or walking), no camps, minions or summoners at first.
   Then Smite (both have it: champion damage on the upgraded Smite) and the pet's effect (Scorchclaw burn, Mosstomper
   shield, Gustwalker speed), then Flash and Ignite.
