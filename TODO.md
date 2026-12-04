@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Why Qiyana loses too often** (23-36% of fights vs ~48% of games against 7 of 8 usual opponents); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Qiyana still trails Lee Sin, Hecarim and Viego** (33-34% of fights vs ~49% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Passive stat buffs junglers miss in duels:** check `BUFFS` for passives entered as cast effects, like Qiyana's W was; done when each jungler's is right and a test covers one.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
 - [ ] **Lee Sin's Flurry:** 40% attack speed for the two attacks after each cast; done when a test shows the faster attacks.

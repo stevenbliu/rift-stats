@@ -173,6 +173,11 @@ All from what the site already collects, per champion, role and patch, for the c
     counted. Live Master+ data after the change (`duel-gaps.mjs 0 Qiyana`): fights won vs games won Lee 23/50, Hecarim
     23/48, Viego 26/48, Jarvan 26/47, Sylas 33/54, Talon 34/47, Graves 36/48, Jayce 49/54; Lee went 77% to 77%, so the
     tremor isn't what she is missing.
+    W's attack speed (2026-12-04): `BUFFS` in labels.js had it as an effect of casting W, and casts don't give attack
+    speed in duels, so she fought at her bare attack speed. It is W's passive while enchanted (15/20/25/30/35%), now
+    marked passive (`pas`); the calculator shows it on by default too. Level 6, no items: 0.74 to 0.83 attacks a second.
+    Live Master+ data after (`duel-gaps.mjs 0 Qiyana`), fights won vs games won: Lee 33/50 (was 23), Hecarim 33/48 (23),
+    Viego 34/48 (26), Jarvan 39/47 (26), Graves 41/48 (36), Sylas 51/54 (33), Talon 47/47 (34), Jayce 59/54 (49).
   - Nidalee (and the other form swappers): the combo's Q, W and E after R were the human abilities again, so she
     never fought as a cougar, and R spun every 3 s doing nothing. Fixed 2026-12-04: in the opening each R swaps form
     and Q/W/E become the other form's ("Q2") where it has one; the fight then stays in the form the combo ends in

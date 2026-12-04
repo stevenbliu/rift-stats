@@ -549,6 +549,14 @@ describe("resets and first-hit parts (Qiyana)", () => {
     }));
   });
 
+  it("Qiyana fights with W's enchanted attack speed", () => {
+    // Level 6, no items: 0.688 + 0.625 x (8.295% growth + 15% from W rank 1) = 0.8336 attacks a second (0.7398 without W).
+    const X = D.prepare({ champ: read("champions/Qiyana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 2, R: 1 } }, data);
+    expect(X.me.as.total).toBeCloseTo(0.688 + 0.625 * (0.08295 + 0.15), 4);
+    const noW = D.prepare({ champ: read("champions/Qiyana"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 0, E: 2, R: 1 } }, data);
+    expect(noW.me.as.total).toBeCloseTo(0.688 + 0.625 * 0.08295, 4);
+  });
+
   it("a low part counts only against a target below half health when the cast starts (Qiyana's Rock Q)", () => {
     // Q 100, plus 60 marked low, every second against 500 health: casts start at 500, 400, 300 and 200 left; only the
     // fourth starts below 250, so it adds the 60.

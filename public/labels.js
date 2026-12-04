@@ -178,7 +178,7 @@ export const BUFFS = {
   Olaf: { Q: [shred("shredamount*100")], W: [as("attackspeed*100")], R: [pas(armorMr("resists")), { give: { ad: "ad" } }] },
   Pantheon: { E: [armorMr("resistscalc")] },
   Poppy: { W: [pas(armorMr("bonusarmor", "bonusmr"))] },
-  Qiyana: { W: [as("attackspeed*100")] },
+  Qiyana: { W: [pas(as("attackspeed*100"))] }, // passive while enchanted, which she nearly always is
   Quinn: { W: [as("attackspeedbonus*100")] },
   Rammus: { P: [pas({ give: { ad: "totaldamage" } })], W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
   RekSai: { Q: [as("attackspeed*100")] },
