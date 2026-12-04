@@ -13,3 +13,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Udyr ranks R like Q, W and E (from level 1, up to 6), keeps it with "ultimates down", and his combo uses it.
 - 2026-12-04: InvadeOrNot levels by minute: the crawler records jungle level-up times (`lm`), the duel page uses them from 20 games (fixed table otherwise, marked "~"); clock no longer prints "5:60".
 - 2026-12-04: InvadeOrNot compares the model with real games: "Fights won" next to "Real games won" for the pair, and a check of A against its usual jungle opponents sorted by the gap.
+- 2026-12-04: InvadeOrNot: usual-opponents check on live data for six junglers (`scripts/duel-gaps.mjs`); biggest gaps and their causes in docs/DUELS.md, each cause queued.

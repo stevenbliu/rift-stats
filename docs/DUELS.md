@@ -142,6 +142,23 @@ All from what the site already collects, per champion, role and patch, for the c
   gap between the two shares. The two aren't the same quantity (a duel isn't a game), so the gap is a pointer to look
   at, not an error size: a pair where the model gives one side most fights while real games lean the other way is where
   to look for what the model is missing.
+- **Biggest gaps, live Master+ data, 2026-12-04** (`node scripts/duel-gaps.mjs`, both ultimates up; fights won vs games
+  won). Lee Sin vs Nidalee 100% vs 46%, Lee vs Qiyana 100/51, Viego vs Qiyana 97/53, Hecarim vs Lee 10/53, Jarvan IV vs
+  Qiyana 96/53, Hecarim vs Viego 14/56, Kha'Zix vs Lee 13/50, Kha'Zix vs Jarvan 16/53, Lee vs Vi 19/50, Lee vs Jayce
+  81/52. Lee vs Jarvan, Viego and Graves, and Graves vs Jarvan and Viego, are within 6 points. The pattern: Qiyana,
+  Nidalee, Hecarim, Kha'Zix and Jayce lose almost every cell, Vi wins every cell. What the engine does with them (level 6,
+  even start, read from the fight log and parsed parts):
+  - Vi E has 2 charges with a 14/12.5/11/9.5/8 s refresh; the data has no refresh time (`@AmmoRechargeTime@`) and a 1 s
+    cooldown, so she casts it four times in 5 s. Zyra W has the same gap (0 s cooldown).
+  - Kha'Zix Q always deals its plain damage; the isolated version (x2.1) is parsed as an off alternative. In a jungle
+    1v1 the target is isolated.
+  - Hecarim W parses as damage only: no armor and magic resist, no healing for a share of his damage. Q's stacks
+    (shorter cooldown, more damage) are missing, and E deals its minimum (no distance travelled).
+  - Qiyana: W refreshes Q's cooldown (her combo's second Q never comes), W's on-hit magic damage and her passive's
+    bonus damage are missing; only W's attack speed counts.
+  - Nidalee: javelin at its minimum damage (no distance), no Hunted mark, so Takedown and Pounce lose their bonuses.
+  - Lee Sin beats 6 of his 8 usual opponents at every level. Not found yet; energy (no costs are spent) and Flurry are
+    the first things to check.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier
