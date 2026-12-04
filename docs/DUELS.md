@@ -623,5 +623,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   healing; on Q 357.31 healing 89.33, W 85 healing 21.25, R 300 healing 300. Not checked: whether Rhaast's Q heals and
   hits twice (read as per hit) and whether R's damage also gets the passive's 25% (counted). At level 9 with no items the
   form loses more to Lee Sin than blue Kayn (Lee ends on 261 health vs 160): base Q's 195 per hit beats 65% AD + 6% of
-  max health until bonus AD comes, as in game, where he transforms mid-game. Shadow Assassin (the 3 s bonus damage after
-  8 s out of combat, R's longer range) isn't a toggle yet.
+  max health until bonus AD comes, as in game, where he transforms mid-game.
+- Kayn's Shadow Assassin (2026-12-04, `burst` and `excludes` in a condition; engine `burst`): he arrives as blue Kayn's
+  transformed form. For 3 s (`PAmpDurationAss`) from his first hit, each attack and ability also deals 20-40% by level
+  (`KaynAssBonusDamage`, level 9: 29.41%) of what it dealt, as magic damage (mitigated by magic resist, not amped again);
+  casting R starts the window over, as R "refreshes The Darkin Scythe's Cooldown on exit". The bonus hit rides with its
+  cast's queue in the duel, so stuns and silences hold it back with the ability. The two forms exclude each other: switching
+  one on switches the other off. Known answers (level 9, Q5 W1 E2 R1, no items, 0 armor and MR): Q 390 physical + 114.71
+  magic; in an 8 s fight (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56) bonus hits land at 0.25-2.78 and 3.03-5.56, none at 6.57 or
+  7.84. Left out: W cast while moving and longer ranges (W, R), E's slow immunity and 10 s cooldown, the 8 s
+  out-of-combat rule (the duel starts out of combat). R's damage still lands on the cast, not 2.5 s later on exit.

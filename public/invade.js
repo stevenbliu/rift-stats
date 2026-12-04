@@ -260,7 +260,8 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
     else if (t.id === "iv-swap") { trust = null; [S.a, S.b] = [S.b, S.a]; [S.xa, S.xb] = [S.xb, S.xa]; S.u = [0, 2, 1, 3][S.u]; const [l, h] = S.cell.split(":"); S.cell = `${l}:${-Number(h)}`; save(); draw(); }
     else if (t.dataset.cond) {
       const [side, key] = t.dataset.cond.split(":"), k = side === "a" ? "xa" : "xb";
-      S[k] = S[k].includes(key) ? S[k].filter((x) => x !== key) : [...S[k], key];
+      const off = (CONDITIONS[side === "a" ? S.a : S.b] ?? []).find((c) => c.key === key)?.excludes ?? [];
+      S[k] = S[k].includes(key) ? S[k].filter((x) => x !== key) : [...S[k].filter((x) => !off.includes(x)), key];
       if (side === "a") trust = null;
       save(); draw();
     }

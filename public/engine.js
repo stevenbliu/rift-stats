@@ -448,6 +448,8 @@ export function plainTarget(t, hpPct = 100) {
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
+ *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
+ *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
  *   reset slot (Qiyana's passive and W). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
@@ -513,6 +515,11 @@ export function simulate(s) {
       sim.target.missingHp = sim.target.hp.total - sim.target.currentHp;
       if (sim.target.currentHp <= 0) sim.died ??= sim.t;
       for (const f of effects) f.rule.damaged?.(sim, hit, f);
+      const b = s.burst;
+      if (b && sim.champion && kind !== "pure" && hit.dealt > 0) {
+        sim.state.burst ??= sim.t;
+        if (sim.t - sim.state.burst <= b.seconds + 1e-9) sim.deal("magic", hit.dealt * b.share, "Shadow Assassin", "pure", { burst: true, ...(more.slot && { slot: more.slot }) });
+      }
       return hit.dealt;
     },
     /** missing: a share of the healer's own missing health on top, worked out where its health is known (duels). */
@@ -744,6 +751,7 @@ export function simulate(s) {
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
+    if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
     if (!recast) rearm(slot);

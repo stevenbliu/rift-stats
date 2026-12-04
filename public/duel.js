@@ -188,7 +188,11 @@ export function prepare(side, data) {
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
   const without = (FORM_ONLY[champ.id] ?? []).filter((f) => !conditions.some((c) => c.form === f));
-  return { before, stacks, without, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  // A form's bonus magic damage after entering combat (Shadow Assassin), its share and length read from the passive.
+  const spec = conditions.find((c) => c.burst)?.burst;
+  const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
+  const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
+  return { before, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -260,14 +264,16 @@ export function countsAt(id, minute) {
  * buffs: added to BUFFS counts by key (Bel'Veth's true form: R0 on, P1 one more Lavender); need: only with that ability learned;
  * empower: the side's empower spec while on (EMPOWER's fields, gain 0: no stacks from casts); armed: Sudden Impact armed at
  * the start once that ability is learned (Evelynn's camouflage from 6); form: the FORM_ONLY name it takes, so that form's
- * paragraphs count; parts: overrides of ISOLATED by ability and part; drain: { by, share, parts: { Q: [[part, plus]] } },
+ * paragraphs count; excludes: keys of the side's conditions it can't go with (switching it on switches them off);
+ * burst: { by, share, seconds, again } the engine's burst, share and seconds read from that ability's text; parts: overrides of ISOLATED by ability and part; drain: { by, share, parts: { Q: [[part, plus]] } },
  * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true }],
   Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
-  Kayn: [{ key: "darkin", label: "Darkin Slayer", tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } }],
+  Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
+    { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -288,13 +294,13 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon,
+    opening: X.opening, recasts: X.recasts, before: X.before, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
   const spell = (key) => /^[QWER]/.test(key ?? ""); // a cast: silences hold it back
   for (const h of r.hits) {
-    const cast = h.kind === "ability" && spell(h.action);
+    const cast = (h.kind === "ability" || h.burst) && spell(h.action);
     events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast });
     const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
     if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp", cast });

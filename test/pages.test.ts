@@ -848,6 +848,19 @@ describe("InvadeOrNot", () => {
     } finally { delete CONDITIONS.LeeSin; }
   });
 
+  it("switches off a condition the new one excludes (Kayn's two forms)", async () => {
+    const { CONDITIONS } = await import("../public/duel.js");
+    CONDITIONS.LeeSin = [{ key: "one", label: "One", tip: "", excludes: ["two"], cast: ["Q"], ago: 2 }, { key: "two", label: "Two", tip: "", excludes: ["one"], cast: ["W"], ago: 2 }];
+    try {
+      const page = await open("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0&xa=one");
+      $(page, 'button[data-cond="a:two"]').click();
+      await page.settle();
+      expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=0&c=6:0&xa=two");
+      expect($(page, 'button[data-cond="a:one"]').getAttribute("aria-pressed")).toBe("false");
+      ok(page);
+    } finally { delete CONDITIONS.LeeSin; }
+  });
+
   it("says when a jungler has no jungle games, and survives a bad address", async () => {
     ok(await open("#/invade?a=Nobody&b=LeeSin&u=x&c=zz"));
     const page = await open("#/invade?a=LeeSin&b=Zed");

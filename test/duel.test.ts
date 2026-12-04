@@ -589,6 +589,38 @@ describe("Kayn's Darkin Slayer (CONDITIONS)", () => {
   });
 });
 
+describe("Kayn's Shadow Assassin (CONDITIONS)", () => {
+  const at = (conditions: string[] = []) => D.prepare({ champ: read("champions/Kayn"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions }, data);
+  // Level 9: 20% + 20% x 8/17 = 29.41% of what each hit dealt, as magic damage. Target: 4,000 health, no armor or magic resist.
+  const run = (X: any, opening: string[], fight: any) => {
+    const target = { ...X.me, hp: { total: 4000, base: 4000, bonus: 0 }, armor: { total: 0, base: 0, bonus: 0 }, mr: { total: 0, base: 0, bonus: 0 }, kind: "champion" };
+    return E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening, burst: X.burst, fight, endless: true });
+  };
+
+  it("reads 29.41% for 3 s from the passive; Q's 2 x 195 = 390 deals 114.71 more magic damage; off: nothing more", () => {
+    expect(at(["assassin"]).burst).toMatchObject({ share: 5 / 17, seconds: 3, again: ["R"] });
+    expect(at().burst).toBeNull();
+    const q = (X: any) => run(X, ["Q"], { seconds: 0.5, attack: false, casts: [] }).hits.filter((h: any) => h.action === "Q").map((h: any) => [h.type, +h.dealt.toFixed(2)]);
+    expect(q(at())).toEqual([["physical", 390]]);
+    expect(q(at(["assassin"]))).toEqual([["physical", 390], ["magic", 114.71]]);
+  });
+
+  it("only for 3 s from the first hit, and again for 3 s from R (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56: attacks at 6.57 and 7.84 get none)", () => {
+    const X = at(["assassin"]);
+    const r = run(X, X.opening, { seconds: 8, attack: true, casts: X.casts });
+    const bursts = r.hits.filter((h: any) => h.burst).map((h: any) => +h.t.toFixed(2));
+    expect(bursts).toEqual([0.25, 0.5, 1.51, 1.77, 2.78, 3.03, 4.04, 5.31, 5.56]);
+    expect(r.hits.filter((h: any) => !h.burst && h.t > 6.1).length).toBe(2);
+  });
+
+  it("takes the Shadow Assassin form (W no knock-up) and goes with neither form at once on the page (excludes)", () => {
+    const w = read("champions/Kayn").abilities.find((a: any) => a.slot === "W");
+    expect(at(["assassin"]).without).toEqual(["Darkin Slayer"]);
+    expect(D.ccOf(w, 1, {}, at(["assassin"]).without)).toBeNull();
+    expect(D.CONDITIONS.Kayn.map((c: any) => [c.key, c.excludes])).toEqual([["darkin", ["assassin"]], ["assassin", ["darkin"]]]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");
