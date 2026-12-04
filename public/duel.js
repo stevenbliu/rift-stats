@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, evaluate, heldFor, partsOf, simulate } from "./engine.js";
-import { BUFFS, CHARGES, HELD, LABELS, RECASTS } from "./labels.js";
+import { BUFFS, CHARGES, HELD, ISOLATED, LABELS, RECASTS } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -58,6 +58,9 @@ export function shieldSeconds(ability, rank, x) {
 
 // ---------- a side ----------
 
+/** An ability's labels in a 1v1: LABELS with ISOLATED over them, part by part. */
+const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], ...ISOLATED[id]?.[key] } });
+
 /**
  * A jungler ready to fight. side: { champ (game data), level, items, runes, shards, ranks: { Q, W, E, R }, ult (R ready) }.
  * data: { items, runes, shards } as for computeStats.
@@ -69,7 +72,7 @@ export function prepare(side, data) {
   const basic = basicR(champ); // Udyr: R is a stance, not an ultimate; "ultimate down" leaves it alone
   const ranks = Object.fromEntries(abilities.map((a) => [a.key, a.slot === "P" ? 1 : side.ranks?.[a.slot] ?? 0]));
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.max(1, ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
-  const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, LABELS[champ.id])]));
+  const parts = Object.fromEntries(abilities.map((a) => [a.key, partsOf(a, isolated(champ.id, a.key))]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   build.opt = { ...stacksAt(build, data), ...side.opt };

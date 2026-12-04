@@ -152,8 +152,9 @@ All from what the site already collects, per champion, role and patch, for the c
     cooldown, so she casts it four times in 5 s. Fixed 2026-12-04: `CHARGES` in labels.js gives the count and refresh;
     a fight spends a charge per cast and refreshes one at a time (haste applies). Lee Sin vs Vi went from 19% fights won
     to 36% (real 50%). Zyra W (0 s cooldown) is left: her seeds do nothing in a duel.
-  - Kha'Zix Q always deals its plain damage; the isolated version (x2.1) is parsed as an off alternative. In a jungle
-    1v1 the target is isolated.
+  - Kha'Zix Q always dealt its plain damage; the isolated version (x2.1) is parsed as an off alternative. Fixed
+    2026-12-04: `ISOLATED` in labels.js turns it on in duels only (the calculator keeps the plain damage). Not modeled:
+    evolved Q's 45% cooldown refund and evolved W's stronger slow on isolated targets (the evolution choice isn't known).
   - Hecarim W parses as damage only: no armor and magic resist, no healing for a share of his damage. Q's stacks
     (shorter cooldown, more damage) are missing, and E deals its minimum (no distance travelled).
   - Qiyana: W refreshes Q's cooldown (her combo's second Q never comes), W's on-hit magic damage and her passive's

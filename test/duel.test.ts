@@ -425,3 +425,26 @@ describe("Ignite and Flash", () => {
     expect(flash.log).toEqual(D.duel(side(champ("A", 60)), side(champ("B", 60)), made).log);
   });
 });
+
+describe("isolated targets", () => {
+  // Kha'Zix Q rank 1 at level 1, no items: 80 + 105% bonus AD (0) = 80 plain, x2.1 = 168 isolated. No armor, so dealt = raw.
+  const kz = read("champions/Khazix");
+  const q = (parts: any) => E.simulate({
+    build: { champ: kz, level: 1, items: [], runes: [], shards: [], opt: {} }, data,
+    target: E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" }), actions: ["Q"], ranks: { Q: 1 }, crits: "never",
+    parts: { Q: parts }, onHit: {}, stacks: {},
+  }).hits.filter((h: any) => h.action === "Q").map((h: any) => h.dealt);
+
+  it("Kha'Zix Q deals its isolated damage in a duel: 168, not 80", () => {
+    const X = D.prepare({ champ: kz, level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 0, E: 0, R: 0 } }, data);
+    expect(q(X.parts.Q)).toEqual([expect.closeTo(168, 6)]);
+  });
+
+  it("the calculator's parts keep the plain 80", () => {
+    // @ts-ignore plain JavaScript
+    return import("../public/labels.js").then(({ LABELS }) => import("../public/abilities.js").then(({ keyed }) => {
+      const a = keyed(kz).find((x: any) => x.key === "Q");
+      expect(q(E.partsOf(a, LABELS.Khazix))).toEqual([expect.closeTo(80, 6)]);
+    }));
+  });
+});

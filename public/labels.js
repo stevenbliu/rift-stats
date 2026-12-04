@@ -41,6 +41,14 @@ export const CHARGES = {
 };
 
 /**
+ * In a jungle 1v1 nobody else is near, so effects for "Isolated" or lone targets apply. Merged over LABELS in duels
+ * only (the calculator keeps the plain damage on and the isolated one as an option). Kha'Zix Q: x2.1 instead.
+ */
+export const ISOLATED = {
+  Khazix: { Q: { 0: off, 1: { times: 1 } } },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */
