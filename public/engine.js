@@ -747,7 +747,9 @@ export function simulate(s) {
   const fixedCd = {};
   /** Stacks an ability has now (ramps). */
   const rampOf = (slot) => { const r = sim.state[`ramp${slot}`]; return r && sim.t < r.until - 1e-9 ? r.n : 0; };
-  const cdOf = (c) => (c.fixed ? c.cd : cooldown(Math.max(0, c.cd - (s.ramps?.[c.key]?.less ?? 0) * rampOf(c.key)), hasteFor(sim.me, c.key)));
+  /** Ability haste for c now: asHaste adds haste per 1% bonus attack speed (Bel'Veth's Q directions). */
+  const hasteOf = (c) => hasteFor(sim.me, c.key) + (c.asHaste ?? 0) * (sim.me.as.bonus ?? 0) * 100;
+  const cdOf = (c) => (c.fixed ? c.cd : cooldown(Math.max(0, c.cd - (s.ramps?.[c.key]?.less ?? 0) * rampOf(c.key)), hasteOf(c)));
   /** When c can be cast again. last[key]: the last cast's time, or with charges the times each spent charge is back. */
   const stacked = (key) => !s.needs?.[key] || (sim.state[`need${key}`] ?? 0) >= s.needs[key].stacks - 1e-9;
   /** Stacks the attacks and casts put on the target for abilities that need them. */
@@ -756,12 +758,17 @@ export function simulate(s) {
     const l = last[c.key];
     if (l === undefined) return 0;
     if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c));
-    return l.length < c.charges ? 0 : l[l.length - c.charges];
+    const back = l.length < c.charges ? 0 : l[l.length - c.charges];
+    // gap: seconds between two casts whatever the charges (Bel'Veth's Q between directions)
+    return c.gap && last[`${c.key}@`] !== undefined ? Math.max(back, last[`${c.key}@`] + cooldown(c.gap, hasteFor(sim.me, c.key))) : back;
   };
-  /** Cast c at t: a charge refreshes after the one before it. Abilities it resets are ready again. */
+  /**
+   * Cast c at t: a charge refreshes after the one before it, or from its own cast when apart (each its own cooldown,
+   * like Bel'Veth's Q directions). Abilities it resets are ready again; one with charges gets back its latest one.
+   */
   const spend = (c, last, t) => {
     if (s.needs?.[c.key]) sim.state[`need${c.key}`] = 0;
-    for (const k of s.resets?.[c.key] ?? []) delete last[k];
+    for (const k of s.resets?.[c.key] ?? []) if (Array.isArray(last[k])) last[k] = last[k].slice(0, -1); else delete last[k];
     if (!c.charges) {
       last[c.key] = t;
       const fix = hunted() ? s.mark.cd?.[c.key] : undefined;
@@ -769,7 +776,8 @@ export function simulate(s) {
       return;
     }
     const l = (last[c.key] ?? []).filter((x) => x > t + 1e-9);
-    last[c.key] = [...l, Math.max(t, l.at(-1) ?? t) + cdOf(c)];
+    last[c.key] = [...l, (c.apart ? t : Math.max(t, l.at(-1) ?? t)) + cdOf(c)].sort((a, b) => a - b);
+    if (c.gap) last[`${c.key}@`] = t;
   };
   /** Attack and cast on a clock. Attacks wait for attack speed, but only the first fifth of that time is spent standing still. */
   const onClock = ({ seconds, attack: attacks, casts }, seed = {}) => {

@@ -124,8 +124,44 @@ describe("charges", () => {
     expect(play(["E", "E", "E"])).toEqual([0, 0.25, 14, 28]); // the third E in the combo only took time
   });
 
+  const run = (casts: any[], resets: any = {}, seconds = 25) => E.simulate({
+    build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made,
+    target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { E: 1, W: 1 }, parts: { E: [part], W: [{ ...part, terms: [{ e: 1, scale: 1 }] }] },
+    onHit: {}, fight: { seconds, attack: false, casts }, endless: true, resets,
+  }).hits.filter((h: any) => h.action === "E").map((h: any) => +h.t.toFixed(3));
+
+  it("apart: each charge back from its own cast; gap: the time between two casts still holds", () => {
+    // Two charges, 10 s each, 3 s between casts: 0 and 3, back at 10 and 13, then 20 and 23.
+    // One after another (no apart) the second would be back at 20, the third cast waiting for it.
+    expect(run([{ key: "E", cd: 10, charges: 2, apart: true, gap: 3 }])).toEqual([0, 3, 10, 13, 20, 23]);
+    expect(run([{ key: "E", cd: 10, charges: 2, gap: 3 }])).toEqual([0, 3, 10, 20]);
+  });
+
+  it("a reset gives back one charge of an ability with charges (Bel'Veth's W, a Q direction)", () => {
+    // E: two charges 10 s apart. W (30 s) resets E. E at 0 and 0.25 spends both; W at 0.5 gives one back: E at 0.75,
+    // then 10 (the 0 one), 10.75, 20, 20.75. Without the reset: 0, 0.25, 10, 10.25, 20, 20.25.
+    const casts = [{ key: "E", cd: 10, charges: 2, apart: true }, { key: "W", cd: 30 }];
+    expect(run(casts, { W: ["E"] })).toEqual([0, 0.25, 0.75, 10, 10.75, 20, 20.75]);
+    expect(run(casts)).toEqual([0, 0.25, 10, 10.25, 20, 20.25]);
+  });
+
+  it("asHaste: ability haste per 1% bonus attack speed shortens the refresh", () => {
+    // 50% bonus attack speed from an item, 0.2 haste per 1%: 10 haste, so 10 s becomes 10 x 100 / 110 = 9.091.
+    const fast = { ...made, items: { ...made.items, 3: { name: "Speed", gold: 1, stats: { as: 0.5 }, text: "", vals: {} } } };
+    const t = E.simulate({
+      build: { champ: champ("A", 60), level: 1, items: [3], runes: [], shards: [], opt: {} }, data: fast,
+      target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { E: 1 }, parts: { E: [part] }, onHit: {},
+      fight: { seconds: 20, attack: false, casts: [{ key: "E", cd: 10, charges: 1, apart: true, asHaste: 0.2 }] }, endless: true,
+    }).hits.map((h: any) => h.t);
+    expect(t).toEqual([0, 1000 / 110, 2000 / 110].map((v) => expect.closeTo(v, 6)));
+  });
+
   const castsOf = (id: string, ranks: any) =>
     D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks }, data).casts;
+
+  it("Bel'Veth's Q: four directions, 16 s each at rank 1, 4 s between dashes, haste from bonus attack speed (wiki)", () => {
+    expect(castsOf("Belveth", { Q: 1, W: 1, E: 1, R: 1 }).find((c: any) => c.key === "Q")).toMatchObject({ key: "Q", cd: 16, charges: 4, apart: true, gap: 4, asHaste: 0.2 });
+  });
 
   it("Vi's E: two charges, 12 s at rank 1 (game files), from CHARGES", () => {
     expect(castsOf("Vi", { Q: 3, W: 1, E: 1, R: 1 }).find((c: any) => c.key === "E")).toMatchObject({ cd: 12, charges: 2 });

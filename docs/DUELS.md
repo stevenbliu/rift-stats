@@ -413,3 +413,10 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   34%, Qiyana 30 to 39%. Still losing at even starts up to level 13. Left out, on her side card: Q's four directions
   (each its own cooldown, shorter with attack speed, W refreshes one), so she casts one Q per cooldown instead of up to
   four; E's strikes are a fixed 6 at their lowest damage (more with attack speed, up to double at low health).
+- Q's directions (wiki, 26.15): four charges, each back 16/15/14/13/12 s after its own dash (CHARGES `apart`), 4/3.25/
+  2.5/1.75/1 s between dashes (`gap`, the data's cooldown), the refresh shortened by 0.2 ability haste per 1% bonus
+  attack speed (`asHaste`; no cap found). W gives back one direction (RESETS on an ability with charges returns its
+  latest charge). Before, Q was one 4-to-1 s cooldown: up to 12 dashes in 12 s at rank 5 instead of 4 or 5. Fights won
+  fell 0-8 points (Viego 21 to 20%, Jarvan 20 to 17%, Lee 26 to 21%, Qiyana 39 to 31%): more accurate, not closer.
+  Next suspects: E's strikes (fixed 6 at their lowest damage) and whether her passive's attack speed after a cast is
+  timed or always on.

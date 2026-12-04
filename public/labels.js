@@ -37,9 +37,13 @@ export const RECASTS = {
  * Abilities with charges: how many, and the seconds one charge takes to come back, by rank. Our data has only the
  * cooldown between casts (0 to 1 s); the refresh is the game files' mMaxAmmo and mAmmoRechargeTime (16.23). Rengar's
  * Q, W and E are one charge each, so the refresh is their real cooldown. Zyra W's seeds and Ivern W's brush do
- * nothing in a duel.
+ * nothing in a duel. apart: each charge its own cooldown from its own cast (not one after another); gap: the ability's
+ * own cooldown also holds between casts; asHaste: ability haste per 1% bonus attack speed, on the refresh only. Bel'Veth's
+ * Q: four directions, 16/15/14/13/12 s each, 0.2 haste per 1% bonus attack speed, 4/3.25/2.5/1.75/1 s between dashes (wiki,
+ * 26.15; no cap found). Her W gives back the direction it hits (RESETS).
  */
 export const CHARGES = {
+  Belveth: { Q: { charges: 4, refresh: [16, 15, 14, 13, 12], apart: true, gap: true, asHaste: 0.2 } },
   Vi: { E: { charges: 2, refresh: [12, 11, 10, 9, 8] } },
   Rengar: { Q: { charges: 1, refresh: [6, 5.5, 5, 4.5, 4] }, W: { charges: 1, refresh: [16, 14.5, 13, 11.5, 10] }, E: { charges: 1, refresh: [10] } },
   Karthus: { Q: { charges: 2, refresh: [1] } },
@@ -111,8 +115,9 @@ export const EMPOWER = {
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
 export const RANKED_BY_R = { Nidalee: ["Q2", "W2", "E2"] };
 
-/** Duels only: casting the ability makes the listed ones ready again. Qiyana W refreshes Q. */
+/** Duels only: casting the ability makes the listed ones ready again (one charge of one with charges). Qiyana W refreshes Q, Bel'Veth W a Q direction. */
 export const RESETS = {
+  Belveth: { W: ["Q"] },
   Qiyana: { W: ["Q"] },
 };
 
@@ -374,7 +379,7 @@ export const LABELS = {
 export const GAPS = {
   Aatrox: [["R", "bonus AD over its duration"]],
   Ambessa: [["P", "buff after each ability"]],
-  Belveth: [["Q", "four directions, cooldowns from attack speed"], ["E", "more strikes with attack speed and at low health"]],
+  Belveth: [["E", "more strikes with attack speed and at low health"]],
   Diana: [["P", "attack speed after spells"]],
   Elise: [["P", "spider form healing"]],
   Jayce: [["R", "swap bonuses beyond R's own damage"]],

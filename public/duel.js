@@ -128,7 +128,7 @@ export function prepare(side, data) {
   const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
-    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
+    return cd >= 1 ? [{ key: a.key, cd, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
   });
   const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
