@@ -580,6 +580,34 @@ describe("resets and first-hit parts (Qiyana)", () => {
   });
 });
 
+describe("attack speed on a timer (Lee Sin's Flurry)", () => {
+  const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });
+  const parts = { Q: [{ type: "physical", terms: [{ e: 100, scale: 1, of: null }], on: "cast", times: 1, dot: 0 }] };
+  const attacksAt = (timed: any) => {
+    const X = side(champ("A", 60));
+    const r = E.simulate({ build: X.build, data: made, target: dummy(), ranks: { Q: 1, P: 1 }, parts, onHit: {}, timed, fight: { seconds: 6, attack: true, casts: [{ key: "Q", cd: 20 }] } });
+    return r.hits.filter((h: any) => h.kind === "attack").map((h: any) => +h.t.toFixed(4));
+  };
+
+  it("a cast speeds up the next attacks, for so many attacks or seconds", () => {
+    // 0.6 attacks a second (ratio 0.6): 1.6667 s apart, 1 / (0.6 + 0.6 x 0.4) = 1.1905 s with 40% more. Q at 0 takes 0.25 s.
+    expect(attacksAt([])).toEqual([0.25, 1.9167, 3.5833, 5.25]);
+    // Two attacks for 3 s, started by Q: the two after Q come 1.1905 s apart, then back to 1.6667 (a fifth attack fits before 6 s).
+    const flurry = { slot: "P", by: ["Q"], give: { as: 0.4 }, seconds: 3, hits: 2 };
+    expect(attacksAt([flurry])).toEqual([0.25, 1.4405, 2.631, 4.2976, 5.9643]);
+    // Any number of attacks for 1 s from the cast at 0: only the attack at 0.25 is faster.
+    expect(attacksAt([{ ...flurry, seconds: 1, hits: undefined }])).toEqual([0.25, 1.4405, 3.1071, 4.7738]);
+    // Started only by the abilities in by.
+    expect(attacksAt([{ ...flurry, by: ["W"] }])).toEqual([0.25, 1.9167, 3.5833, 5.25]);
+  });
+
+  it("Lee Sin's passive gives 40% for two attacks after any cast, not all the time", () => {
+    const X = D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(X.timed).toEqual([{ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: { as: 0.4 }, seconds: 3, hits: 2 }]);
+    expect(X.build.extra.as ?? 0).toBe(0);
+  });
+});
+
 describe("marks and form swaps (Nidalee's Hunted)", () => {
   const flat = (e: number) => ({ type: "magic", terms: [{ e, scale: 1, of: null }], on: "cast", times: 1, dot: 0 });
   const dummy = () => E.plainTarget({ hp: 100000, armor: 0, mr: 0, kind: "champion" });

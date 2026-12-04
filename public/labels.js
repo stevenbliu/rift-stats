@@ -163,7 +163,7 @@ export const BUFFS = {
   Kindred: { Q: [as("totalqattackspeed")] },
   Kled: { W: [as("attackspeed*100")] },
   KogMaw: { Q: [pas(as("attackspeed*100")), shred("shredamount", "shredamount")] },
-  LeeSin: { P: [as("passiveas")] },
+  LeeSin: { P: [as("passiveas", { cast: 3, by: ["Q", "W", "E", "R"], hits: 2 })] }, // Flurry: any cast, two attacks
   Leona: { W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
   Locke: { W: [as("attackspeed")] },
   Lulu: { W: [as("asbonus*100")] },

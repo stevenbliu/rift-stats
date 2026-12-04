@@ -206,6 +206,17 @@ All from what the site already collects, per champion, role and patch, for the c
     lowest energy is 5 (level 6) and over 60 from level 11, so costs would delay at most one late cast. Lee's own model
     is short, not long: Flurry's 40% attack speed for two attacks after each cast is off (`BUFFS` has it as a hand-set
     buff), and Q2 always deals its minimum (it grows to double with the target's missing health). Both are queued.
+- **Buffs on a timer (2026-12-04).** Every `BUFFS` entry that isn't permanent (`pas`) was dropped in duels: only
+  `cast` entries that shred the target started when cast, and they were Garen's alone. Now `cast` also works for attack
+  speed on the champion (`give: { as }`), `by` names the abilities whose casts start it (the slot itself otherwise) and
+  `hits` ends it after that many attacks; the attack after each buffed one comes at the faster speed. Lee Sin's Flurry
+  is the first: 40% for two attacks within 3 s after any cast. The calculator shows it as "when P is cast". Live
+  Master+ data after (`duel-gaps.mjs 0 LeeSin Qiyana`), fights won vs games won: Lee vs Jayce 79/52 (was 70), Naafiri
+  73/49 (63), Qiyana 73/50, Graves 63/52 (57), Viego 60/50 (53), Nidalee 59/46 (53), Jarvan 57/51 (53), Vi 43/50 (36).
+  Lee was short a real mechanic, so the bigger gaps point at his opponents. Still dropped in duels, not timed yet: Viego
+  E, Wukong E and Q's shred, Rek'Sai Q, Kindred Q, Nidalee E, Vi W, Sylas P, Rengar Q and R's shred, Udyr Q, Master Yi R,
+  Briar W, Skarner Q, Bel'Veth P, Ambessa P, Diana's empowered attacks, Jarvan IV Q's shred and E's aura, Evelynn W,
+  Karthus W, Sion E, Sejuani P, Aatrox R.
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
 ## Free tier

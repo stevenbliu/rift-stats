@@ -24,3 +24,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Lee Sin's high win share traced to his opponents' missing mechanics (now fixed); energy ruled out by replaying his casts (DUELS.md).
 - 2026-12-04: InvadeOrNot: Qiyana's Q is Rock's in duels, its tremor counting below half health (`low` parts in the engine); Ice's root shown to hold nothing.
 - 2026-12-04: InvadeOrNot: Qiyana's W attack speed is a passive while enchanted (was never applied in duels); she now wins 33-59% of fights against her usual opponents, up from 23-49%.
+- 2026-12-04: InvadeOrNot: buffs on a timer in duels (attack speed for seconds or attacks, started by listed casts); Lee Sin's Flurry, 40% for two attacks after any cast.

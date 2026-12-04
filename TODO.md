@@ -13,10 +13,10 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **Why Qiyana still trails Lee Sin, Hecarim and Viego** (33-34% of fights vs ~49% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Passive stat buffs junglers miss in duels:** check `BUFFS` for passives entered as cast effects, like Qiyana's W was; done when each jungler's is right and a test covers one.
+- [ ] **Time the other junglers' buffs** (Viego E, Wukong E, Rek'Sai Q, Kindred Q, Vi W... listed in DUELS.md) with `cast`/`hits`; done when each has its seconds from the text and a test covers two.
+- [ ] **Why Lee Sin beats Jayce and Naafiri** (79% and 73% of fights vs ~50% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Try every order of the opening combo**, keep each side's best; done when a test shows a reordered combo winning a fight the written order loses.
 - [ ] **Mark what isn't modeled per champion** on the page (abilities with effects the engine skips); done when each side card lists them and a test covers one.
-- [ ] **Lee Sin's Flurry:** 40% attack speed for the two attacks after each cast; done when a test shows the faster attacks.
 - [ ] **Lee Sin Q2 grows with missing health** (to double at low health); done when a test shows it against a hurt target.
 
 ### Code health

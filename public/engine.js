@@ -347,8 +347,10 @@ export function heldFor(ability, held, rank) {
 /**
  * Stat changes from a champion's own abilities (BUFFS in labels.js). set: { "E0": how often } for what was changed by hand, x as
  * for evaluate with the stats before these changes. Returns { list: [{ key, slot, name, max, n, give, take, always }], extra, reduce }
- * where extra is added to computeStats' build.extra and reduce to simulate's, and timed: [{ slot, take, seconds }] what starts
- * when an ability is cast in the combo (cast in BUFFS, not set by hand). Values in the list are for one stack.
+ * where extra is added to computeStats' build.extra and reduce to simulate's, and timed: [{ slot, by, take, give, seconds, hits }]
+ * what starts when an ability is cast in the combo (cast in BUFFS, not set by hand): by lists the abilities whose casts start it
+ * (the slot itself when not given, so Lee Sin's passive can start on any cast); hits ends it after that many attacks (Flurry).
+ * Only attack speed counts from give on a timer. Values in the list are for one stack.
  */
 export function abilityBuffs(abilities, buffs, ranks, set, x) {
   const list = [], extra = {}, keep = { armor: 1, mr: 1 }, flat = {}, timed = [];
@@ -367,8 +369,8 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
       const seconds = b.cast === undefined ? 0 : typeof b.cast === "number" ? b.cast : evaluate(a.nums[b.cast]?.e ?? 0, { ...x, rank });
       const onCast = seconds > 0 && set[key] === undefined;
-      list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always, ...(seconds > 0 && { cast: seconds, onCast }) });
-      if (onCast) timed.push({ slot, take, seconds });
+      list.push({ key, slot, name: a.name, max: b.max ?? 1, n, give, take, always: !!b.always, ...(seconds > 0 && { cast: seconds, onCast }), ...(b.by && { by: b.by }) });
+      if (onCast) timed.push({ slot, take, give, seconds, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }) });
       for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
       for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
     });
@@ -407,7 +409,8 @@ export function plainTarget(t, hpPct = 100) {
  *   actions: ["A", "Q", ...], ranks: { Q: 3 }, crits: "average" | "never" | "always",
  *   parts: { Q: [{...part}] }, onHit: { Q: true }, stacks,
  *   reduce: { armor: 0.3, mr, armorFlat, mrFlat } lasting reductions on the target, amps: [0.1] damage changes,
- *   timed: [{ slot, take: { armor: 0.25 }, seconds }] reductions that start when that ability is cast (after its damage),
+ *   timed: [{ slot, by, take: { armor: 0.25 }, give: { as: 0.4 }, seconds, hits }] what starts when that ability (or one in by) is
+ *     cast, after its damage: reductions on the target, and attack speed for the next attacks (up to hits of them),
  *   fight: { seconds, attack, casts: [{ key, cd, fixed, held, charges, combo }] } instead of actions: attack and cast whatever is ready until the
  *     target is dead or the time is up. cd is before haste, or the seconds between casts when fixed. With charges, cd is the
  *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening. Form swappers: form (0 or 1) casts only
@@ -571,7 +574,7 @@ export function simulate(s) {
       other.forEach((p, i) => sim.deal(p.type, partAmount(p, sim.x(s.ranks?.[slot] ?? 1)) * p.times, "Ability", "ability", { slot, first: i === 0, aoe: s.aoe?.[slot] }));
       for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
       if (s.onHit?.[slot]) onHits();
-      sim.t += 1 / sim.me.as.total;
+      sim.t += swing();
       return;
     }
     for (const f of effects) f.rule.beforeAttack?.(sim, f);
@@ -593,14 +596,24 @@ export function simulate(s) {
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);
-    sim.t += 1 / sim.me.as.total;
+    sim.t += swing();
   };
+  /** Seconds to the next attack, with attack speed from timed buffs (each used up by one attack, if counted). */
+  const swing = () => {
+    let more = 0;
+    for (const h of Object.values(fast)) if (sim.t < h.until - 1e-9 && h.hits > 0) { more += h.as; h.hits--; }
+    const ratio = build.champ?.stats?.asRatio ?? sim.me.as.base;
+    return 1 / Math.min(AS_CAP, sim.me.as.total + ratio * more);
+  };
+  /** Attack speed started by casts (timed): key -> { as, until, hits left }. */
+  const fast = {};
   /** What an ability leaves on the target when cast, such as Garen's armor shred: from now, for its seconds. */
   const leave = (slot) => {
     for (const [i, t] of (s.timed ?? []).entries()) {
-      if (t.slot !== slot) continue;
+      if (!(t.by ?? [t.slot]).includes(slot)) continue;
       const key = `timed${i}`;
-      for (const [k, v] of Object.entries(t.take)) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
+      for (const [k, v] of Object.entries(t.take ?? {})) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
+      if (t.give?.as) fast[key] = { as: t.give.as, until: sim.t + t.seconds, hits: t.hits ?? Infinity };
       sim.ends[key] = sim.t + t.seconds;
     }
   };
