@@ -812,6 +812,18 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   RMS gap 13.2 to 14.0 (time-weighted 12.4 to 15.6): Lee Sin 24 to 33% of 53, Jarvan IV 33 to 47% of 50, Viego 40 to
   51% of 55 come closer, but Sylas 46 to 64% of 45, Graves 53 to 66% of 50, Talon 59 to 71% of 55 overshoot; off by
   default. The 2 s is a round number (a Q on the camp just before walking over).
+- Nocturne's Umbra Blades (2026-12-05, `cool` in LABELS, `unlocked` in a condition): it never went off in duels before
+  (16 plain attacks in 12 s). Now the passive's two parts share a cooldown read from its numbers (12 s, and
+  `aachampmonstercdr` 3 s off per attack that isn't Umbra, as duels are against champions). Its attack deals 120% AD in
+  place of the normal hit (`on: "instead"`, its `TotalDamageNoCrit` so `critMult: 0`) and heals 13-32 by level + 30% AP.
+  Engine `cooling: { P: s }` is the seconds left at the start (0 when left out, as in the calculator). Duels start it
+  just used on the camp (12 s left), so the 4th attack is Umbra (12 > 9 > 6 > 3 > ready), then every 4th; the toggle
+  "Blades ready" (`unlocked: ["P"]`) has it on the first attack, then every 4th. The Umbra attack itself takes nothing
+  off. Known answers (level 3, rank 1, no items, vs Lee Sin level 3): Umbra on attacks 4, 8, 12 off and 1, 5, 9 on;
+  1.2x the plain hit; heal 13 + 19 x 2/17 = 15.24; with every attack critting, Umbra stays 1.2 AD. Live Master+
+  (`duel-gaps.mjs 0 Nocturne`), RMS gap equal 17.4 to 17.4 (time-weighted 19.9 to 19.3; 17.5 / 18.9 with Blades ready):
+  Lee Sin 17 to 23% of 49, Viego 21 to 29% of 46, Jarvan IV 30 to 33% (40 ready) of 43 come closer, but Jayce 64 to 74%
+  of 50, Hecarim 53 to 63% of 45, Kha'Zix 51 to 59% of 48 overshoot. Toggle off by default.
 
 ## Cast times (2026-12-05)
 

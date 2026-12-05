@@ -409,6 +409,9 @@ export const LABELS = {
   Nautilus: { R: { 1: off } },
   Neeko: { Q: { 1: { times: 2 } } },
   Nunu: { Q: { 0: off, 1: off, 2: { times: 1 }, 3: { times: 1 } }, E: { 0: { times: 9 } }, R: { 1: { times: 1 } } },
+  // Umbra Blades: every 12 s the attack itself cleaves for 120% AD (no crit, in place of the normal hit) and heals; each attack
+  // that isn't it takes 3 s off (champions and monsters). cool: names of the ability's numbers (cooldown, seconds off per attack).
+  Nocturne: { P: { 0: { on: "instead", times: 1, critMult: 0, cool: { every: "cooldown", less: "aachampmonstercdr" } }, 1: { on: "attack", times: 1, cool: { every: "cooldown", less: "aachampmonstercdr" } } } },
   Pantheon: { Q: { 0: off } },
   Pyke: { Q: { 1: off } },
   RekSai: { Q: { 0: next(3) } },

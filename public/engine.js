@@ -248,9 +248,12 @@ export function partsOf(ability, labels = {}) {
   parts.push(...most);
   const label = labels?.[ability.key ?? ability.slot] ?? {};
   // count: the part comes that many times over, from one of the ability's numbers (Naafiri's Packmates by level).
+  // cool: the part has its own cooldown that attacks shorten (Nocturne's Umbra Blades); see due in simulate.
   // grow: the part grows with the target's missing health, by that fraction more at none left (1: to double).
   return parts.map((p, i) => {
-    const { count, grow, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
+    const { count, grow, cool, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
+    // cool: { every, less } from the ability's numbers (plain ones only): its own cooldown, and the seconds each other attack takes off.
+    if (cool) l.cool = { every: ability.nums[cool.every]?.e ?? 0, less: ability.nums[cool.less]?.e ?? 0 };
     let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
     if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
     return { ...p, ...l, terms, ...(n !== undefined && n !== null && { many: n }) }; // many: the count, for extra ones (pack in BUFFS)
@@ -450,6 +453,7 @@ export function plainTarget(t, hpPct = 100) {
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
+ *   cooling: { P: 12 } seconds left at the start on parts with their own cooldown (cool: Umbra Blades), 0 (ready) when left out.
  *   ramped: { Q: { n, ago } } ramps stacks at the start, the last hit ago seconds before: n stacks until the ramp's seconds - ago.
  *   planted: ["E"] those of set that hit no one (Jarvan IV's standard): no damage, heals or shields, their timed effects still start.
  *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
@@ -547,7 +551,18 @@ export function simulate(s) {
   // Parts that count on one attack only (once), or on the attacks after a cast (after: how many, max: saved up at most).
   const charges = new Map(), charged = new Map();
   const partKey = (slot, p) => `${slot}${s.parts[slot].indexOf(p)}`;
+  // cool: the slot's parts with a cooldown that attacks shorten (Umbra Blades) go off together when it's ready, which
+  // starts it again; every attack that isn't theirs takes less seconds off. s.cooling: { P: seconds left at the start }.
+  const cools = new Map(Object.entries(s.cooling ?? {}));
   const due = (slot, p) => {
+    if (p.cool) {
+      const key = `cool${slot}`;
+      if (charged.has(key)) return charged.get(key);
+      const ok = sim.t >= (cools.get(slot) ?? 0) - 1e-9;
+      if (ok) cools.set(slot, sim.t + p.cool.every);
+      charged.set(key, ok);
+      return ok;
+    }
     if (!p.once && !p.after) return true;
     const key = partKey(slot, p);
     if (charged.has(key)) return charged.get(key); // decided for this attack already
@@ -627,7 +642,7 @@ export function simulate(s) {
   const onHits = (share = 1, repeat = false, keep = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
-      if (repeat && (p.once || p.after)) continue;
+      if (repeat && (p.once || p.after || p.cool)) continue;
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
@@ -712,6 +727,10 @@ export function simulate(s) {
     struck();
     firsts(true);
     onHits();
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) {
+      const p = parts.find((q) => q.cool && q.times);
+      if (p && charged.get(`cool${slot}`) === false) cools.set(slot, cools.get(slot) - p.cool.less);
+    }
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);

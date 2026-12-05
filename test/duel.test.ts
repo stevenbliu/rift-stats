@@ -897,6 +897,37 @@ describe("Hecarim's Rampage stacks from clearing (CONDITIONS)", () => {
   });
 });
 
+describe("Nocturne's Umbra Blades: its own cooldown, shortened by attacks (cool, CONDITIONS)", () => {
+  const noc = (conditions: string[] = []) => D.prepare({ champ: read("champions/Nocturne"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const attacks = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "A");
+
+  it("12 s, 3 s off per attack on a champion, both parts; just used at the start unless Blades ready", () => {
+    expect(noc().parts.P.map((p: any) => p.cool)).toEqual([{ every: 12, less: 3 }, { every: 12, less: 3 }]);
+    expect(noc().cooling).toEqual({ P: 12 });
+    expect(noc(["umbra"]).cooling).toEqual({});
+  });
+
+  it("vs Lee Sin level 3: off, 12 > 9 > 6 > 3 over three attacks and the 4th is Umbra; on, the 1st and then the 5th; 120% AD, heal 13 + 19 x 2/17", () => {
+    const umbra = (X: any) => { const a = attacks(X), hits = a.filter((e: any) => e.kind === "hit"); return { at: hits.map((e: any, i: number) => (e.amount > hits[1].amount * 1.1 || e.amount > hits[0].amount * 1.1 ? i : -1)).filter((i: number) => i >= 0), hits, heals: a.filter((e: any) => e.kind === "heal") }; };
+    const off = umbra(noc()), on = umbra(noc(["umbra"]));
+    expect(off.at).toEqual([3, 7, 11]);
+    expect(on.at).toEqual([0, 4, 8]);
+    expect(off.hits[3].amount / off.hits[0].amount).toBeCloseTo(1.2, 6);
+    expect(on.hits[0].amount / on.hits[1].amount).toBeCloseTo(1.2, 6);
+    expect(off.heals.map((e: any) => e.t)).toEqual(off.at.map((i: number) => off.hits[i].t));
+    expect(on.heals[0].amount).toBeCloseTo(13 + 19 * 2 / 17, 6);
+  });
+
+  it("the cleave can't crit (engine): with every attack critting, Umbra is 1.2 AD and the next attack a full crit", () => {
+    const X: any = noc(["umbra"]), target = { ...lee().me, kind: "champion", name: "Lee Sin" };
+    const log = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, crits: "always", actions: ["A", "A"] } as any).hits;
+    const k = 100 / (100 + target.armor.total), ad = X.me.ad.total;
+    expect(log[0].dealt).toBeCloseTo(1.2 * ad * k, 6);
+    expect(log[1].dealt).toBeCloseTo(ad * X.me.critDamage.total * k, 6);
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

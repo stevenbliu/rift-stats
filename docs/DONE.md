@@ -86,3 +86,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Qiyana's "Q from range" toggle (enchanted Q at the start, dropped from the combo; conditions `thrown`), with tests; RMS gap 10.5 to 13.5 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Jarvan IV's "Flag planted" toggle (E set before, hits no one, aura from 0; engine `planted`), with tests; RMS gap 13.3 to 9.8 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Hecarim's "Rampage stacks" toggle (3 stacks from clearing, Q 2 s before and ready at the start; engine `ramped`), with tests; RMS gap 13.2 to 14.0 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Nocturne's Umbra Blades in duels (own cooldown shortened by attacks, `cool`; 120% AD cleave in place of the hit, heal) and a "Blades ready" toggle, with tests; RMS gap 17.4 (time-weighted 19.9 to 19.3).
