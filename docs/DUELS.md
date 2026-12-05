@@ -476,6 +476,37 @@ All from what the site already collects, per champion, role and patch, for the c
   after an ability (20% AD, heals 150% of it). Viego W's charge time isn't modeled either (no stun past 0.25 s).
 - Practice tool: a few fights at fixed levels and items, recorded and turned into tests.
 
+## Hand-picked numbers (listed 2026-12-04)
+
+Every number in InvadeOrNot that wasn't read from the game files, the ability texts or the site's own data, with what
+would replace it. "Estimate" numbers break the real-stats rule and should go; "choice" numbers are how the page is set up,
+not claims about the game; "game rule" numbers come from the wiki and only need a check after patches.
+
+| Number | Where | Value | Kind | Real source that replaces it |
+|---|---|---|---|---|
+| Level by minute fallback | `LEVEL_MINUTE` duel.js | 2 at 1:45 ... 18 at 33:00 | estimate (13-18 from live share of games) | timelines' `lm` (built, waits for the deploy) |
+| Gold by 10:00 fallback | `GOLD_AT_10` duel.js | 3,500 | estimate | timelines' `gm` (built, waits for the deploy) |
+| Recall times fallback | `RECALLS` duel.js | 3:36, 7:30, 11:00, +3.5 min | estimate | timelines' `rc` (built, waits for the deploy) |
+| Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
+| Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
+| Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
+| Cast time | engine.js `sim.t += 0.25` | every cast and wasted step 0.25 s | estimate | the game files' cast times per ability (`mCastTime` in the champion .bin files, as Shyvana's fury was read) |
+| Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
+| Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
+| Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
+| Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
+| Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
+| Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
+| Smite, Ignite, Scorchclaw | `SMITE_DAMAGE`, `IGNITE`, `BURN` duel.js | 40 true; 50 + 20/level over 5 s, 40% cut; 5% max health over 4 s | game rule (wiki 26.12) | recheck each patch |
+| Pet cost fallback | `jungleBuild` duel.js | 450 when items.json lacks it | game rule | items.json |
+| Fight length | `SECONDS` duel.js | 30 s | choice | none |
+| Head starts and levels shown | `HEADS`, `LEVELS` invade.js | -5 ... 5 s; levels 2-18 picks | choice | none |
+| Games before a measured number counts | `LEVEL_MIN_GAMES`, `LEVEL_REACH` duel.js; `FEW` invade.js | 20 games, 90% reach; 30 games for a real win rate | choice | none |
+
+Not listed: the labels.js tables' numbers that name a token in the ability text (`RECOVERS`, `HIDES`, `RAMPS`, `HELD`
+and so on); their values come from the texts at the side's rank. Next to replace: the cast time (it touches every
+fight; queued), then the pet stages.
+
 ## Free tier
 
 All computed in the browser from data the champion page already loads, plus the opponent's. Nothing new is stored,

@@ -72,3 +72,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Kha'Zix's Unseen Threat lands after each R and recast (it never fired), and the Evolved R arrive-with toggle (a third R and attack), with known-answer tests; live RMS gap 10.9 to 10.0, 8.7 with evolved R.
 - 2026-12-04: InvadeOrNot: real gold by minute from timelines (`gm`, crawler change, not deployed); fallback from each jungler's real game totals instead of a flat gold-per-minute.
 - 2026-12-04: InvadeOrNot: real recall times from timelines' purchases (`rc`, crawler change, not deployed); builds shop at each jungler's measured recalls, `RECALLS` only as fallback.
+- 2026-12-04: InvadeOrNot: every hand-picked number listed in DUELS.md ("Hand-picked numbers") with its kind and the real source that replaces it; real cast times queued next.
