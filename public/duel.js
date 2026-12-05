@@ -417,6 +417,7 @@ export const CONDITIONS = {
   Elise: [{ key: "spiderlings", label: "Spiderlings stored", tip: "Comes from a camp with all the Spiderlings her R rank holds (2, 3 at 6, 4 at 11, 5 at 16), stored by her human abilities on the monsters: her first swap to Spider Form summons them all; off, one per Q, W and E she lands on the target first (her combo's three fill up to 3)", swarm: true }],
   Chogath: [{ key: "rupture", label: "Rupture from range", tip: "Opens with Rupture from out of reach (950 range): cast 1.13 s before (0.5 s cast, 0.63 s until the ground erupts), it hits and knocks up for 1 s as the fight starts, and his combo goes on without it; off, he casts it up close and it erupts 1.13 s later", need: "Q", thrown: ["Q"], ago: 1.127 }],
   Skarner: [{ key: "open", label: "Open ground", tip: "No wall near: Impale drags the target in the open, for no damage and no stun; off, he slams them into a wall (30-150 + 120% bonus AD + 6% of his max health, stunned 1.1 s)", need: "E", parts: { E: { 0: { times: 0 } } }, noCc: ["E"] }],
+  Karthus: [{ key: "requiem", label: "Requiem from afar", tip: "Channels Requiem out of sight (3 s, from fog or before walking in) and opens with it: it lands as the fight starts; off, he channels it mid-fight, standing still for 3 s", need: "R", opens: ["R"], channeled: ["R"] }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

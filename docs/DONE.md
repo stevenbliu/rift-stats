@@ -113,3 +113,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Cho'Gath's Rupture erupts 1.127 s after its cast (`DELAYS` now delays a cast's hits too; Q and W 0.5 s casts, wiki) and a "Rupture from range" toggle, with tests; his RMS gap 19.4 to 16.3, 20.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Kha'Zix's R stealth exit arms Sudden Impact (`DASHES`), with a test; his live gaps unchanged (his E leap after R already armed it).
 - 2026-12-05: InvadeOrNot: Skarner's "Open ground" toggle (Impale with no wall: no pin damage, no stun; conditions can drop crowd control, `noCc`), with tests; his RMS gap 22.5 pinned (default), 24.0 with it on.
+- 2026-12-05: InvadeOrNot: Karthus' Requiem channels 3 s mid-fight (`HELD`) and a "Requiem from afar" toggle, with tests; his RMS gap 23.2 to 29.2, 24.0 with it on, off by default.

@@ -997,6 +997,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   (`duel-gaps.mjs 0 Chogath`, 8 pairs): RMS gap 19.4 to 16.3 (time-weighted 21.5 to 18.6) with the delay; 20.2
   (20.7) with the toggle on. Not modeled: Q's 60% slow after the knock-up. Lee Sin still wins 74% of fights vs 46%
   of games.
+- Karthus' Requiem: its channel and Requiem from afar (2026-12-05, `HELD` Karthus R before 3 s, `channeled` toggle, off
+  by default): R hit at once mid-combo. Its text says "channels for 3 seconds, then deals" (a plain 3, no number to
+  read), so mid-fight it now holds him still for 3 s (Defile keeps ticking) before landing. The toggle, as Fiddlesticks'
+  Crowstorm: channeled out of sight and opening the fight, it lands at the start. Known answers (level 6, Q1 W1 E1 R1,
+  no items, vs Lee Sin level 6, 40.1 magic resist): on, 200 x 100/140.1 = 142.8 with his first hits; off, cast after
+  Q, W, Q (charges) at 1.25, it lands at 4.25 with W's 25% shred up: 200 x 100/130.1 = 153.8. Live Master+
+  (`duel-gaps.mjs 0 Karthus`, 8 pairs): RMS gap 23.2 before, 29.2 with the channel (time-weighted 25.7 to 33.1); 24.0
+  (26.9) with the toggle on. He already won too few fights (Qiyana 31% vs 55% of games, Lee Sin 27 vs 51, Kha'Zix 40
+  vs 60); the channel is truer, so the gap is left for the next cause (queued). Not modeled: Requiem reaching anywhere
+  (a fight's first seconds only).
 - Lillia's Swirlseed lobbed (2026-12-05, `thrown` toggle, off by default): E lobbed from range as she comes in (cast 1 s
   before, 12 s cooldown running) lands as the fight starts and leaves the combo ("AA Q AA W AA E AA AA Q" to "AA Q AA W
   AA AA AA Q"; at 6 "E R W Q" to "R W Q"). Level 3 vs Lee Sin: 60 magic x 100/135.02 = 44.44 at 0 instead of 3.39 s.

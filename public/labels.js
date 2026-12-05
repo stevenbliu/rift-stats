@@ -308,6 +308,7 @@ export const HELD = {
   Belveth: { E: { over: "totalduration" } },
   Fiddlesticks: { W: { over: 2 }, R: { before: "channeltime" } },
   Garen: { E: { over: "duration" } },
+  Karthus: { R: { before: 3 } }, // "channels for 3 seconds" (a plain number in the text)
   Katarina: { R: { over: "duration" } },
   Lucian: { R: { over: "duration" } },
   Malzahar: { R: { over: "ccduration" } },

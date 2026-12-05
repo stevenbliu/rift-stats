@@ -894,6 +894,35 @@ describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
   });
 });
 
+describe("Karthus' Requiem from afar (CONDITIONS) and its 3 s channel (HELD)", () => {
+  const karthus = (conditions: string[] = [], R = 1) => D.prepare({ champ: read("champions/Karthus"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 1 } }, data);
+  const log = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit");
+
+  it("R opens his combo only with the toggle and R learned", () => {
+    expect(karthus()).toMatchObject({ combo: "Q W Q Q R Q", opens: [], channeled: [] });
+    expect(karthus(["requiem"])).toMatchObject({ opens: ["R"], channeled: ["R"] });
+    expect(karthus(["requiem"], 0)).toMatchObject({ opens: [], channeled: [] });
+  });
+
+  // R rank 1: 200 + 70% AP magic damage, AP 0 with no items: 200 before Lee's magic resist.
+  it("vs Lee Sin level 6: from afar Requiem hits first, at the start, for 200 before resists; mid-fight it lands 3 s after nothing else", () => {
+    const kept = 100 / (100 + lee().me.mr.total);
+    const on = log(karthus(["requiem"])), off = log(karthus());
+    const rOn = on.filter((e: any) => e.key === "R"), rOff = off.filter((e: any) => e.key === "R");
+    expect(rOn).toHaveLength(1);
+    expect(rOff).toHaveLength(1);
+    expect(rOn[0].t).toBeCloseTo(on[0].t, 9);
+    expect(rOn[0].amount).toBeCloseTo(200 * kept, 6);
+    // Mid-fight his W (cast second, 5 s debuff) has shredded 25% of Lee's magic resist (40.1 to 30.1): 200 x 100 / 130.1 = 153.8.
+    expect(rOff[0].amount).toBeCloseTo(200 * 100 / (100 + 0.75 * lee().me.mr.total), 6);
+    // The channel: no Q or attack of his in the 3 s before Requiem lands mid-fight (Defile's ticks go on), and a Q just before it.
+    const own = off.filter((e: any) => ["Q", "A"].includes(e.key));
+    expect(own.filter((e: any) => e.t > rOff[0].t - 3 + 1e-6 && e.t < rOff[0].t - 1e-6)).toHaveLength(0);
+    expect(own.some((e: any) => e.t <= rOff[0].t - 3 + 1e-6)).toBe(true);
+  });
+});
+
 describe("Zac's Slingshot from afar (CONDITIONS) and quick E (CC_SECONDS)", () => {
   const zac = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Zac"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
