@@ -201,8 +201,9 @@ export function partsOf(ability, labels = {}) {
     const terms = raws.flatMap((r, i) => {
       const s = shown(ability, r[1]);
       if (!s) return [];
-      // "X to Y": count the lower one, and offer the upper one as another part.
-      const upper = i && kept && /^\s*(to|–|-)\s*$/i.test(inside.slice(raws[i - 1].index + raws[i - 1][0].length, r.index).replace(/<[^>]+>/g, ""));
+      // "X to Y", or "between X and Y" in one tag (Sion Q): count the lower one, and offer the upper one as another part.
+      const gap = i ? inside.slice(raws[i - 1].index + raws[i - 1][0].length, r.index).replace(/<[^>]+>/g, "") : "";
+      const upper = i && kept && (/^\s*(to|–|-)\s*$/i.test(gap) || /^\s*and\s*$/i.test(gap) && /\bbetween\s*$/i.test(before + inside.slice(0, raws[i - 1].index).replace(/<[^>]+>/g, "")));
       const tail = (inside.slice(r.index + r[0].length, raws[i + 1]?.index ?? inside.length).replace(/<[^>]+>/g, "") + (i === raws.length - 1 ? ` ${after.slice(0, 45)}` : "")).replace(/-(?=health)/gi, " ");
       const health = /^\s*(of )?(the |their |its |target'?s? |enemy'?s? )*(max(imum)?|current|missing) health/i.test(tail) && damage;
       const share = s.percent || /^\s*%/.test(tail) || health;

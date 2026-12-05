@@ -298,6 +298,11 @@ describe("reading ability texts", () => {
   });
   it("offers the upper end of a range, and reads each second and hyphenated health", () => {
     expect(parts("Deals between <magicDamage>@d@</magicDamage> and <magicDamage>@m@ magic damage</magicDamage> based on charge time.", { m: { e: ["stat", "ap", "total", 1] } }).map((p: any) => p.times)).toEqual([1, 0]);
+    // Both ends in one tag (Sion Q and R, Vi Q, Veigar R): the lower one counts, the upper one is offered, not added.
+    const one = parts("Dealing between <physicalDamage>@d@ and @m@ physical damage</physicalDamage> based on charge time.");
+    expect(one.map((p: any) => [p.times, p.terms.length, p.terms[0].e])).toEqual([[1, 1, ["rank", 50, 100]], [0, 1, 200]]);
+    // "and" without "between" still adds up (two numbers of one hit).
+    expect(parts("Deals <physicalDamage>@d@ and @m@ physical damage</physicalDamage>.")[0].terms.length).toBe(2);
     expect(parts("Deals <magicDamage>@d@ magic damage</magicDamage> each second for up to 4 seconds.")[0].times).toBe(4);
     expect(parts("Deals <trueDamage>@d@ + @p@ missing-Health true damage</trueDamage>.")[0].terms[1]).toMatchObject({ of: "missingHp" });
   });
