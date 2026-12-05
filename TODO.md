@@ -40,7 +40,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
 - [ ] **Hecarim E's first-hit part lands on a plain Q** (`on: "first"` without E cast, seen with actions `["Q"]`); done when a failing test confirms it and it is fixed or justified.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
-- [ ] **Kha'Zix's R stealth exit arms Sudden Impact** (not in `DASHES`); done when a test shows it armed after R.
 - [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
 - [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.
 - [ ] **Measure Shaco's Boxes set on live data** (`COND=boxes duel-gaps.mjs 0 Shaco`); done when the gap change is in DUELS.md.

@@ -191,10 +191,11 @@ export const HIDES = {
  * Duels only: what arms Sudden Impact (its next damage within 4 s, after a dash, leap, blink, teleport or stealth exit).
  * start: the fight opens with one (Rengar's bush or R leap); by: casts that dash, leap or blink, by the ability texts
  * ("dashes", "leaps", "vaults", "teleports", "pounces"). Recasts don't count (Zed's W swap is left out; his W's shadow dashes,
- * not Zed). Not listed: Evelynn (her E dashes only when empowered by camouflage, from 6), Kha'Zix R's stealth exit.
+ * not Zed). Kha'Zix R: its 1.25 s invisibility ends as he strikes again, arming the rune; counted from the cast.
+ * Not listed: Evelynn (her E dashes only when empowered by camouflage, from 6).
  */
 export const DASHES = {
-  Rengar: { start: true }, Graves: { by: ["E"] }, Qiyana: { by: ["W", "E"] }, Khazix: { by: ["E"] }, Nidalee: { by: ["W2"] },
+  Rengar: { start: true }, Graves: { by: ["E"] }, Qiyana: { by: ["W", "E"] }, Khazix: { by: ["E", "R"] }, Nidalee: { by: ["W2"] },
   Ekko: { by: ["E"] }, Kindred: { by: ["Q"] }, Kayn: { by: ["Q"] }, MasterYi: { by: ["Q"] }, Briar: { by: ["Q", "W"] }, Zed: { by: ["R"] },
 };
 

@@ -335,7 +335,21 @@ describe("empowered casts (Rengar's Ferocity)", () => {
     expect(run([], ["A", "A", "Q", "A"]).hits.filter((h: any) => h.label === "Sudden Impact")).toEqual([]);
     // Prepared junglers carry their dashes: Kha'Zix E, Briar Q and W; Lee Sin none.
     const by = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data).dashes;
-    expect([by("Khazix"), by("Briar"), by("LeeSin")]).toEqual([["E"], ["Q", "W"], []]);
+    expect([by("Khazix"), by("Briar"), by("LeeSin")]).toEqual([["E", "R"], ["Q", "W"], []]);
+  });
+
+  it("Kha'Zix's R stealth exit arms Sudden Impact: R then an attack fires it, an attack alone doesn't", () => {
+    // Level 9, Q5 W1 E2 R1, the rune, no opening leap: R (invisible 1.25 s) then attacks. Sudden Impact (20 + 60 x 8/17 true)
+    // fires once, on the first attack after R; with attacks only it never fires.
+    const k = D.prepare({ champ: read("champions/Khazix"), level: 9, items: [], runes: [8143], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    const run = (actions: string[]) => E.simulate({ build: k.build, data, target: { ...k.me, kind: "champion" }, ranks: k.ranks, parts: k.parts, actions, dashes: k.dashes });
+    const r = run(["R", "A", "A"]);
+    const procs = r.hits.filter((h: any) => h.label === "Sudden Impact");
+    const attacks = r.hits.filter((h: any) => h.kind === "attack");
+    expect(procs.length).toBe(1);
+    expect(procs[0].t).toBe(attacks[0].t);
+    expect(procs[0].raw).toBeCloseTo(20 + (60 * 8) / 17, 6);
+    expect(run(["A", "A"]).hits.filter((h: any) => h.label === "Sudden Impact")).toEqual([]);
   });
 
   it("Rengar: one hit per Q, his combo's attack after Q is the Q's attack", () => {

@@ -433,7 +433,11 @@ All from what the site already collects, per champion, role and patch, for the c
   Zed). A cast in `by` (not a recast) arms it for 4 s from the cast: Graves E, Qiyana W and E, Kha'Zix E, Nidalee's
   Pounce (W2), Ekko E, Kindred Q, Kayn Q, Master Yi Q, Briar Q and W, Zed R, by the texts' "dashes", "leaps", "vaults",
   "teleports", "pounces". Left out: Zed's W swap (a recast; the W cast's shadow dashes, not Zed), Evelynn (E dashes only
-  when empowered by camouflage, from 6; her camouflage isn't modeled), Kha'Zix R's stealth exit. Known answer: a level 9
+  when empowered by camouflage, from 6; her camouflage isn't modeled). Kha'Zix R (added 2026-12-05): leaving its 1.25 s
+  invisibility arms the rune; counted from the cast, since his next strike ends it, and recasts (evolved R) don't count.
+  Known answer: level 9, R then attacks: one proc (48.24 true before resists) on the first attack; attacks alone none.
+  Live Master+ (`duel-gaps.mjs 0 Khazix`): unchanged, RMS 9.4 equal levels, 14.3 time-weighted, since his combo's E leap
+  right after R already arms it and the rune's 10 s cooldown blocks a second proc. Known answer: a level 9
   side, A A Q A with Q a dash: one proc, on the attack after Q. Live Master+ data (`duel-gaps.mjs 0` with the ten
   dashers), 80 pairs, RMS gap 21.2 to 20.3 points; per champion (RMS before/after): Kha'Zix 14.2/11.6, Graves 8.4/7.1,
   Qiyana 11.7/10.8, Kindred 36.6/32.6, Zed 33.1/32.2, Nidalee 13.8/13.7; slightly worse where already too high: Kayn
