@@ -662,6 +662,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   at 60 x 100/(100 + armor). Left out: the health regen (0.35% max health per 5 s, also x6), and stacks built in the
   fight when off (queued). Live Master+ (`COND=stone duel-gaps.mjs 0 MonkeyKing`), RMS gap 21.3 off to 33.4 on (Rengar
   74 to 90% of fights vs 47% of games, Hecarim 79 to 90 vs 50): he already wins too many fights, so off by default.
+- Jayce's Shock Blast gated (2026-12-05, `parts` in a condition, needs E): every cannon Q goes through Acceleration Gate,
+  dealing the text's EmpoweredDamage (1.4x) instead of Damage. The gate itself isn't cast: it has no cannon key in the
+  combo (dropped after the swap), so its cast time and 16-10 s cooldown aren't counted, and a second Shock Blast inside
+  that cooldown is still gated (overstated; queued). The gate's speed boost isn't modeled. Known answer: level 6, Q3,
+  no bonus AD, 162 to 226.8, x 100/200 against 100 armor = 81 to 113.4. Live Master+ (`COND=gate duel-gaps.mjs 0 Jayce`),
+  RMS gap 12.9 off to 9.9 on (Lee 27 to 30% of fights vs 48% of games, Jarvan 31 to 36 vs 49, Talon 44 to 50 vs 43). Off
+  by default like the other toggles, though it brings him closer.
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a

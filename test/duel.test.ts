@@ -2533,3 +2533,24 @@ describe("Wukong's Stone Skin stacked (CONDITIONS)", () => {
     expect(q1(on)).toBeCloseTo(60 * 100 / (100 + off.me.armor.total + (4.5 + 5.5 * 2 / 17) * 5), 6);
   });
 });
+
+describe("Jayce's Shock Blast gated (CONDITIONS)", () => {
+  // Level 6, ranks Q3 W1 E1 R1, no items, no bonus AD: Shock Blast 162, through the gate 1.4 x 162 = 226.8.
+  const J = (conditions: string[] = []) => D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions }, data);
+  const q2 = (X: any) => E.simulate({
+    build: X.build, data, target: E.plainTarget({ hp: 100000, armor: 100, mr: 100, kind: "champion" }), ranks: X.ranks, parts: X.parts,
+    onHit: X.onHit, opening: ["Q2"], timed: X.timed, fight: { seconds: 1, attack: false, casts: X.casts }, endless: true,
+  }).hits.filter((h: any) => h.slot === "Q2").map((h: any) => h.dealt);
+
+  it("1.4x damage: 226.8 x 100/200 instead of 162 x 100/200, one hit either way", () => {
+    expect(q2(J())).toEqual([expect.closeTo(81, 6)]);
+    expect(q2(J(["gate"]))).toEqual([expect.closeTo(113.4, 6)]);
+  });
+
+  it("needs E learned and keeps the combo", () => {
+    const noE = D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 0, R: 1 }, conditions: ["gate"] }, data);
+    const plain = D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 0, R: 1 } }, data);
+    expect(q2(noE)).toEqual(q2(plain));
+    expect(J(["gate"]).opening).toEqual(J().opening);
+  });
+});

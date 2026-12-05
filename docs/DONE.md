@@ -107,3 +107,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Lillia's Dream Dust lands with every ability hit (`PROCS`: 5% max health burn and heal over 3 s, refreshes add only the time since), with tests; her RMS gap 47.4 to 33.0.
 - 2026-12-05: InvadeOrNot: Lillia's "W center hit" toggle (3x damage), with a test; her RMS gap 33.0 to 17.3 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Wukong's "Stone Skin stacked" toggle (5 more stacks of the passive's armor, from a camp), with tests; RMS gap 21.3 to 33.4 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Jayce's "Shock Blast gated" toggle (1.4x damage through Acceleration Gate), with tests; RMS gap 12.9 to 9.9 with it on, off by default.
