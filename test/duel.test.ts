@@ -762,6 +762,32 @@ describe("Lee Sin's Q1 landed from range (CONDITIONS)", () => {
   });
 });
 
+describe("Viego's Charged W (CONDITIONS)", () => {
+  const viego = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Viego"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("W opens the combo (\"E Q AA W AA\" to \"W E Q AA AA\") and stays first when orders are tried; W unlearned: nothing", () => {
+    expect(viego().opening).toEqual(["E", "Q", "A", "W", "A"]);
+    expect(viego(["chargedw"])).toMatchObject({ opening: ["W", "E", "Q", "A", "A"], combo: "W E Q AA AA", opens: ["W"], charged: { W: 1.25 } });
+    expect(viego(["chargedw"], { Q: 1, W: 0, E: 1, R: 0 })).toMatchObject({ opening: ["E", "Q", "A", "A"], opens: [], charged: {} });
+    const tried = D.orders(viego(["chargedw"]));
+    expect(tried.length).toBe(2); // E and Q traded, W kept first
+    for (const o of tried) expect(o.opening[0]).toBe("W");
+  });
+
+  it("vs Lee Sin level 3: the first W stuns 1.25 s at 0 (0.25 s off), later Ws 0.25 s", () => {
+    const stuns = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "cc" && e.key === "W");
+    const on = stuns(viego(["chargedw"])), off = stuns(viego());
+    expect(on[0]).toMatchObject({ t: 0 });
+    expect(on[0].amount).toBeCloseTo(1.25, 6);
+    expect(off[0].amount).toBeCloseTo(0.25, 6);
+    for (const e of on.slice(1)) expect(e.amount).toBeCloseTo(0.25, 6);
+    expect(on.map((e: any) => e.t)).toEqual([0, 8]); // W's 8 s cooldown: the second one uncharged
+    const first = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.find((e: any) => e.who === 1 && e.kind === "hit").t;
+    expect(first(viego(["chargedw"]))).toBeGreaterThanOrEqual(1.25); // Lee Sin acts once the stun ends
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

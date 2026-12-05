@@ -80,3 +80,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: wiki cast times for Elise's two forms and Briar E/R (`CAST_TIMES`), with a test.
 - 2026-12-05: InvadeOrNot: Lee Sin's "Q1 landed" toggle (Q1 at the start, Q2 opens the combo; engine `open`), with tests.
 - 2026-12-05: InvadeOrNot: Graves' "Full Grit" toggle (8 True Grit stacks, `BUFFS.Graves.E`), with tests; the page falls back to a listed jungler when the default isn't listed.
+- 2026-12-05: InvadeOrNot: Viego's "Charged W" toggle (W opens the combo, first stun 1.25 s; conditions `opens` and `charged`), with tests.

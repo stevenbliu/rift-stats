@@ -193,6 +193,18 @@ export function prepare(side, data) {
     lead(opening, k);
     if (shown) shown = lead(shown.split(" "), k).join(" ");
   }
+  // An ability readied out of sight (Viego's W, charged while walking in): its first cast moves to the front, and its
+  // crowd control takes the named longer length (charged) on that first cast only.
+  const opens = conditions.flatMap((c) => (c.opens ?? []).filter((k) => ranks[k] > 0 && opening.includes(k)));
+  const front = (list, k) => { list.splice(list.indexOf(k), 1); list.unshift(k); return list; };
+  for (const k of [...opens].reverse()) {
+    front(opening, k);
+    if (shown?.split(" ").includes(k)) shown = front(shown.split(" "), k).join(" ");
+  }
+  const charged = Object.fromEntries(conditions.flatMap((c) => Object.entries(c.charged ?? {})).flatMap(([k, token]) => {
+    const v = ranks[k] > 0 && abilities.find((a) => a.key === k)?.nums[token];
+    return v ? [[k, evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: ranks[k] }) * (v.x ?? 1)]] : [];
+  }));
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
   // Numbers named in GUARDS and RAMPS, read from the ability's text at its rank.
@@ -219,7 +231,7 @@ export function prepare(side, data) {
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, set, open: landed, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, set, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -302,7 +314,8 @@ export function countsAt(id, minute) {
  * learned); more: ["R", "AA"] steps added to the end of the combo with the ultimate; castTimes: { W: 0 } over CAST_TIMES (a
  * form's own cast times); landed: ["Q"] first casts landed ago seconds before (from range): each goes off at the start like
  * set, its cooldown running since ago, its recast open: the combo's first cast of it is dropped and the next (the recast)
- * moves to the front.
+ * moves to the front; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
+ * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -315,6 +328,7 @@ export const CONDITIONS = {
     { key: "evolvedr", label: "Evolved R", tip: "Evolved Void Assault: R can be recast twice instead of once, so he goes invisible three times and lands Unseen Threat (magic damage on his next attack) once more", need: "R", recasts: { R: [{ parts: [], rearm: true }] }, more: ["R", "AA"] }],
   LeeSin: [{ key: "q1", label: "Q1 landed", tip: "Opens with Sonic Wave from range: Q1 hits as the fight starts (cast 1 s before, cooldown running) and he flies in with Q2 first", need: "Q", landed: ["Q"], ago: 1 }],
   Graves: [{ key: "grit", label: "Full Grit", tip: "Fights at a camp he was clearing: 8 True Grit stacks from Quickdraw, kept up as he keeps hitting (armor and half as much magic resist per stack)", need: "E", buffs: { E0: 8 } }],
+  Viego: [{ key: "chargedw", label: "Charged W", tip: "Charges Spectral Maw out of sight and opens with it: the first W stuns for the full 1.25 s (0.25 s uncharged, as later ones in the fight)", need: "W", opens: ["W"], charged: { W: "maxstuntt" } }],
   Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
@@ -384,6 +398,7 @@ function timeline(X, Y, data, seconds) {
     if (c.key === "R" && !c.recast) events.push({ t: c.t, kind: "unguard", key, cast: true });
     else if (c.key === key) events.push({ t: c.t, kind: "guard", key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, lasts: Infinity });
   }
+  let firsts = null; // keys whose first cast has gone (charged)
   for (const c of r.casts) {
     const g = X.guards[c.key];
     if (g && !g.stance && !c.recast) events.push({ t: c.t, kind: "guard", key: c.key, cast: true, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, lasts: g.seconds ?? 0 });
@@ -394,6 +409,8 @@ function timeline(X, Y, data, seconds) {
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
+    // Charged before the fight (CONDITIONS charged): the first cast's crowd control lasts the named length.
+    if (cc && X.charged?.[c.key] > 0 && !c.recast && !(firsts ??= new Set()).has(c.key)) { firsts.add(c.key); cc.seconds = Math.min(2.5, X.charged[c.key]); }
     if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
@@ -551,7 +568,8 @@ function permutations(list) {
  */
 export function orders(X) {
   // A fight that opens with a leap from R (Rengar's camouflage, DASHES start) keeps R first: it is the leap.
-  const lead = DASHES[X.id]?.start && X.opening[0] === "R" ? "R" : null;
+  // So does one readied out of sight (a condition's opens: Viego's charged W).
+  const lead = DASHES[X.id]?.start && X.opening[0] === "R" ? "R" : X.opens?.length && X.opening[0] === X.opens[0] ? X.opens[0] : null;
   const keys = [...new Set(X.opening.filter((k) => k !== "A" && k !== lead))];
   if (FORMS.has(X.id) || keys.length < 2) return [{ opening: X.opening, swap: null }];
   return permutations(keys).map((p) => {

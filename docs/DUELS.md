@@ -762,6 +762,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Live Master+ (`COND=grit duel-gaps.mjs 0 Graves`): RMS gap 6.8 to 28.6, every pair up 14-45 points (Talon 51 to 96%,
   Lee Sin 43 to 63%); fully stacked is the best case, so it stays a toggle, off by default. Not modeled with it off:
   the 2 stacks each E toward a champion gives in the fight (no timed `give` in the duel yet; queued).
+- Viego's Charged W (2026-12-05, `opens` and `charged` in a condition): he charges Spectral Maw out of sight while
+  walking in and opens with it. The combo's first W moves to the front ("E Q AA W AA" to "W E Q AA AA") and stays first
+  when orders are tried (as Rengar's leap); that first W stuns for `MaxStunTT` (1.25 s) instead of `Stunduration`
+  (0.25 s), which every W reads otherwise, as one cast in a fight has no time to charge. Known answers (level 3, Q1 W1
+  E1 vs Lee Sin level 3, 12 s): stuns at 0 (1.25 s) and 8 (0.25 s), Lee Sin's first hit not before 1.25 s. Live Master+
+  (`COND=chargedw duel-gaps.mjs 0 Viego`): RMS gap 13.7 to 17.2, every pair up 2-10 points (Hecarim 67 to 76%, Jarvan
+  IV 49 to 59%, Lee Sin 46 to 54%); off by default. Not modeled: the charge's longer dash and self-slow, charging W in
+  the fight (cast time stays none). No page test: Viego isn't in the sample data (the toggles' rendering is tested
+  with Lee Sin's).
 
 ## Cast times (2026-12-05)
 
