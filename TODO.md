@@ -12,7 +12,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Cast times for Elise's two forms and Briar E/R** (wiki values in DUELS.md "Cast times"); done when listed with a test.
 - [ ] **More arrive-with toggles** (Lee Sin's Q1 landed from range, Q2 ready at the start); done when one more is on the page with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Kha'Zix's R stealth exit arms Sudden Impact** (not in `DASHES`); done when a test shows it armed after R.
@@ -34,6 +33,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
 - [ ] **Why Lee Sin beats Qiyana, Jayce and Graves** (66-74% of fights vs 50-52% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
+- [ ] **Briar E's charge** (up to 1 s, 35% damage reduction, heals, damage grows; now an uncharged release); done when held with a test.
+- [ ] **Cast times for Diana, Vi, Warwick, Nidalee and Kindred** (wiki infoboxes); done when listed with a test.
 - [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
 
 ### Code health

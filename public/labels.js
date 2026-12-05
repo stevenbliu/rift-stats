@@ -40,7 +40,9 @@ export const RECASTS = {
  * the files; none, 0.5 and none on the wiki), so they aren't read. Talon Q and Viego R scale with attack windup: their
  * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin: that condition's castTimes in duel.js).
  * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25. Rengar's empowered Q (none) takes
- * his Q's 0.25. Elise is left out until her two forms' keys are mapped (human Q 0.25, W 0.125, E 0.25; spider none).
+ * his Q's 0.25. Elise: human Q 0.25, W 0.125, E 0.25; spider Q (Q2) and R none (spider W and E aren't cast in duels).
+ * Briar E: charging starts with no cast time, the release takes 0.15 (the charge itself isn't modeled); R: the kick's 1 s
+ * plus the 1.25 s cast before the dash once it hits (wiki "1 • 1.25"), 2.25 in all; the flight and dash aren't counted.
  */
 export const CAST_TIMES = {
   LeeSin: { Qr: 0, W: 0, Wr: 0, Er: 0 }, // Q, E, R 0.25
@@ -56,7 +58,8 @@ export const CAST_TIMES = {
   Ekko: { E: 0, R: 0.5 }, // Q, W 0.25
   Nocturne: { W: 0, E: 0, R: 0 }, // Q 0.25
   MonkeyKing: { Q: 0, W: 0, E: 0, R: 0 },
-  Briar: { Q: 0, W: 0 }, // E, R not read on the wiki yet: 0.25
+  Briar: { Q: 0, W: 0, E: 0.15, R: 2.25 },
+  Elise: { W: 0.125, Q2: 0, R: 0 }, // Q, E 0.25 (human form)
   Rengar: { W: 0, E: 0, R: 0 }, // Q 0.25 (empowered Q none, not told apart)
 };
 

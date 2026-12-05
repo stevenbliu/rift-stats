@@ -490,7 +490,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
 | Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
 | Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
-| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn, Ekko, Nocturne, Wukong, Briar, Rengar; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those fifteen, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
+| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn, Ekko, Nocturne, Wukong, Briar, Rengar, Elise; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those sixteen, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
@@ -770,4 +770,9 @@ wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wi
   0.25 until read in full. Rengar W, E, R none; Q 0.25 and empowered Q none, but one key covers both, so Q stays 0.25
   (named assumption). Elise: human Q 0.25, W 0.125, E 0.25, R none, spider abilities none; not listed until her forms'
   keys in the combo are mapped.
-- Next: Elise (forms), Briar E and R read in full, then Diana, Vi, Warwick, Nidalee, Kindred and the rest.
+- Added 2026-12-05: Elise human Q 0.25, W 0.125, E 0.25; spider Q (Q2 in the combo) and R none; her spider W and E
+  aren't cast in duels. Briar E "None • 0.15": charging starts at once, the release takes 0.15 s; the charge (up to 1 s,
+  35% damage reduction and heals every 0.25 s, damage growing) isn't modeled, so E counts as an uncharged release. Briar R
+  "1 • 1.25": the kick's 1 s, then 1.25 s once the hemolith hits before she dashes; listed as 2.25 s (named reading),
+  flight and dash not counted (no seconds on the wiki).
+- Next: Diana, Vi, Warwick, Nidalee, Kindred and the rest; Briar E's charge.

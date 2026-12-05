@@ -1817,7 +1817,7 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(g("LeeSin").castTimes.Qr).toBe(0);
     expect(g("Talon").castTimes.E).toBe(0);
     expect(g("Graves").castTimes).toEqual({ E: 0 }); // Q, W, R not listed: 0.25 each
-    expect(g("Elise").castTimes).toEqual({}); // not listed at all
+    expect(g("Udyr").castTimes).toEqual({}); // not listed at all
     // Hecarim's opening E W AA Q AA: E and W at 0, the attack starts at once.
     const h = g("Hecarim");
     const r = E.simulate({ build: h.build, data, target: { ...h.me, kind: "champion" }, ranks: h.ranks, parts: h.parts, onHit: h.onHit, timed: h.timed, opening: h.opening, recasts: h.recasts, fight: { seconds: 3, attack: true, casts: h.casts }, endless: true, castTimes: h.castTimes });
@@ -1842,7 +1842,7 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(g("Ekko")).toEqual({ E: 0, R: 0.5 });
     expect(g("Nocturne")).toEqual({ W: 0, E: 0, R: 0 });
     expect(g("MonkeyKing")).toEqual({ Q: 0, W: 0, E: 0, R: 0 });
-    expect(g("Briar")).toEqual({ Q: 0, W: 0 });
+    expect(g("Briar")).toEqual({ Q: 0, W: 0, E: 0.15, R: 2.25 });
     expect(g("Rengar")).toEqual({ W: 0, E: 0, R: 0 });
     // Worked by hand: a 0.5 s cast (like Ekko R) then E (none) then Q: casts at 0, 0.5, 0.5.
     expect(at(E.simulate({ ...base, actions: ["W", "E", "Q"], castTimes: { W: 0.5, E: 0 } }))).toEqual([0, 0.5, 0.5]);
@@ -1853,5 +1853,17 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(kayn(["assassin"])).toBe(0);
     // Nocturne: Q (0.25) then W, E (none): 0, 0.25, 0.25.
     expect(at(E.simulate({ ...base, actions: ["Q", "W", "E"], castTimes: g("Nocturne") }))).toEqual([0, 0.25, 0.25]);
+  });
+
+  it("Elise's two forms and Briar E/R (wiki, 2026-12-05)", () => {
+    const g = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data).castTimes;
+    expect(g("Elise")).toEqual({ W: 0.125, Q2: 0, R: 0 });
+    // Worked by hand: human E (0.25), W (0.125), Q (0.25), R (none), spider Q (none): casts at 0, 0.25, 0.375, 0.625, 0.625.
+    const elise = D.prepare({ champ: read("champions/Elise"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    const r = E.simulate({ build: elise.build, data, target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: elise.ranks, parts: elise.parts, onHit: elise.onHit, timed: elise.timed, opening: ["E", "W", "Q", "R", "Q2"], recasts: elise.recasts, fight: { seconds: 0.7, attack: false, casts: elise.casts }, endless: true, castTimes: elise.castTimes });
+    expect(r.casts.map((c: any) => [c.key ?? c.slot, c.t]).slice(0, 5).map(([, t]: any) => t)).toEqual([0, 0.25, 0.375, 0.625, 0.625]);
+    // Briar: E's release 0.15 then Q (none) then R (1 + 1.25): Q at 0.15, R at 0.15, the next cast at 2.4.
+    expect(at(E.simulate({ ...base, actions: ["E", "Q", "W"], castTimes: { E: 0.15, Q: 0, W: 0 } }))).toEqual([0, 0.15, 0.15]);
+    expect(at(E.simulate({ ...base, actions: ["W", "Q"], castTimes: { W: 2.25 } }))).toEqual([0, 2.25]);
   });
 });
