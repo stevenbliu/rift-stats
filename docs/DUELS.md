@@ -887,6 +887,20 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   at 0 (59.94 off), knock-up 1.25 s at 0 (0.5 s off); "W E E AA Q AA E AA AA". Live Master+ (`COND=snowball
   duel-gaps.mjs 0 Nunu`, 8 pairs): RMS gap equal 24.3 to 13.2 (time-weighted 21.0 to 14.9): Jarvan IV, Talon, Hecarim,
   Graves now within 7 of their games; with a head start (timed) he overshoots by 8-16. Toggle off by default.
+- "Between X and Y" in one tag (2026-12-05, `partsOf` in engine.js, every champion): Sion Q and R, Vi Q and Veigar R
+  write both ends inside one damage tag ("between @Min@ and @Max@"), which was read as one part adding both (Sion's
+  rank-1 Q 120 + 1.6 AD, 238 at 73.9 AD, instead of 59.56). Now, as with "X to Y", the lower end counts and the upper
+  is offered as another part (`most`); "and" without "between" still adds up. Live Master+ (`duel-gaps.mjs 0 Sion Vi`,
+  16 pairs) RMS gap 33.4 to 23.5: Sion 44.4 to 28.9 (still wins too many: Lillia 100% of fights vs 43% of games,
+  Hecarim 86 vs 46, Qiyana 81 vs 51), Vi 15.8 to 16.0 (now loses too many: Wukong 17 vs 48, Lee Sin 24 vs 49; before,
+  she beat Sylas 80 vs 46). Uncharged Q keeps its 1.25 s knock-up (the text's low end, a 1 s charge) at the minimum
+  damage (no charge): named assumption, a 1 s charge would add a third of the way to the maximum.
+- Sion's Charged Smash (2026-12-05, `opens`, `distance` and `charged` in a condition; `charged` now also takes plain
+  seconds): he charges Q out of sight for 2 s and opens with it: full damage (`maxdamagetotal`) and a 2.25 s knock-up
+  (the text's top, written as a number); later Qs land up close (minimum, 1.25 s). Known answers (level 3, Q1, 73.9 AD,
+  vs Lee Sin level 3): 178.68 before armor on Lee's full armor (off: 59.56 after E's 25% shred), knock-up 2.25 s;
+  "Q E W AA AA W". Live Master+ (`COND=smash duel-gaps.mjs 0 Sion`, 8 pairs): RMS gap 28.9 to 39.1, since he already
+  wins too many fights; toggle off by default.
 
 ## Cast times (2026-12-05)
 

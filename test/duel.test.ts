@@ -810,6 +810,33 @@ describe("Nunu's Snowball rolled (CONDITIONS)", () => {
   });
 });
 
+describe("Sion's Charged Smash (CONDITIONS)", () => {
+  const sion = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Sion"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "Q");
+
+  it("Q opens the combo (\"E Q W AA AA W\" to \"Q E W AA AA W\") with a 2.25 s knock-up; Q unlearned: nothing", () => {
+    expect(sion()).toMatchObject({ combo: "E Q W AA AA W", opens: [], charged: {} });
+    expect(sion(["smash"])).toMatchObject({ combo: "Q E W AA AA W", opens: ["Q"], charged: { Q: 2.25 } });
+    expect(sion(["smash"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ opens: [], charged: {} });
+  });
+
+  it("vs Lee Sin level 3, Q rank 1, 73.9 AD: 59.56 up close (not min + max), 178.68 charged, before armor", () => {
+    // Min 30 + 0.4 x 73.9 = 59.56; max 90 + 1.2 x 73.9 = 178.68 (the "distance" part adds 119.12 on the first damage).
+    expect(sion().me.ad.total).toBeCloseTo(73.9, 6);
+    const off = qs(sion()), on = qs(sion(["smash"]));
+    const dealt = (log: any[], t: number) => log.filter((e) => e.kind === "hit" && e.t === t).reduce((n, e) => n + e.amount, 0);
+    const first = off.find((e: any) => e.kind === "hit");
+    const kept = 100 / (100 + lee().me.armor.total);
+    // Off, Q comes after E, whose 25% armor shred is on Lee (4 s); charged, Q goes first, on his full armor.
+    expect(first.amount).toBeCloseTo(59.56 * 100 / (100 + 0.75 * lee().me.armor.total), 6);
+    expect(dealt(on, on[0].t)).toBeCloseTo(178.68 * kept, 6);
+    expect(on.find((e: any) => e.kind === "cc").amount).toBeCloseTo(2.25, 6);
+    expect(on.filter((e: any) => e.kind === "cc").slice(1).every((e: any) => Math.abs(e.amount - 1.25) < 1e-9)).toBe(true);
+    expect(off.find((e: any) => e.kind === "cc").amount).toBeCloseTo(1.25, 6);
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

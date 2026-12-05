@@ -216,7 +216,7 @@ export function prepare(side, data) {
     if (shown?.split(" ").includes(k)) shown = front(shown.split(" "), k).join(" ");
   }
   const charged = Object.fromEntries(conditions.flatMap((c) => Object.entries(c.charged ?? {})).flatMap(([k, token]) => {
-    const v = ranks[k] > 0 && abilities.find((a) => a.key === k)?.nums[token];
+    const v = ranks[k] > 0 && (typeof token === "number" ? { e: token } : abilities.find((a) => a.key === k)?.nums[token]);
     return v ? [[k, evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: ranks[k] }) * (v.x ?? 1)]] : [];
   }));
   const pet = petOf(build, data, side.petStage);
@@ -344,7 +344,7 @@ export function countsAt(id, minute) {
  * primed: { P: 3 } attacks already counted toward that slot's every-nth parts (Double Strike stacks), at most one short of it;
  * unlocked: ["P"] parts with their own cooldown (cool in LABELS: Umbra Blades) ready at the start, not just used;
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
- * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead;
+ * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead (or this many seconds);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage.
  */
 export const CONDITIONS = {
@@ -372,6 +372,7 @@ export const CONDITIONS = {
   XinZhao: [{ key: "determination", label: "Determination ready", tip: "Comes straight from a camp with 2 attacks counted toward Determination (the count is his own, not the target's): his first attack is the third, adding 15-45% AD (by level) and healing; off, he starts from none and his 3rd attack does", primed: { P: 2 } }],
   Sejuani: [{ key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],
   Nunu: [{ key: "snowball", label: "Snowball rolled", tip: "Rolls his snowball in from afar and opens with it: the first W hits for its full damage (a third of it up close) and knocks up for 1.25 s (0.5 s up close, as later ones in the fight)", need: "W", opens: ["W"], distance: { W: 1 }, charged: { W: "maximumstunduration" } }],
+  Sion: [{ key: "smash", label: "Charged Smash", tip: "Charges Decimating Smash out of sight (2 s) and opens with it: the first Q hits for its full damage (3x and more up close) and knocks up for 2.25 s (1.25 s up close, as later ones in the fight)", need: "Q", opens: ["Q"], distance: { Q: 1 }, charged: { Q: 2.25 } }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };

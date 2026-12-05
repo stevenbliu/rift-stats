@@ -94,3 +94,5 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Diana's "Moonsilver ready" toggle (2 attacks counted from a camp, first attack cleaves; `primed`), with tests; RMS gap 16.5 to 16.9 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Sejuani's "Frost Armor" toggle (resists up at the start, lingering 3 s after her first hit taken; GUARDS `linger`, CONDITIONS `rested`), with tests; RMS gap 31.9 to 33.1 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Nunu's "Snowball rolled" toggle (W opens from afar: full damage, 1.25 s knock-up), with tests; RMS gap 24.3 to 13.2 with it on, off by default.
+- 2026-12-05: InvadeOrNot: "between X and Y" in one damage tag counts the lower end, not both (Sion Q/R, Vi Q, Veigar R), with a test; RMS gap for Sion and Vi 33.4 to 23.5.
+- 2026-12-05: InvadeOrNot: Sion's "Charged Smash" toggle (Q opens charged: full damage, 2.25 s knock-up), with tests; RMS gap 28.9 to 39.1 with it on, off by default.
