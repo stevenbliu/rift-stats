@@ -490,7 +490,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
 | Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
 | Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
-| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those four, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
+| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those ten, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
@@ -758,4 +758,10 @@ wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wi
   speed, used as 0.2), W 0.25, E and R none. Viego: Q and W none, E 0.5, R 140% of his windup (0.35 s at base).
 - Windup-based times are fixed at base attack speed (named assumption; they shorten with attack speed).
 - Effect: Lee Sin's best level-6 order against Xin Zhao went from Q R E Q to Q E R Q (W2 and E2 now free).
-- Next: the other most played junglers (Graves, Kha'Zix, Jarvan IV, Qiyana, ...), from their wiki pages.
+- Added 2026-12-05 (wiki infoboxes): Graves Q, W, R 0.25, E none. Kha'Zix Q, W 0.25, E and R none (evolving's 2 s
+  happens outside fights). Jarvan IV Q 0.4, W, E, R none (R's 0.35 s dash is travel, not cast). Qiyana Q and R 0.25,
+  W and E none; Elemental Wrath has no field, so it takes Q's 0.25. Xin Zhao Q none, W 0.5 (four slashes in the first
+  0.15 s, the thrust at the end; all counted at the cast), E none, R 0.35. Kayn Q none (0.25 s lockout not counted),
+  W 0.55 in base form (none as Shadow Assassin; named assumption: base form always), E and R none.
+- Effect: with Xin Zhao's W 0.5 and R 0.35, Lee Sin's best level-6 order against him is Q R E Q again.
+- Next: Ekko, Nocturne, Wukong, Briar, Rengar, Elise and the rest, from their wiki pages.

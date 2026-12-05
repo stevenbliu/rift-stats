@@ -38,13 +38,20 @@ export const RECASTS = {
  * Seconds each cast takes, where it isn't 0.25 (the engine's default); Qr: Q's recasts. From the wiki's "Cast time"
  * (2026-12-05): the game files' spellCastTime/mCastTime don't match it (Hecarim W 0.44, Viego E 0, Lee Sin Q2 0.25 in
  * the files; none, 0.5 and none on the wiki), so they aren't read. Talon Q and Viego R scale with attack windup: their
- * time at base attack speed (0.198 and 0.35).
+ * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin, not modeled).
+ * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25.
  */
 export const CAST_TIMES = {
   LeeSin: { Qr: 0, W: 0, Wr: 0, Er: 0 }, // Q, E, R 0.25
   Hecarim: { Q: 0, W: 0, E: 0, R: 0 },
   Talon: { Q: 0.2, E: 0, R: 0 }, // W 0.25
   Viego: { Q: 0, W: 0, E: 0.5, R: 0.35 },
+  Graves: { E: 0 }, // Q, W, R 0.25
+  Khazix: { E: 0, R: 0 }, // Q, W 0.25
+  JarvanIV: { Q: 0.4, W: 0, E: 0, R: 0 },
+  Qiyana: { W: 0, E: 0 }, // Q, R 0.25
+  XinZhao: { Q: 0, W: 0.5, E: 0, R: 0.35 },
+  Kayn: { Q: 0, W: 0.55, E: 0, R: 0 },
 };
 
 /**
