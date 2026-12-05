@@ -845,6 +845,12 @@ describe("InvadeOrNot", () => {
     ok(await open("#/invade?a=LeeSin&b=XinZhao&xa=q1,bogus&xb=q1")); // unknown or not theirs: dropped
   });
 
+  it("falls back to a listed jungler when the address and the default aren't listed (no Graves or Jarvan IV here)", async () => {
+    const page = await open("#/invade?a=XinZhao&b=Graves&u=0&c=6:0");
+    ok(page);
+    expect($(page, "#iv-b option[selected]").getAttribute("value")).toBe("Aatrox"); // the first listed by name
+  });
+
   it("switches off a condition the new one excludes (Kayn's two forms)", async () => {
     const { CONDITIONS } = await import("../public/duel.js");
     const own = CONDITIONS.LeeSin;

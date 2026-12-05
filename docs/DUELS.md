@@ -754,6 +754,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   LeeSin`): RMS gap 11.4 to 19.0, every pair up 4-12 points (Graves 61 to 71%, Viego 56 to 69%); a free opening Q is
   worth that much, so it stays a toggle, off by default. The 1 s is a round number (Q1 flies 1200 range at about
   1800/s plus its cast). Not modeled: Q2's 3 s window anywhere (a reordered combo can recast it later).
+- Graves' Full Grit (2026-12-05, `buffs: { E0: 8 }` in a condition; `BUFFS.Graves.E`, off unless set): 8 True Grit
+  stacks, each `armorperstack` armor (7-19 by E's rank) and `mrgrant` magic resist (half that), held the whole fight,
+  since any hit on a non-minion refreshes them (4 s) and he hits about every second. For a fight at a camp he was
+  clearing; walking in from afar they drop. E stays ready (his attacks cut its cooldown 0.5 s a bullet while clearing).
+  Known answers (level 3, E rank 1): +56 armor, +28 magic resist; Lee Sin's rank 1 Q1 deals 60 x 100/(100 + armor).
+  Live Master+ (`COND=grit duel-gaps.mjs 0 Graves`): RMS gap 6.8 to 28.6, every pair up 14-45 points (Talon 51 to 96%,
+  Lee Sin 43 to 63%); fully stacked is the best case, so it stays a toggle, off by default. Not modeled with it off:
+  the 2 stacks each E toward a champion gives in the fight (no timed `give` in the duel yet; queued).
 
 ## Cast times (2026-12-05)
 

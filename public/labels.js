@@ -282,6 +282,8 @@ export const BUFFS = {
   Ezreal: { P: [as("attackspeedperstack.0*100", { max: 5 })] },
   Fiora: { E: [as("aspercent*100")] },
   Garen: { W: [pas(armorMr("resistsfortooltip"))], E: [shred("shredamount*100", null, { cast: "shredduration" })] },
+  // Graves: True Grit stacks (4 s, refreshed by damaging a non-minion): off unless set (CONDITIONS in duel.js: Full Grit).
+  Graves: { E: [armorMr("armorperstack", "mrgrant", { max: 8 })] },
   Gwen: { E: [as("bonusattackspeed")] },
   Hecarim: { P: [pas({ give: { ad: "bonusad" } })] },
   Irelia: { P: [as("singlestackas", { max: 4 })] },

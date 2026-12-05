@@ -762,6 +762,27 @@ describe("Lee Sin's Q1 landed from range (CONDITIONS)", () => {
   });
 });
 
+describe("Graves' Full Grit (CONDITIONS)", () => {
+  const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
+
+  it("8 stacks at E rank 1: +56 armor (8 x 7) and +28 magic resist (8 x 3.5); E rank 3: +104 and +52; E unlearned: nothing", () => {
+    const off = graves(), on = graves(["grit"]), three = graves(["grit"], 3), none = graves(["grit"], 0);
+    expect(on.me.armor.total - off.me.armor.total).toBeCloseTo(56, 6);
+    expect(on.me.mr.total - off.me.mr.total).toBeCloseTo(28, 6);
+    expect(three.me.armor.total - graves([], 3).me.armor.total).toBeCloseTo(104, 6);
+    expect(three.me.mr.total - graves([], 3).me.mr.total).toBeCloseTo(52, 6);
+    expect(none.me.armor.total).toBeCloseTo(graves([], 0).me.armor.total, 6);
+  });
+
+  it("Lee Sin's Q1 at rank 1 hits him for 60 x 100/(100 + armor): less by the 56 armor", () => {
+    const lee = D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions: ["q1"] }, data);
+    const q1 = (Y: any) => D.duel(lee, Y, data).log.find((e: any) => e.who === 0 && e.key === "Q" && e.kind === "hit").amount;
+    const off = graves(), on = graves(["grit"]);
+    expect(q1(off)).toBeCloseTo(60 * 100 / (100 + off.me.armor.total), 6);
+    expect(q1(on)).toBeCloseTo(60 * 100 / (100 + off.me.armor.total + 56), 6);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

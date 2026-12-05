@@ -47,7 +47,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
   const byId = Object.fromEntries(Object.entries(dd.champs).map(([key, c]) => [c.id, { ...c, key }]));
   const list = JUNGLERS.filter((id) => byId[id] && ver.champions.includes(id)).sort((a, b) => (byId[a].name < byId[b].name ? -1 : 1));
   const keyToId = Object.fromEntries(list.map((id) => [byId[id].key, id]));
-  const pickOr = (v, d) => (list.includes(v) ? v : d);
+  const pickOr = (v, d) => (list.includes(v) ? v : list.includes(d) ? d : list[0]); // the default may be missing too
   const S = { a: pickOr(params.get("a"), "LeeSin"), b: pickOr(params.get("b"), "JarvanIV"), u: Math.min(3, Math.max(0, Number(params.get("u")) || 0)), cell: params.get("c") || "6:0" };
   // Conditions each side arrives with (CONDITIONS in duel.js), off unless switched on.
   const conds = (id, v) => (v ?? "").split(",").filter((k) => (CONDITIONS[id] ?? []).some((c) => c.key === k));
