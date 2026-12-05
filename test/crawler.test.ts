@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {}, lm: {}, gm: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {}, lm: {}, gm: {}, rc: {},
         km: { // one game's numbers, by keystone
           "8010|secs": [1700, 1], "8010|dmg": [10000, 1], "8010|taken": [0, 1], "8010|mitigated": [0, 1], "8010|gold": [9000, 1],
           "8010|cs": [100, 1], "8010|kills": [1, 1], "8010|deaths": [1, 1], "8010|assists": [1, 1], "8010|ally_heal": [0, 1],
@@ -468,7 +468,7 @@ describe("clear times", () => {
           { type: "LEVEL_UP", timestamp: 172_431, participantId: 2, level: 4 },
           { type: "LEVEL_UP", timestamp: 175_000, participantId: 7, level: 4 },
           { type: "CHAMPION_KILL", timestamp: 150_000, killerId: 1, victimId: 7 },
-        ] : [],
+        ] : f === 4 ? [{ type: "ITEM_PURCHASED", timestamp: 230_400, participantId: 2, itemId: 1001 }] : [],
       })),
     },
   };
@@ -557,6 +557,7 @@ describe("clear times", () => {
     expect(jungle.g).toBe(40); // timelines add no games
     expect(jungle.d.clr).toEqual({ "172|red|100": [40, 40] });
     expect(jungle.d.lm).toEqual({ 4: [172 * 40, 40] }); // level 4 at 2:52.431, rounded
+    expect(jungle.d.rc).toEqual({ 1: [230 * 40, 40] }); // back to shop at 3:50.4, rounded
     expect(jungle.d.gm).toEqual({ 1: [800 * 40, 40], 2: [1100 * 40, 40], 3: [1400 * 40, 40], 4: [1700 * 40, 40] }); // gold each minute
     expect(summary().totals.CHALLENGER.matches).toBe(40);
     expect(summary().clears["101|CHALLENGER"]).toEqual([40, 172, 172 * 40, 172, 172]);

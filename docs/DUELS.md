@@ -111,8 +111,14 @@ All from what the site already collects, per champion, role and patch, for the c
   line from 10:00 is about 500-600 a minute). The old formula, 500 + (gold per minute - 120) × minute, gave 4,100 at
   10:00 and only about 10,000 at 27:00 (real: 13,000). Less 450 for the pet. Effect on `duel-gaps.mjs 0` (48 pairs):
   RMS gap 12.5 → 12.5 with levels equal, 13.5 → 13.1 time-weighted. Empty until the crawler change is deployed.
-- **Shopping (built):** only at recalls (`RECALLS`: 3:36, 7:30, 11:00, then every 3.5 minutes), with the gold earned by
-  then. Each item in the keystone's most common order is bought through its recipe: the recorded component order for
+- **Shopping (built):** only at recalls, with the gold earned by then (`goldAt`). Recall times (2026-12-04,
+  `recallMinutes` in duel.js) are real: the crawler records each jungler's first 10 trips to the shop from timelines'
+  `ITEM_PURCHASED` events as `rc` (nth shop: [sum of seconds, games]; `recallTimes` in `src/clear.ts`, 10 more keys per
+  jungle row). Purchases before 1:30 are the starting items; purchases less than 45 s apart are one trip; a shop after
+  dying counts (the jungler still spends its gold there). A shop is used once it has 20 games. Until then the fallback
+  is the estimate `RECALLS` (3:36, 7:30, 11:00, then every 3.5 minutes), moved by as much as the last measured shop
+  before it differs from its own guess, and never earlier than the shop before. Empty until the crawler change is
+  deployed. Each item in the keystone's most common order is bought through its recipe: the recorded component order for
   the first three items, the game's recipe (`from` in items.json) otherwise, sub-components included; a half-bought item
   leaves its parts in the bag. Before the first recall a jungler has only its pet. Audit of all 46 junglers on live
   Master+ data: Lee Sin at level 6 has Long Sword and Pickaxe, Eclipse by 11; Jarvan IV Tiamat at 6, Profane Hydra by 11.

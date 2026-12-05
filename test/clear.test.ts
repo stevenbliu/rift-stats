@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type TimelineDto, GOLD_MINUTES, firstClear, firstPath, goldTimes, levelTimes, startSide } from "../src/clear";
-import { type Cell, type Clears, addClears, addGold, addLevels, fastestClear } from "../src/stats";
+import { type TimelineDto, GOLD_MINUTES, RECALL_COUNT, firstClear, firstPath, goldTimes, levelTimes, recallTimes, startSide } from "../src/clear";
+import { type Cell, type Clears, addClears, addGold, addLevels, addRecalls, fastestClear } from "../src/stats";
 
 /** One jungler (participant 2, blue team): snapshots each minute plus events. */
 function timeline(o: {
@@ -212,5 +212,40 @@ describe("goldTimes", () => {
     addGold(cell, [[1, 560], [2, 820]]);
     addGold(cell, [[1, 540]]);
     expect(cell.d.gm).toEqual({ 1: [1100, 2], 2: [820, 1] });
+  });
+});
+
+describe("recallTimes", () => {
+  const buy = (timestamp: number, participantId = 2) => ({ type: "ITEM_PURCHASED", timestamp, participantId, itemId: 1001 });
+  const t = (events: object[]): TimelineDto => ({
+    info: { participants: [{ participantId: 2, puuid: "me" }], frames: [{ timestamp: 0, participantFrames: {}, events: events as any }] },
+  });
+
+  it("counts each trip to the shop once, at its first purchase, after the starting items", () => {
+    const events = [
+      buy(5_000), buy(6_000), // starting items
+      buy(215_400), buy(218_000), buy(259_000), // first shop 3:35; 259 s is 41 s after 218 s: same trip
+      buy(200_000, 3), // someone else
+      { type: "ITEM_SOLD", timestamp: 300_000, participantId: 2, itemId: 1001 },
+      buy(470_600), // second shop 7:51 (211 s after the last purchase)
+      buy(520_000), // 49 s later: a third trip
+    ];
+    expect(recallTimes(t(events), "me")).toEqual([[1, 215], [2, 471], [3, 520]]);
+    expect(recallTimes(t(events), "someone else")).toEqual([]);
+  });
+
+  it("stops at RECALL_COUNT shops", () => {
+    const events = Array.from({ length: RECALL_COUNT + 3 }, (_, i) => buy(120_000 + i * 100_000)).reverse(); // out of order
+    const shops = recallTimes(t(events), "me");
+    expect(shops).toHaveLength(RECALL_COUNT);
+    expect(shops[0]).toEqual([1, 120]);
+    expect(shops.at(-1)).toEqual([RECALL_COUNT, 120 + (RECALL_COUNT - 1) * 100]);
+  });
+
+  it("adds up as [sum of seconds, games] per shop", () => {
+    const cell: Cell = { g: 0, w: 0, d: {} };
+    addRecalls(cell, [[1, 215], [2, 471]]);
+    addRecalls(cell, [[1, 205]]);
+    expect(cell.d.rc).toEqual({ 1: [420, 2], 2: [471, 1] });
   });
 });

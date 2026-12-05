@@ -827,6 +827,31 @@ describe("a jungler at a level", () => {
     expect(late).toMatchObject({ minute: 7.5, recall: 7.5, items: [1101, 12, 13] });
   });
 
+  it("goes back to shop at the measured recalls, falling back to RECALLS moved by the last measured one", () => {
+    expect(D.recallMinutes(null)).toEqual(D.RECALLS);
+    // Shop 1 at 4:00 (24 games), shop 2 too few games, shop 3 at 12:00, shop 9 at 30:00 (past RECALLS' end).
+    const rc = { 1: [240 * 24, 24], 2: [400 * 5, 5], 3: [720 * 20, 20], 9: [1800 * 30, 30] };
+    const r = D.recallMinutes({ rc });
+    expect(r).toHaveLength(9);
+    expect(r[0]).toBeCloseTo(4); // measured
+    expect(r[1]).toBeCloseTo(7.9); // RECALLS' 7.5 moved 0.4 later, like shop 1
+    expect(r[2]).toBeCloseTo(12); // measured
+    expect(r[3]).toBeCloseTo(15.5); // 14.5 moved 1 later, like shop 3
+    expect(r[6]).toBeCloseTo(26);
+    expect(r[7]).toBeCloseTo(29.5); // past RECALLS: its last spacing, 3.5
+    expect(r[8]).toBeCloseTo(30); // measured
+    // Never falls: a measured shop earlier than the guess before it is kept just after it.
+    const odd = D.recallMinutes({ rc: { 1: [600 * 20, 20], 2: [300 * 20, 20] } });
+    expect(odd.slice(0, 2)).toEqual([10, 10.25]);
+  });
+
+  it("buys at the measured recall before the level", () => {
+    // Level 6 at 7:30; measured shops at 3:00 and 7:00: the build is the one bought at 7:00, with the gold of 7:00.
+    const at = D.jungleBuild({ ...row, lm: { 6: [450 * 25, 25] }, rc: { 1: [180 * 20, 20], 2: [420 * 20, 20] } }, 6, { ...made, runes: data.runes });
+    expect(at.recall).toBeCloseTo(7);
+    expect(at.gold).toBe(Math.round(D.goldAt({ ...row, lm: { 6: [450 * 25, 25] } }, 7)));
+  });
+
   it("ranks Udyr's R like a basic ability: from level 1, up to 6, not forced at 6", () => {
     const udyr = read("champions/Udyr");
     expect(D.basicR(udyr)).toBe(true);

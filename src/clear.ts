@@ -161,10 +161,6 @@ export function firstPath(t: TimelineDto, puuid: string, team: number): `${PathS
   return `${start}|${ends[0]?.[1] ?? "other"}`;
 }
 
-/**
- * When a player reached each level, in whole seconds, from the timeline's LEVEL_UP events: [level, seconds] for levels
- * 2 to 18, first time each. Empty when the player isn't in the timeline.
- */
 /** The last whole minute goldTimes records. */
 export const GOLD_MINUTES = 35;
 
@@ -184,6 +180,10 @@ export function goldTimes(t: TimelineDto, puuid: string): [number, number][] {
   return [...seen].sort((a, b) => a[0] - b[0]);
 }
 
+/**
+ * When a player reached each level, in whole seconds, from the timeline's LEVEL_UP events: [level, seconds] for levels
+ * 2 to 18, first time each. Empty when the player isn't in the timeline.
+ */
 export function levelTimes(t: TimelineDto, puuid: string): [number, number][] {
   const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
   if (!id) return [];
@@ -193,4 +193,33 @@ export function levelTimes(t: TimelineDto, puuid: string): [number, number][] {
     seen.set(e.level, Math.round(e.timestamp / 1000));
   }
   return [...seen].sort((a, b) => a[0] - b[0]);
+}
+
+/** How many shops recallTimes records. */
+export const RECALL_COUNT = 10;
+/** Purchases further apart than this are separate trips to the shop. */
+const SHOP_GAP_MS = 45_000;
+
+/**
+ * When a player went back to shop, in whole seconds: [nth shop, seconds of its first purchase] for shops 1 to
+ * RECALL_COUNT, from the timeline's ITEM_PURCHASED events after SHOP_FROM_MS (earlier ones are the starting items).
+ * Purchases within SHOP_GAP_MS of the one before are the same trip; a shop after dying counts too. Empty when the
+ * player isn't in the timeline.
+ */
+export function recallTimes(t: TimelineDto, puuid: string): [number, number][] {
+  const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
+  if (!id) return [];
+  const bought = t.info.frames.flatMap((f) => f.events ?? [])
+    .filter((e) => e.type === "ITEM_PURCHASED" && e.participantId === id && e.timestamp >= SHOP_FROM_MS)
+    .map((e) => e.timestamp).sort((a, b) => a - b);
+  const shops: [number, number][] = [];
+  let last = -Infinity;
+  for (const at of bought) {
+    if (at - last > SHOP_GAP_MS) {
+      if (shops.length === RECALL_COUNT) break;
+      shops.push([shops.length + 1, Math.round(at / 1000)]);
+    }
+    last = at;
+  }
+  return shops;
 }

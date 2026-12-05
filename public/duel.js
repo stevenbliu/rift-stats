@@ -652,8 +652,28 @@ function mainPath(path, keystone) {
   }
 }
 
-/** When junglers go back to shop, in minutes: after the first clear, then every 3.5 minutes or so. A fixed estimate. */
+/** When junglers go back to shop, in minutes: after the first clear, then every 3.5 minutes or so. recallMinutes' fallback. */
 export const RECALLS = [3.6, 7.5, 11, 14.5, 18, 21.5, 25];
+
+/**
+ * When this jungler goes back to shop, in minutes: its row's rc (nth shop: [sum of seconds, games], timelines'
+ * purchases) once a shop has LEVEL_MIN_GAMES games. A shop without enough games falls back to RECALLS, moved by
+ * the last measured shop before it (or its spacing past RECALLS' end), so the list always rises.
+ */
+export function recallMinutes(row) {
+  const rc = row?.rc ?? {};
+  const real = (n) => (rc[n]?.[1] >= LEVEL_MIN_GAMES ? rc[n][0] / rc[n][1] / 60 : null);
+  const count = Math.max(RECALLS.length, ...Object.keys(rc).map(Number).filter((n) => real(n) !== null));
+  const guess = (i) => RECALLS[i] ?? RECALLS.at(-1) + (i - RECALLS.length + 1) * (RECALLS.at(-1) - RECALLS.at(-2));
+  const out = [];
+  let shift = 0;
+  for (let i = 0; i < count; i++) {
+    const r = real(i + 1);
+    if (r !== null) shift = r - guess(i);
+    out.push(Math.max(r ?? guess(i) + shift, (out.at(-1) ?? 0) + 0.25));
+  }
+  return out;
+}
 
 /**
  * What a jungler has at a level, from its role row (/api/champion): skill points, the most common rune page and shards,
@@ -681,7 +701,7 @@ export function jungleBuild(row, level, data, champ) {
   const page = top(row.pg);
   const runes = page ? page.replace("|", "-").split("-").map(Number).filter((id) => data.runes[id]) : [];
   const shards = [0, 1, 2].map((slot) => Number(top(row.sh, (k) => k.startsWith(`${slot}:`))?.split(":")[1])).filter(Boolean);
-  const recall = RECALLS.filter((r) => r <= minute + 1e-9).at(-1) ?? null;
+  const recall = recallMinutes(row).filter((r) => r <= minute + 1e-9).at(-1) ?? null;
   const gold = Math.round(recall === null ? 500 : goldAt(row, recall));
   const start = (top(row.st) ?? "").split("-").map(Number).find((id) => PETS.has(id));
   const budget = gold - (start ? data.items[start]?.gold ?? 450 : 0);

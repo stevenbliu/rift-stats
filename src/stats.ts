@@ -237,9 +237,10 @@ export type Pair = [games: number, wins: number];
  *  "ks|no" no finished boots by the end, "ks|n" games,
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
  *  lm when a jungler reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
- *  gm a jungler's gold earned by each whole minute, as minute: [sum of gold, games], see goldTimes in clear.ts. */
+ *  gm a jungler's gold earned by each whole minute, as minute: [sum of gold, games], see goldTimes in clear.ts.
+ *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts. */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc"] as const;
 /**
  * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
  * rank keeps its own, and games from before it was recorded simply aren't in it.
@@ -380,7 +381,7 @@ export function addPath(cell: Cell, path: string, win: boolean) {
 }
 
 /** Add [key, value] pairs to a detail as key: [sum, games]. */
-function addSums(cell: Cell, name: "lm" | "gm", pairs: [number, number][]) {
+function addSums(cell: Cell, name: "lm" | "gm" | "rc", pairs: [number, number][]) {
   const into = (cell.d[name] ??= {});
   for (const [key, value] of pairs) {
     const cur = (into[key] ??= [0, 0]);
@@ -393,6 +394,8 @@ function addSums(cell: Cell, name: "lm" | "gm", pairs: [number, number][]) {
 export const addLevels = (cell: Cell, times: [number, number][]) => addSums(cell, "lm", times);
 /** Add a jungler's gold by each minute: gm[minute] = [sum of gold, games]. */
 export const addGold = (cell: Cell, golds: [number, number][]) => addSums(cell, "gm", golds);
+/** Add when a jungler went back to shop: rc[nth shop] = [sum of seconds, games]. */
+export const addRecalls = (cell: Cell, times: [number, number][]) => addSums(cell, "rc", times);
 
 /** Count one clear for a champion in both saved forms. */
 export function addClear(cell: Cell, summary: Summary, champ: number, tier: string, team: number, win: boolean, c: Clear) {
