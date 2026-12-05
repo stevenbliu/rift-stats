@@ -99,3 +99,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Vi's "Charged Q" toggle (Q opens fully charged: 2.5x damage), with tests; RMS gap 16.1 to 16.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Fiddlesticks' "Crowstorm from afar" toggle (R's 1.5 s channel done out of sight, `channeled`), with tests; RMS gap 11.9 to 14.7 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Rek'Sai's Fury built in the fight (attacks and E, empowered bite at full) and a "Full Fury" toggle, with tests; RMS gap 18.3 to 13.8, 11.3 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Rek'Sai arrives burrowed (opening Q and W are Prey Seeker and Un-burrow: damage and a 1 s knock-up; `BURROWED`), and "for @X@s" read as seconds (Skarner's E and R too), with tests; RMS gap 13.8 to 11.0.

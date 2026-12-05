@@ -922,6 +922,21 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   physical before armor and the next bite is 84. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs): RMS gap 18.3 before
   to 13.8 with in-fight Fury (time-weighted 18.1 to 13.6), 11.3 with Full Fury on (10.0). Still B at every level vs
   Jarvan IV (36% of fights vs 56% of games) and Lee Sin (33 vs 48): next suspect, W's unburrow hit and knock-up.
+- Rek'Sai arrives burrowed (2026-12-05, `BURROWED` in labels.js): her combos ("Q W AA Q AA AA E AA") cast Q and W
+  before she can attack, so they are the burrowed forms: up to the first W, Q is Prey Seeker (50-170 + 25% bonus AD +
+  70% AP magic) and W is Un-burrow (30-130 + 80% AP magic, 1 s knock-up); after it Q and W are the unburrowed ones.
+  Before this W was Burrow, which deals nothing, and the opening Q was the attack-speed buff. Burrowing again mid-fight
+  isn't modeled: Burrow (no damage, can't attack) is never cast, so she surfaces once. The order search keeps Prey
+  Seeker and Un-burrow first. Fury from them (25 each) isn't counted yet: in EMPOWER `by` they would be empowered too.
+  The duration reader now takes "for @X@s" as seconds (it wanted "seconds"), which also gives Skarner's E stun 1.1 s
+  and R suppression 1.5 s (were the 1 s default) and Rek'Sai's knock-up 1 s (was the 0.5 s default for knock-ups).
+  Known answer (level 3, Q1 W1 E1, vs Lee Sin level 3, 35.02 MR): Prey Seeker 50 x 100/135.02 = 37.03 at 0,
+  Un-burrow 30 x 100/135.02 = 22.22 at 0.25 with a 1 s knock-up. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs):
+  RMS gap 13.8 to 11.0 (time-weighted 13.6 to 12.5); Jarvan IV 31 to 47% of fights (56% of games), Lee Sin 29 to 39
+  (48); now too high vs Rengar (64 vs 47) and Graves (61 vs 45).
+- Elise's Cocoon landed from range (tried 2026-12-05, not added): as a `thrown` E it stuns at 0 with the same 1.6 s and
+  only saves E's 0.25 s cast, since her combos already open with E; vs Lee Sin level 3 the fight ended the same. Not
+  worth a toggle until distance (walking in while he's stunned) is modeled.
 
 ## Cast times (2026-12-05)
 

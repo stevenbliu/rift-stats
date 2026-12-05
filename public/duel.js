@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, CAST_TIMES, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -24,7 +24,7 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
  */
 function lasting(ability, from, rank, x) {
   const after = strip(ability.text.slice(from, from + 140));
-  const d = /^[^.]*?\bfor (?:up to |between )?(?:@([^@]+)@|([\d.]+))(?: (?:to|and) (?:@[^@]+@|[\d.]+))? seconds?/i.exec(after);
+  const d = /^[^.]*?\bfor (?:up to |between )?(?:@([^@]+)@|([\d.]+))(?: (?:to|and) (?:@[^@]+@|[\d.]+))? ?s(?:econds?)?\b/i.exec(after); // "for 1 second", "for @X@s"
   const v = d?.[1] ? ability.nums[d[1].toLowerCase()] : null;
   return d ? (d[2] ? Number(d[2]) : v ? evaluate(v.e, { ...x, rank }) * (v.x ?? 1) : NaN) : NaN;
 }
@@ -154,10 +154,13 @@ export function prepare(side, data) {
     return form && other && ["Q", "W", "E"].includes(k) ? (has(`${k}2`) ? `${k}2` : null) : k;
   }).filter((k) => k !== null && k === "A" || (ranks[k] > 0 && !needs[k]?.never)) : [];
   // Steps a condition adds to the end of the combo with the ultimate (Kha'Zix's third R and the attack it arms).
+  // Arrives burrowed (BURROWED: Rek'Sai): up to the first W, the opening's Q and W are the burrowed forms (W unburrows).
+  const under = BURROWED[champ.id], up = under ? opening.indexOf("W") : -1;
+  for (let i = 0; i <= up; i++) opening[i] = under[opening[i]] ?? opening[i];
   if (text && text === post) for (const c of conditions) opening.push(...(c.more ?? []).map((k) => (k === "AA" ? "A" : k)).filter((k) => k === "A" || ranks[k] > 0));
   const castKeys = form ? ["Q", "W", "E", "Q2", "W2", "E2", "R"] : ["Q", "W", "E", "R"];
   const formOf = (k) => (!form || k === "R" ? {} : { form: k.endsWith("2") ? 1 : 0 });
-  const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
+  const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never && !(under && a.key === "W")).flatMap((a) => {
     const ammo = CHARGES[champ.id]?.[a.key], at = (v) => v[Math.min(ranks[a.key], v.length) - 1];
     const cd = ammo ? at(ammo.refresh) : a.cd?.length ? at(a.cd) : 0;
     // A condition's shorter cooldown (Kha'Zix's evolved Q on an isolated target): the percent read from the ability's text.
@@ -632,7 +635,9 @@ export function orders(X) {
   // A fight that opens with a leap from R (Rengar's camouflage, DASHES start) keeps R first: it is the leap.
   // So does one readied out of sight (a condition's opens: Viego's charged W).
   const lead = DASHES[X.id]?.start && X.opening[0] === "R" ? "R" : X.opens?.length && X.opening[0] === X.opens[0] ? X.opens[0] : null;
-  const keys = [...new Set(X.opening.filter((k) => k !== "A" && k !== lead))];
+  // Burrowed casts (BURROWED: Rek'Sai's Prey Seeker and Un-burrow) keep their places: she surfaces once.
+  const under = Object.values(BURROWED[X.id] ?? {});
+  const keys = [...new Set(X.opening.filter((k) => k !== "A" && k !== lead && !under.includes(k)))];
   if (FORMS.has(X.id) || keys.length < 2) return [{ opening: X.opening, swap: null }];
   return permutations(keys).map((p) => {
     const swap = Object.fromEntries(keys.map((k, i) => [k, p[i]]));

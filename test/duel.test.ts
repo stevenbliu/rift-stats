@@ -2355,3 +2355,36 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(at(E.simulate({ ...base, actions: ["W", "Q"], castTimes: { W: 2.25 } }))).toEqual([0, 2.25]);
   });
 });
+
+describe("Rek'Sai arrives burrowed (BURROWED)", () => {
+  const rek = (ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("the opening's Q and W up to the first W are Prey Seeker and Un-burrow; Burrow is never cast; W unlearned: all unburrowed", () => {
+    const X = rek();
+    expect(X.opening).toEqual(["Q2", "W2", "A", "Q", "A", "A", "E", "A"]);
+    expect(X.casts.map((c: any) => c.key)).toEqual(["Q", "E"]);
+    expect(rek({ Q: 1, W: 0, E: 1, R: 0 }).opening).toEqual(["Q", "A", "Q", "A", "A", "E", "A"]);
+    // The order search keeps the burrowed casts first: only Q and E trade places.
+    expect(D.orders(X).map((o: any) => o.opening.join(" "))).toEqual(["Q2 W2 A Q A A E A", "Q2 W2 A E A A Q A"]);
+  });
+
+  it("vs Lee Sin level 3 (35.02 MR): Prey Seeker 50 x 100/135.02 at 0, Un-burrow 30 x 100/135.02 at 0.25 and a 1 s knock-up", () => {
+    const Y = lee(), log = D.duel(rek(), Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0);
+    const m = 100 / (100 + Y.me.mr.total);
+    expect(Y.me.mr.total).toBeCloseTo(35.02375, 5);
+    const q2 = log.find((e: any) => e.key === "Q2"), w2 = log.find((e: any) => e.key === "W2" && e.kind === "hit");
+    expect([q2.t, w2.t]).toEqual([0, 0.25]);
+    expect(q2.amount).toBeCloseTo(50 * m, 6);
+    expect(w2.amount).toBeCloseTo(30 * m, 6);
+    expect(log.find((e: any) => e.key === "W2" && e.kind === "cc")).toMatchObject({ t: 0.25, amount: 1, word: "knocking up" });
+  });
+
+  it("\"for @X@s\" reads as seconds: Rek'Sai's knock-up 1 s, Skarner's E stun 1.1 s and R suppression 1.5 s (were the 0.5 s and 1 s defaults)", () => {
+    const of = (id: string, key: string) => { const X = D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 1 } }, data); return D.ccOf(X.abilities.find((a: any) => a.key === key), 1, { level: 6, me: X.me, target: {}, melee: true }); };
+    expect(of("RekSai", "W2")).toMatchObject({ seconds: 1, moved: true });
+    expect(of("Skarner", "E")).toMatchObject({ seconds: 1.1 });
+    expect(of("Skarner", "R")).toMatchObject({ seconds: 1.5 });
+    expect(D.ccOf({ text: "<status>Stuns</status> for 5 stacks of it.", nums: {} }, 1, {})).toMatchObject({ seconds: 1 }); // "s" must end the word
+  });
+});
