@@ -934,6 +934,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Un-burrow 30 x 100/135.02 = 22.22 at 0.25 with a 1 s knock-up. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs):
   RMS gap 13.8 to 11.0 (time-weighted 13.6 to 12.5); Jarvan IV 31 to 47% of fights (56% of games), Lee Sin 29 to 39
   (48); now too high vs Rengar (64 vs 47) and Graves (61 vs 45).
+- Rek'Sai's Fury from Prey Seeker and Un-burrow (2026-12-05, EMPOWER `feed`): casts in `feed` gain a stack like any
+  hit but are never empowered themselves (in `by` they would have been). Her burrowed openers now give 25 Fury each, so
+  with two attacks after them her first Furious Bite is already at full Fury: 50 + 3 attacks = 125, kept at 100. Known
+  answer (level 3, Q1 W1 E1, no items, vs Lee Sin level 3): toggle off, the first bite is now 84 true (was a 70
+  physical one); with W unlearned (no burrowed openers) it stays plain and the next is 84. So the Full Fury toggle now
+  changes little when W is learned. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs): RMS gap 11.0 to 10.7
+  (time-weighted 12.5 to 12.4); Rengar 64% of fights vs 47% of games and Graves 61 vs 45 are unchanged.
 - Elise's Cocoon landed from range (tried 2026-12-05, not added): as a `thrown` E it stuns at 0 with the same 1.6 s and
   only saves E's 0.25 s cast, since her combos already open with E; vs Lee Sin level 3 the fight ended the same. Not
   worth a toggle until distance (walking in while he's stunned) is modeled.

@@ -452,7 +452,7 @@ export function plainTarget(t, hpPct = 100) {
  *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack (gain, default 1), starting from start;
  *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js); attacks: stacks
- *     each attack gains too (Rek'Sai's Fury).
+ *     each attack gains too, feed: casts that gain a stack (gain) but are never empowered (Rek'Sai's Fury).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
@@ -784,6 +784,8 @@ export function simulate(s) {
     const moved = recast ? null : (s.recasts?.[slot] ?? []).filter((r) => r.moved).flatMap((r) => r.parts ?? []);
     const skip = (i) => (recast ? !!recast.spec.parts && !recast.spec.parts.includes(i) : moved.includes(i));
     const strong = !recast && s.empower?.by.includes(slot) ? empowered() : false;
+    // Casts that only feed stacks, never empowered themselves (Rek'Sai's Prey Seeker and Un-burrow: 25 Fury each).
+    if (!recast && s.empower?.feed?.includes(slot)) sim.state.empower = Math.min(s.empower.max, (sim.state.empower ?? s.empower.start ?? 0) + (s.empower.gain ?? 1));
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;

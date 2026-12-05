@@ -152,8 +152,8 @@ export const BURROWED = { RekSai: { Q: "Q2", W: "W2" } };
 export const EMPOWER = {
   Rengar: { max: "maxferocity", start: 1, by: ["Q", "W", "E"], parts: { Q: [1], W: [1], E: [1] } },
   // Fury: 25 a hit (attacks and abilities) up to 100; at 100 Furious Bite deals 120% as true damage instead (part 1).
-  // Only E's own hit and attacks count: Prey Seeker's and Un-burrow's 25 each (BURROWED) aren't counted yet.
-  RekSai: { max: 4, start: 0, by: ["E"], parts: { E: [1] }, attacks: 1 },
+  // E's own hit, attacks and the burrowed openers (BURROWED: Prey Seeker and Un-burrow, 25 each, never empowered) count.
+  RekSai: { max: 4, start: 0, by: ["E"], parts: { E: [1] }, attacks: 1, feed: ["Q2", "W2"] },
 };
 
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */

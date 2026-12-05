@@ -881,7 +881,7 @@ describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
 });
 
 describe("Rek'Sai's Fury (EMPOWER attacks) and Full Fury (CONDITIONS)", () => {
-  const rek = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
+  const rek = (conditions: string[] = [], E = 1, more: any = {}) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0, ...more }, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
   const eHits = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "E" && e.kind === "hit");
 
@@ -892,13 +892,21 @@ describe("Rek'Sai's Fury (EMPOWER attacks) and Full Fury (CONDITIONS)", () => {
   });
 
   // E rank 1 at level 3 with no items: 70 physical (no bonus AD), or 1.2 x 70 = 84 true at full Fury.
-  it("vs Lee Sin level 3: toggle on, the first bite is 84 true; off, 3 attacks (75 Fury) leave it a 70 physical bite and the next one is 84", () => {
+  it("vs Lee Sin level 3: toggle on, the first bite is 84 true; off, Prey Seeker, Un-burrow and 3 attacks (125 Fury, kept at 100) make it 84 too", () => {
     const off = eHits(rek()), on = eHits(rek(["fury"]));
+    expect(rek().empower.feed).toEqual(["Q2", "W2"]);
     expect(on[0].amount).toBeCloseTo(84, 6);
-    expect(off[0].amount).toBeLessThan(70);
+    expect(off[0].amount).toBeCloseTo(84, 6);
     expect(off[0].t).toBeCloseTo(on[0].t, 6);
+  });
+
+  // W unlearned: no burrowed openers, so only 3 attacks (75 Fury) come before the first bite: a 70 physical one; the next is 84.
+  it("W unlearned vs Lee Sin level 3: the first bite is plain (under 70 after armor) and the next one is 84 true", () => {
+    const off = eHits(rek([], 1, { W: 0 }));
+    expect(off[0].amount).toBeLessThan(70);
     expect(off[1].amount).toBeCloseTo(84, 6);
   });
+
 });
 
 describe("Graves' Full Grit (CONDITIONS)", () => {
@@ -2386,5 +2394,18 @@ describe("Rek'Sai arrives burrowed (BURROWED)", () => {
     expect(of("Skarner", "E")).toMatchObject({ seconds: 1.1 });
     expect(of("Skarner", "R")).toMatchObject({ seconds: 1.5 });
     expect(D.ccOf({ text: "<status>Stuns</status> for 5 stacks of it.", nums: {} }, 1, {})).toMatchObject({ seconds: 1 }); // "s" must end the word
+  });
+});
+
+describe("empower feed casts (EMPOWER feed)", () => {
+  const dmg = (n: number) => [{ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 }];
+  const base = { build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made, target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), onHit: {}, parts: { Q2: dmg(100), W2: dmg(50), E: dmg(20) } };
+  const run = (feed: string[]) => E.simulate({ ...base, actions: ["Q2", "W2", "E"], ranks: { Q2: 1, W2: 1, E: 1 }, empower: { max: 2, start: 0, by: ["E"], parts: { E: [0] }, feed } });
+
+  // max 2: Q2 and W2 fill it, so E (in by) is empowered; Q2 and W2 themselves never are.
+  it("feed casts gain a stack each and are never empowered themselves", () => {
+    expect(run(["Q2", "W2"]).casts.map((c: any) => !!c.empowered)).toEqual([false, false, true]);
+    // Without feed: Q2 and W2 gain nothing and E gains the 1st: none empowered.
+    expect(run([]).casts.map((c: any) => !!c.empowered)).toEqual([false, false, false]);
   });
 });

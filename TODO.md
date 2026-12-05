@@ -13,7 +13,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **More arrive-with toggles** (next: Elise's Spiderlings, needs their damage first; her Cocoon from range changes nothing yet, see DUELS.md; Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike, Xin's Determination, Diana's Moonsilver, Sejuani's Frost Armor, Nunu's rolled snowball, Sion's and Vi's charged Q, Fiddlesticks' Crowstorm from afar, Rek'Sai's Full Fury are in; Vi's, Ekko's and Skarner's every-3rd counts sit on the target or a cast); done when one more is on the page with a test.
-- [ ] **Rek'Sai's Fury from Prey Seeker and Un-burrow** (25 each, not counted: EMPOWER `by` would empower them too); done when they gain Fury with a test.
 - [ ] **Rek'Sai burrows again mid-fight** (now surfaces once; Burrow 4 s cooldown, knock-up once per 10-6 s); done when a second Un-burrow is timed with a test.
 - [ ] **Why Rek'Sai beats Rengar and Graves** (64% and 61% of fights vs 45-47% of games since she arrives burrowed); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Sion wins too many fights** (RMS gap 28.9: Lillia 100% of fights vs 43% of games, Hecarim 86 vs 46, Qiyana 81 vs 51); done when the next cause is fixed or listed in DUELS.md.
