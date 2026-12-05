@@ -17,6 +17,7 @@ const STOPS = /^(stun|knock|airborne|suppress|charm|fear|flee|taunt|asleep|sleep
 const MOVED = /^(knock|airborne|pull|drag|suppress)/i; // tenacity doesn't shorten these
 const SILENCE = /^silenc/i;
 const strip = (s) => s.replace(/<[^>]+>/g, "");
+const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
 /**
  * "for 2 seconds" or "for @Duration@ seconds" right after a tag, in seconds, or NaN. A range ("for @Min@ to @Max@
  * seconds", by charge or distance) gives its low end: casts here aren't charged and land up close.
@@ -51,7 +52,9 @@ export function ccOf(ability, rank, x, without = []) {
     if (/^\s*other\b/i.test(sentence)) continue;
     const said = lasting(ability, m.index + m[0].length, rank, x);
     const seconds = Math.min(2.5, Number.isFinite(said) && said > 0 ? said : MOVED.test(word) ? 0.5 : 1);
-    const cc = { seconds, word, moved: MOVED.test(word), silence };
+    // On one of the cast's empowered attacks ("The third Attack also Knocks Up": Xin Zhao Q), not at the cast.
+    const nth = ORDINALS.indexOf(/\b(first|second|third|fourth|fifth)\s+attack\b/i.exec(sentence)?.[1].toLowerCase()) + 1;
+    const cc = { seconds, word, moved: MOVED.test(word), silence, ...(nth && { nth }) };
     if (silence) { if (!quiet || seconds > quiet.seconds) quiet = cc; } else if (!best || seconds > best.seconds) best = cc;
   }
   return best ?? quiet;
@@ -391,7 +394,7 @@ function timeline(X, Y, data, seconds) {
   const spell = (key) => /^[QWER]/.test(key ?? ""); // a cast: silences hold it back
   for (const h of r.hits) {
     const cast = (h.kind === "ability" || h.burst) && spell(h.action);
-    events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast });
+    events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
     const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
     if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
@@ -443,7 +446,13 @@ function timeline(X, Y, data, seconds) {
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
     // Charged before the fight (CONDITIONS charged): the first cast's crowd control lasts the named length.
     if (cc && X.charged?.[c.key] > 0 && !c.recast && !(firsts ??= new Set()).has(c.key)) { firsts.add(c.key); cc.seconds = Math.min(2.5, X.charged[c.key]); }
-    if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
+    if (cc?.nth) {
+      // The nth of this cast's empowered attacks (hits of its slot that spend a charge), before its next cast;
+      // it rides the attack queue. None in time (the fight ends first): no crowd control.
+      const until = r.casts.find((d) => d.key === c.key && !d.recast && d.t > c.t)?.t ?? Infinity;
+      const ts = [...new Set(events.filter((e) => e.kind === "hit" && e.slot === c.key && e.t >= c.t && e.t < until).map((e) => e.t))];
+      if (ts.length >= cc.nth) events.push({ t: ts[cc.nth - 1], kind: "cc", key: c.key, cast: false, ...cc });
+    } else if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
   (X.vs ??= new Map()).set(Y.base ?? Y, { seconds, events: sorted });

@@ -13,8 +13,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **More arrive-with toggles** (next: Elise's Spiderlings, needs their damage first; Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike and Xin's Determination are in); done when one more is on the page with a test.
-- [ ] **Xin Zhao's Q knock-up lands at the cast** (0.29 s; in game on the third empowered attack); done when a test times it on that attack.
-- [ ] **Why Xin Zhao loses to Lee Sin** (26-29% of fights vs 51% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Xin Zhao loses to Lee Sin** (27-29% of fights vs 51% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nidalee beats Hecarim** (74% of fights vs 51% of games, every level at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nocturne beats Jayce and Hecarim** (74% and 63% of fights vs 50% and 45% of games since Umbra Blades); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.

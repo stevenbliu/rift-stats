@@ -842,6 +842,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   46% of 50, Jayce 69 to 64% of 61 come closer; Lee Sin stays far off (26 to 29% of fights vs 51% of games). Seen: Q's
   knock-up lands at the cast (0.29 s), not on the third empowered attack (queued). Toggle off by default.
 
+- Crowd control on the nth empowered attack (2026-12-05, `ccOf` `nth`): a stop whose sentence names "the first ...
+  fifth Attack" lands on that one of the cast's empowered attacks (engine hits that spend a charge carry `left`), before
+  the slot's next cast, on the attack queue; none in time, none at all. Only Xin Zhao's Q among casts ("The third Attack
+  also Knocks Up"); Sejuani's and Nautilus' passives match the words but aren't casts. Known answers (level 3, rank 1, no
+  items, vs Lee Sin level 3): Q at 0.29 s, its 15 x 100/142.64 = 10.52 hits at 1.47, 2.95, 4.42 s, knock-up 0.75 s at
+  4.42 (was 0.29). Live Master+ (`duel-gaps.mjs 0 XinZhao`): RMS gap equal 14.1 to 12.7 (time-weighted 14.5 to 12.3);
+  Lee Sin still 27-29% of fights vs 51% of games, Hecarim 61% vs 44%.
+
 - Nidalee's javelin landed (2026-12-05, `thrown: ["Q"]`, ago 1): her javelin hits as the fight starts, so the target is
   Hunted from 0 for 4 s and the combo goes on as "R W E Q" (Pounce back in the Hunted cooldown, Takedown 30% stronger).
   The javelin keeps the halfway distance unless "Long javelin" is on too. Known answers (level 6, Q3 W1 E2 R1, no items,

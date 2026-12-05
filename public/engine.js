@@ -650,7 +650,8 @@ export function simulate(s) {
       const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat || keep ? pileOf(slot, p) : pile(slot, p));
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
       else {
-        const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot });
+        // left: charges of a cast's next attacks still to come after this one (the nth attack's crowd control: duel.js)
+        const dealt = sim.deal(p.type, amount, `${slot} on attack`, "onhit", { slot, ...(p.after && !p.once && !p.cool && { left: charges.get(partKey(slot, p)) ?? 0 }) });
         if (p.drain && sim.champion) sim.heal(dealt * p.drain, slot); // a share of what it dealt, against champions (Viego's Q)
       }
     }

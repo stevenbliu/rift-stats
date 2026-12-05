@@ -978,6 +978,26 @@ describe("Xin Zhao's Determination count from a camp (primed, CONDITIONS)", () =
   });
 });
 
+describe("Xin Zhao's Q knock-up on the third empowered attack (ccOf nth)", () => {
+  const xin = () => D.prepare({ champ: read("champions/XinZhao"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("ccOf reads \"The third Attack also Knocks Up\" as the 3rd of the cast's attacks, 0.75 s", () => {
+    const X = xin();
+    expect(D.ccOf(X.abilities.find((a: any) => a.key === "Q"), 1, { level: 3, me: X.me, target: lee().me, melee: true })).toMatchObject({ word: "knocks up", seconds: 0.75, nth: 3 });
+  });
+
+  it("vs Lee Sin level 3: Q cast at 0.29 s, its empowered hits at 1.47, 2.95, 4.42 s; the knock-up at 4.42 s, not at the cast", () => {
+    const log = D.duel(xin(), lee(), data, { seconds: 8 }).log.filter((e: any) => e.who === 0);
+    const q = log.filter((e: any) => e.kind === "hit" && Math.abs(e.amount - 10.52) < 0.01).map((e: any) => e.t);
+    expect(q.slice(0, 3).map((t: number) => t.toFixed(2))).toEqual(["1.47", "2.95", "4.42"]);
+    const cc = log.filter((e: any) => e.kind === "cc" && e.key === "Q");
+    expect(cc.length).toBe(1); // the second Q (7.29 s) has no third attack before 8 s
+    expect(cc[0].t).toBeCloseTo(q[2], 6);
+    expect(cc[0].amount).toBeCloseTo(0.75, 6);
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
