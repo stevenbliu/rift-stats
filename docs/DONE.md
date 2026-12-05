@@ -78,3 +78,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: wiki cast times for Ekko, Nocturne, Wukong, Briar and Rengar (`CAST_TIMES`), with a test.
 - 2026-12-05: InvadeOrNot: Kayn's W has no cast time as the Shadow Assassin (conditions can carry `castTimes`), with a test.
 - 2026-12-05: InvadeOrNot: wiki cast times for Elise's two forms and Briar E/R (`CAST_TIMES`), with a test.
+- 2026-12-05: InvadeOrNot: Lee Sin's "Q1 landed" toggle (Q1 at the start, Q2 opens the combo; engine `open`), with tests.

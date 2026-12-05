@@ -746,6 +746,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   47, Naafiri 39); evolved Q and R together: 11.2. Evolved R lowers some pairs because the combo's last Q, still on
   cooldown, takes 0.25 s as if it were a recast before the third R (queued). Left out: the evolved stealth's length, R's
   move speed, and Sudden Impact armed by leaving stealth.
+- Lee Sin's Q1 landed (2026-12-05, `landed` in a condition, engine `open`): Q1 cast 1 s before from range goes off at
+  the start like a set trap (cooldown running since then), and Q's recast is open: the combo's first Q is dropped and
+  the next (Q2) moves to the front, since Q2's window is 3 s; the side card shows the combo so. With no combo the clock
+  casts the open recasts at 0. Known answers (level 3 mirror, rank 1, no items): Q1 42.06 (60 x 100/142.64) and Q2
+  44.26 (grown by the 5.2% Q1 took of 804.3) both at 0; the next Q1 at 9 s. Live Master+ (`COND=q1 duel-gaps.mjs 0
+  LeeSin`): RMS gap 11.4 to 19.0, every pair up 4-12 points (Graves 61 to 71%, Viego 56 to 69%); a free opening Q is
+  worth that much, so it stays a toggle, off by default. The 1 s is a round number (Q1 flies 1200 range at about
+  1800/s plus its cast). Not modeled: Q2's 3 s window anywhere (a reordered combo can recast it later).
 
 ## Cast times (2026-12-05)
 

@@ -731,6 +731,37 @@ describe("Shaco's boxes set (CONDITIONS)", () => {
   });
 });
 
+describe("Lee Sin's Q1 landed from range (CONDITIONS)", () => {
+  const lee = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }, ult?: boolean) => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks, conditions, ...(ult !== undefined && { ult }) }, data);
+
+  it("Q1 goes off at the start (cast 1 s before), its recast open; the combo drops Q1 and opens with Q2; Q unlearned: nothing", () => {
+    expect(lee(["q1"])).toMatchObject({ set: ["Q"], before: { Q: 1 }, open: ["Q"], opening: ["Q", "W", "A", "A", "E", "A", "E", "A"] });
+    expect(lee()).toMatchObject({ set: [], open: [], opening: ["W", "A", "A", "E", "A", "E", "A", "Q", "Q"] });
+    expect(lee(["q1"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], open: [] });
+    expect(lee(["q1"], { Q: 3, W: 1, E: 1, R: 1 }).opening).toEqual(["Q", "W", "R", "A", "E", "A"]); // "Q W R Q AA E AA": Q2 first
+    expect(lee(["q1"]).combo).toBe("Q W AA AA E AA E AA"); // the side card shows it so
+    expect(lee().combo).toBe("W AA AA E AA E AA Q Q");
+  });
+
+  it("level 3 mirror: Q1 42.06 and Q2 44.26 land at 0 (60 x 100/142.64 armor; Q2 grows by the 5.2% Q1 took of 804.3)", () => {
+    const Y = lee(), r = D.duel(lee(["q1"]), Y, data);
+    const q = r.log.filter((e: any) => e.who === 0 && e.key === "Q" && e.kind === "hit");
+    const q1 = 60 * 100 / (100 + Y.me.armor.total);
+    expect(Y.me.hp.total).toBeCloseTo(804.3, 6);
+    expect(q.slice(0, 2).map((e: any) => e.t)).toEqual([0, 0]);
+    expect(q[0].amount).toBeCloseTo(q1, 6);
+    expect(q[1].amount).toBeCloseTo(q1 * (1 + q1 / Y.me.hp.total), 6);
+  });
+
+  it("the next Q1 comes 9 s in (10 s cooldown, cast 1 s before); with no combo the clock casts Q2 at 0", () => {
+    const X = lee(["q1"]), target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
+    const run = (opening?: string[]) => E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening, recasts: X.recasts, before: X.before, set: X.set, open: X.open, fight: { seconds: 12, attack: false, casts: X.casts }, endless: true, castTimes: X.castTimes });
+    const qs = (r: any) => r.casts.filter((c: any) => c.key === "Q").map((c: any) => [+c.t.toFixed(2), c.recast]);
+    expect(qs(run(X.opening))).toEqual([[0, 0], [0, 1], [9, 0], [9.25, 1]]);
+    expect(qs(run())).toEqual([[0, 0], [0, 1], [9, 0], [9.25, 1]]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

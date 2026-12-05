@@ -450,6 +450,8 @@ export function plainTarget(t, hpPct = 100) {
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
+ *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
+ *     the opening's first cast of it is the recast; with no opening the clock casts the recasts at 0 (Lee Sin's Q2).
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
@@ -912,6 +914,7 @@ export function simulate(s) {
   };
   const open = ({ seconds, casts }) => {
     const seed = { last: cooling(casts), next: 0, form: 0 }, recasts = {}, waiting = new Set(Object.keys(seed.last));
+    for (const k of s.open ?? []) waiting.delete(k); // its recast is up now
     for (const a of s.opening) {
       if (sim.died !== undefined || sim.t >= seconds - 1e-9) break;
       sim.action = a;
@@ -943,6 +946,8 @@ export function simulate(s) {
   };
   // Traps set before the fight (Shaco's boxes): each goes off at the start and takes no time; before has their cooldown.
   for (const k of s.set ?? []) { sim.action = k; cast(k); sim.t = 0; }
+  // Recasts open at the start (Lee Sin's Q1 landed before the fight) with no opening to place them: cast at once.
+  if (s.fight && !s.opening) for (const k of s.open ?? []) for (const [i, spec] of (s.recasts?.[k] ?? []).entries()) if (sim.died === undefined) { sim.action = k; cast(k, null, s.fight.seconds, { spec, n: i + 1 }); }
   if (s.fight) onClock(s.fight, s.opening ? open(s.fight) : { last: cooling(s.fight.casts) });
   else for (const a of s.actions) {
     sim.action = a;

@@ -172,12 +172,26 @@ export function prepare(side, data) {
   const before = {};
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
   const set = []; // traps set before the fight (Shaco's boxes): they go off at the start, their cooldown running since ago
+  const landed = []; // first casts landed before the fight (Lee Sin's Q1): like set, and their recast is open at the start
   for (const c of conditions) {
     if (c.empower && (ranks[c.empower.by[0]] ?? 0) > 0) empower = { ...c.empower };
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
     for (const k of (c.set ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; }
+    for (const k of (c.landed ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; landed.push(k); }
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
+  }
+  // A first cast landed before the fight: the combo's first cast of it is gone, and its next one (the recast) goes first,
+  // as the recast window is short (Lee Sin's Q2: 3 s).
+  const lead = (list, k) => {
+    for (let n = 0; n < 2; n++) { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); }
+    list.unshift(k);
+    return list;
+  };
+  let shown = text ?? null; // the combo as the side card shows it
+  for (const k of landed) {
+    lead(opening, k);
+    if (shown) shown = lead(shown.split(" "), k).join(" ");
   }
   const pet = petOf(build, data, side.petStage);
   const ignite = (side.spells ?? []).includes(IGNITE.id);
@@ -205,7 +219,7 @@ export function prepare(side, data) {
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, set, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: text ?? null, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, set, open: landed, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -286,7 +300,9 @@ export function countsAt(id, minute) {
  * set: ["W", "W"] traps set ago seconds before (one per entry): each goes off when the side's clock starts, taking no time, and the
  * ability starts on cooldown as with cast; recasts: { R: [spec] } RECASTS entries added after the usual ones (that ability
  * learned); more: ["R", "AA"] steps added to the end of the combo with the ultimate; castTimes: { W: 0 } over CAST_TIMES (a
- * form's own cast times).
+ * form's own cast times); landed: ["Q"] first casts landed ago seconds before (from range): each goes off at the start like
+ * set, its cooldown running since ago, its recast open: the combo's first cast of it is dropped and the next (the recast)
+ * moves to the front.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -297,6 +313,7 @@ export const CONDITIONS = {
     { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], castTimes: { W: 0 }, tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } },
     { key: "evolvedr", label: "Evolved R", tip: "Evolved Void Assault: R can be recast twice instead of once, so he goes invisible three times and lands Unseen Threat (magic damage on his next attack) once more", need: "R", recasts: { R: [{ parts: [], rearm: true }] }, more: ["R", "AA"] }],
+  LeeSin: [{ key: "q1", label: "Q1 landed", tip: "Opens with Sonic Wave from range: Q1 hits as the fight starts (cast 1 s before, cooldown running) and he flies in with Q2 first", need: "Q", landed: ["Q"], ago: 1 }],
   Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
@@ -320,7 +337,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
