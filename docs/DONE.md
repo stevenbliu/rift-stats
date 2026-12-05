@@ -109,3 +109,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Wukong's "Stone Skin stacked" toggle (5 more stacks of the passive's armor, from a camp), with tests; RMS gap 21.3 to 33.4 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Jayce's "Shock Blast gated" toggle (1.4x damage through Acceleration Gate), with tests; RMS gap 12.9 to 9.9 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Aatrox's "Q edges hit" toggle (1.75x damage and the knock-up, `CC_IF`; off, no knock-up), with tests; RMS gap 10.5 to 6.7 off, 22.5 on, off by default.
+- 2026-12-05: InvadeOrNot: Elise's Spiderlings attack in Spider Form (`SWARMS`, from the game files: stored by her human casts, summoned by the swap, held by nothing) and a "Spiderlings stored" toggle, with tests; her RMS gap 50.1 to 38.8, 33.9 with it on, off by default.

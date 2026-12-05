@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWARMS, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -264,7 +264,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -273,6 +273,14 @@ function dragonOf(spec, abilities, ranks, x) {
   if (!a || !(ranks[spec.by] > 0)) return null;
   const v = typeof spec.health === "string" ? a.nums[spec.health] : null;
   return { ...spec, health: v ? evaluate(v.e, { ...x, rank: ranks[spec.by] }) : Number(spec.health ?? 0) };
+}
+
+/** A SWARMS entry at the side's ranks and AP: per-attack damage before resists, and whether it arrives full (CONDITIONS swarm). */
+function swarmOf(spec, ranks, me, conditions) {
+  const rank = ranks[spec?.by] ?? 0;
+  if (!spec || rank < 1) return null;
+  const at = (list) => list[Math.min(rank, list.length) - 1];
+  return { from: spec.from, by: spec.by, count: at(spec.count), amount: at(spec.damage) + spec.ap * (me.ap?.total ?? 0), type: spec.type, period: 1 / spec.rate, windup: spec.windup, full: conditions.some((c) => c.swarm) };
 }
 
 /** PROCS with seconds read from the passive's text when it names a number. */
@@ -364,7 +372,8 @@ export function countsAt(id, minute) {
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead (or this many seconds);
  * channeled: ["R"] that first cast's held-before channel (HELD before) was done out of sight: it goes off at once;
  * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
- * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage.
+ * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
+ * swarm: true the side's SWARMS pets stored to their cap before the fight (Elise's Spiderlings from a camp).
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -403,6 +412,7 @@ export const CONDITIONS = {
   MonkeyKing: [{ key: "stone", label: "Stone Skin stacked", tip: "Comes straight from a camp with 5 Stone Skin stacks (5 s each, refreshed by every hit he or his clone lands, so kept up as he fights): his passive's bonus armor is 6 times as much (4.5-10 by level, x6); off, only the base amount", buffs: { P0: 6 } }], // P0 counts the base (1) and the 5 stacks
   Jayce: [{ key: "gate", label: "Shock Blast gated", tip: "Fires every Shock Blast through Acceleration Gate (placed as he swaps, its cast and cooldown not counted): 1.4x damage (227 instead of 162 at rank 3); off, plain Shock Blasts", need: "E", parts: { Q2: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Aatrox: [{ key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } } } }],
+  Elise: [{ key: "spiderlings", label: "Spiderlings stored", tip: "Comes from a camp with all the Spiderlings her R rank holds (2, 3 at 6, 4 at 11, 5 at 16), stored by her human abilities on the monsters: her first swap to Spider Form summons them all; off, one per Q, W and E she lands on the target first (her combo's three fill up to 3)", swarm: true }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -499,6 +509,22 @@ function timeline(X, Y, data, seconds) {
       const ts = [...new Set(events.filter((e) => e.kind === "hit" && e.slot === c.key && e.t >= c.t && e.t < until).map((e) => e.t))];
       if (ts.length >= cc.nth) events.push({ t: ts[cc.nth - 1], kind: "cc", key: c.key, cast: false, ...cc });
     } else if (cc) events.push({ t: c.t + late, kind: "cc", key: c.key, cast: true, ...cc });
+  }
+  // SWARMS: each first-form cast stores a pet (up to count; all of them when it arrives full), each swap to the other form
+  // summons the stored ones and each swap back ends them. Their attacks are worked out against the plain resists.
+  if (X.swarm) {
+    const s = X.swarm, k = { physical: "armor", magic: "mr" }[s.type];
+    const amount = s.amount * (k ? mitigation(effectiveResist(target[k].total, { pen: 0, flatPen: 0 })) : 1);
+    let stored = s.full ? s.count : 0, other = false;
+    for (const c of r.casts) {
+      if (c.recast) continue;
+      if (c.key === s.by) {
+        other = !other;
+        if (other && stored > 0) events.push({ t: c.t, kind: "swarm", key: "Spiderlings", cast: true, count: stored, amount, type: s.type, period: s.period, windup: s.windup });
+        else if (!other) events.push({ t: c.t, kind: "unswarm", key: "Spiderlings", cast: true });
+        if (other) stored = 0;
+      } else if (!other && s.from.includes(c.key)) stored = Math.min(s.count, stored + 1);
+    }
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
   (X.vs ??= new Map()).set(Y.base ?? Y, { seconds, events: sorted });
@@ -600,6 +626,13 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     } else if (e.kind === "aura") {
       if (strike(n, t, e.amount, e.key, e.type)) break;
       for (let k = t + 1; k <= seconds + 1e-9; k++) dots.push({ t: k, n, amount: e.amount, key: e.key, type: e.type });
+    } else if (e.kind === "swarm") {
+      // Pets attack on their own clock: the owner's stuns don't hold them (dots), until a swap back (unswarm) ends them.
+      for (let k = t + e.windup; k <= seconds + 1e-9; k += e.period) dots.push({ t: k, n, amount: e.amount * e.count, key: e.key, type: e.type, swarm: true });
+      log.push({ t, who: n, kind: "swarm", key: e.key, amount: e.count });
+    } else if (e.kind === "unswarm") {
+      for (let i = dots.length - 1; i >= 0; i--) if (dots[i].swarm && dots[i].n === n && dots[i].t > t) dots.splice(i, 1);
+      log.push({ t, who: n, kind: "unswarm", key: e.key });
     } else if (e.kind === "ignite") {
       for (let k = 1; k <= IGNITE.ticks; k++) dots.push({ t: t + k, n, amount: e.amount / IGNITE.ticks, key: "Ignite" });
       foe.wounds = Math.max(foe.wounds, t + IGNITE.ticks);

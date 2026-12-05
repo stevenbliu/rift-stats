@@ -264,6 +264,18 @@ export const CC_IF = {
 };
 
 /**
+ * Duels only: pets a form swap summons (Elise's Spiderlings). Each cast of `from` in the first form stores one (her
+ * ability hits; every ability hits in a duel), up to `count` by the swap's rank; the swap to the other form summons them
+ * all, and they attack the target every 1/rate s (first after windup) until she swaps back. Numbers from the game
+ * files (CommunityDragon elise.bin.json, 2026-12-05): SpiderlingBaseDamage 10/20/30/40 + SpiderlingAPRatio 15% AP
+ * magic, BaseSpiderlingsStored 2/3/4/5; elisespiderling.bin.json: attack speed 0.665, attack cast time 0.346 s.
+ * Assumed: no penetration, and the other side never kills them (80+ health; nothing targets pets yet).
+ */
+export const SWARMS = {
+  Elise: { by: "R", from: ["Q", "W", "E"], count: [2, 3, 4, 5], damage: [10, 20, 30, 40], ap: 0.15, type: "magic", rate: 0.665, windup: 0.346 },
+};
+
+/**
  * Duels only: casts whose crowd control and shields land this many seconds after the cast, not with it. Ekko's W: the
  * chronosphere forms 3 s after he launches it (wiki, 2026-12-05) and he walks in to detonate it (stun and shield then).
  * A cast set before the fight (CONDITIONS set or thrown) has already waited: its effects land as the fight starts.

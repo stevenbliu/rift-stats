@@ -1025,6 +1025,47 @@ describe("Lillia's Swirlseed lobbed from range (CONDITIONS)", () => {
   });
 });
 
+describe("Elise's Spiderlings (SWARMS)", () => {
+  const elise = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }, level = 3) => D.prepare({ champ: read("champions/Elise"), level, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  const sp = (log: any[], who = 0) => log.filter((e: any) => e.who === who && e.key === "Spiderlings");
+
+  it("reads 2/3/4/5 Spiderlings and 10/20/30/40 + 15% AP by R rank, 0.665 attacks a second; Lee Sin has none", () => {
+    expect(elise().swarm).toEqual({ from: ["Q", "W", "E"], by: "R", count: 2, amount: 10, type: "magic", period: 1 / 0.665, windup: 0.346, full: false });
+    expect(elise([], { Q: 2, W: 2, E: 1, R: 1 }, 6).swarm).toMatchObject({ count: 3, amount: 20 });
+    expect(elise(["spiderlings"], { Q: 3, W: 3, E: 3, R: 2 }, 11).swarm).toMatchObject({ count: 4, amount: 30, full: true });
+    expect(lee().swarm).toBeNull();
+  });
+
+  it("vs Lee Sin level 3: E W Q store 2 (the cap), the swap summons them, 2 x 10 x 100/135.02 = 14.81 every 1.504 s from swap + 0.346, until she swaps back", () => {
+    const log = D.duel(elise(), lee(), data, { seconds: 12 }).log, s = sp(log);
+    const swarms = s.filter((e: any) => e.kind === "swarm"), back = s.find((e: any) => e.kind === "unswarm");
+    expect(swarms.map((e: any) => e.amount)).toEqual([2, 1]); // after the swap back only her Q stores one
+    const first = s.filter((e: any) => e.kind === "hit" && e.t < back.t), second = s.filter((e: any) => e.kind === "hit" && e.t > swarms[1].t);
+    expect(first.length).toBeGreaterThan(1);
+    first.forEach((e: any, j: number) => { expect(e.t).toBeCloseTo(swarms[0].t + 0.346 + j / 0.665, 6); expect(e.amount).toBeCloseTo(2 * 10 * 100 / 135.02375, 6); });
+    expect(s.filter((e: any) => e.kind === "hit" && e.t > back.t && e.t < swarms[1].t)).toEqual([]);
+    expect(second[0].amount).toBeCloseTo(10 * 100 / 135.02375, 6);
+  });
+
+  it("Spiderlings stored: level 11 (cap 4) the first swap summons 4 instead of the combo's 3; level 3 changes nothing (the combo fills 2)", () => {
+    const at11 = (c: string[]) => sp(D.duel(elise(c, { Q: 3, W: 3, E: 3, R: 2 }, 11), lee(), data, { seconds: 12 }).log).find((e: any) => e.kind === "swarm").amount;
+    expect(at11([])).toBe(3);
+    expect(at11(["spiderlings"])).toBe(4);
+    expect(sp(D.duel(elise(["spiderlings"]), lee(), data, { seconds: 12 }).log)).toEqual(sp(D.duel(elise(), lee(), data, { seconds: 12 }).log));
+  });
+
+  it("her stuns don't hold them: vs Elise starting 1 s later, the other's Cocoon stuns her across a Spiderling attack that still lands on time", () => {
+    const log = D.duel(elise(), elise(), data, { seconds: 12, head: 1 }).log;
+    const stun = log.find((e: any) => e.who === 1 && e.kind === "cc"), swarm = sp(log).find((e: any) => e.kind === "swarm");
+    const during = sp(log).filter((e: any) => e.kind === "hit" && e.t > stun.t && e.t < stun.t + stun.amount);
+    expect(during.length).toBeGreaterThan(0);
+    for (const e of during) expect(((e.t - swarm.t - 0.346) * 0.665) % 1).toBeCloseTo(0, 6);
+    expect(log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key !== "Spiderlings" && e.t > stun.t && e.t < stun.t + stun.amount)).toEqual([]);
+  });
+});
+
 describe("Lillia's Dream Dust (PROCS): every ability hit burns 5% max health and heals her", () => {
   const lillia = () => D.prepare({ champ: read("champions/Lillia"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

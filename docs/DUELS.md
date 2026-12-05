@@ -991,6 +991,17 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
 - Elise's Cocoon landed from range (tried 2026-12-05, not added): as a `thrown` E it stuns at 0 with the same 1.6 s and
   only saves E's 0.25 s cast, since her combos already open with E; vs Lee Sin level 3 the fight ended the same. Not
   worth a toggle until distance (walking in while he's stunned) is modeled.
+- Elise's Spiderlings (2026-12-05, `SWARMS` in labels.js, and the `spiderlings` toggle, off by default): before, they
+  did nothing. Game files (CommunityDragon elise.bin.json and elisespiderling.bin.json, read 2026-12-05): 10/20/30/40
+  (R rank) + 15% AP magic per attack, 0.665 attacks a second (not scaled), 0.346 s windup, up to 2/3/4/5 stored. Rule
+  used: each human Q, W and E cast stores one (her text: ability hits; every ability hits in a duel), each swap to
+  Spider Form summons all stored, and they attack until she swaps back (then they're gone). Their attacks run on their
+  own clock as damage over time: her being stunned doesn't hold them. Assumed: no penetration, and the other side never
+  kills them (80+ health; nothing targets pets yet). The toggle stores the cap before the fight; her combo's E W Q fill
+  3, so it only adds one from 11 and two from 16. Level 3 vs Lee Sin: swap at 0.94, 2 x 10 x 100/135.02 = 14.81 at
+  1.28, 2.79, 4.29, 5.79; she swaps back at 6.38 to cast Q, which stores one for the next swap (9.38). Live Master+
+  data (`duel-gaps.mjs 0 Elise`), 8 pairs: RMS gap 50.1 before, 38.8 now, 33.9 with the toggle; she still wins 6-34% of
+  fights vs 47-60% of games. Next to check: her spider form attacks (passive's magic damage and heal, off in LABELS).
 
 ## Passives that every ability applies (2026-12-05, `PROCS` in labels.js)
 
