@@ -114,3 +114,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Kha'Zix's R stealth exit arms Sudden Impact (`DASHES`), with a test; his live gaps unchanged (his E leap after R already armed it).
 - 2026-12-05: InvadeOrNot: Skarner's "Open ground" toggle (Impale with no wall: no pin damage, no stun; conditions can drop crowd control, `noCc`), with tests; his RMS gap 22.5 pinned (default), 24.0 with it on.
 - 2026-12-05: InvadeOrNot: Karthus' Requiem channels 3 s mid-fight (`HELD`) and a "Requiem from afar" toggle, with tests; his RMS gap 23.2 to 29.2, 24.0 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Taliyah's Q throws 5 rocks (2.6x one rock on one target) and alternates with the boulder on Worked Ground (1.8x, 50% less cooldown; EMPOWER `cdLess`), and a "Worked Ground" toggle (first Q the boulder), with tests; RMS gap 51.4 to 34.9, 36.0 with it on, off by default.

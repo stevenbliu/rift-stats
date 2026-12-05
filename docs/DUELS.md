@@ -1007,6 +1007,19 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   (26.9) with the toggle on. He already won too few fights (Qiyana 31% vs 55% of games, Lee Sin 27 vs 51, Kha'Zix 40
   vs 60); the channel is truer, so the gap is left for the next cause (queued). Not modeled: Requiem reaching anywhere
   (a fight's first seconds only).
+- Taliyah's Threaded Volley and Worked Ground (2026-12-05, `LABELS` Taliyah Q times 2.6, `EMPOWER` Taliyah with
+  `cdLess`, `worked` toggle with `full`, off by default). Her Q counted one rock; its text: 5 rocks, the ones after the
+  first on the same enemy 60% weaker, so 1 + 4 x 0.4 = 2.6 rocks on one target (all five assumed to land up close).
+  A cast on Worked Ground hurls the boulder instead (1.8x one rock, "@WorkedGroundCDR*100@% less Cooldown": 50%, read
+  from the text) and consumes it; rocks leave it. A duel stays in one place, so her Qs alternate rocks, boulder, rocks
+  (EMPOWER max 1: rocks gain the stack, the boulder spends it; the engine's new `cdLess` cuts an empowered cast's
+  cooldown, a plain one takes the full one). The toggle, "Worked Ground": she fights where her Q already hit (her camp),
+  so the first Q is the boulder. Known answers (level 3, Q1, no AP, vs Lee Sin level 3, 35.02 magic resist): off, rocks
+  at 0.5 for 2.6 x 55 x 100/135.02 = 105.9, boulder at 7.5 (7 s) for 1.8 x 55 = 73.3 after resists; on, boulder at 0.5,
+  rocks 3.5 s later (4.03, after an attack), then a boulder 7 s after the rocks. Live Master+ (`duel-gaps.mjs 0
+  Taliyah`, 8 pairs): RMS gap 51.4 before, 34.9 after (time-weighted 51.3 to 32.9); 36.0 (34.4) with the toggle on.
+  She still wins 6-40% of fights vs 49-55% of games (Lee Sin 6 vs 53): queued. Not modeled: the boulder's 20-40% slow
+  (slows aren't), walking off the Worked Ground mid-fight, rocks missing at range.
 - Lillia's Swirlseed lobbed (2026-12-05, `thrown` toggle, off by default): E lobbed from range as she comes in (cast 1 s
   before, 12 s cooldown running) lands as the fight starts and leaves the combo ("AA Q AA W AA E AA AA Q" to "AA Q AA W
   AA AA AA Q"; at 6 "E R W Q" to "R W Q"). Level 3 vs Lee Sin: 60 magic x 100/135.02 = 44.44 at 0 instead of 3.39 s.

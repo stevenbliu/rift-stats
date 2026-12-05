@@ -297,7 +297,12 @@ function procsOf(spec, abilities, x) {
 function empowerOf(spec, abilities, x) {
   if (!spec) return null;
   const v = typeof spec.max === "string" ? abilities.find((a) => a.slot === "P")?.nums[spec.max] : null;
-  return { ...spec, max: v ? evaluate(v.e, { ...x, rank: 1 }) * (v.x ?? 1) : Number(spec.max) };
+  // cdLess: a share named in the slot's own text (its e is the share; x only scales it for display)
+  const cdLess = spec.cdLess && Object.fromEntries(Object.entries(spec.cdLess).map(([k, t]) => {
+    const n = typeof t === "string" ? abilities.find((a) => a.slot === k)?.nums[t] : null;
+    return [k, n ? evaluate(n.e, { ...x, rank: 1 }) : Number(t)];
+  }));
+  return { ...spec, max: v ? evaluate(v.e, { ...x, rank: 1 }) * (v.x ?? 1) : Number(spec.max), ...(cdLess && { cdLess }) };
 }
 
 // ---------- Smite and the jungle pet ----------
@@ -418,6 +423,7 @@ export const CONDITIONS = {
   Chogath: [{ key: "rupture", label: "Rupture from range", tip: "Opens with Rupture from out of reach (950 range): cast 1.13 s before (0.5 s cast, 0.63 s until the ground erupts), it hits and knocks up for 1 s as the fight starts, and his combo goes on without it; off, he casts it up close and it erupts 1.13 s later", need: "Q", thrown: ["Q"], ago: 1.127 }],
   Skarner: [{ key: "open", label: "Open ground", tip: "No wall near: Impale drags the target in the open, for no damage and no stun; off, he slams them into a wall (30-150 + 120% bonus AD + 6% of his max health, stunned 1.1 s)", need: "E", parts: { E: { 0: { times: 0 } } }, noCc: ["E"] }],
   Karthus: [{ key: "requiem", label: "Requiem from afar", tip: "Channels Requiem out of sight (3 s, from fog or before walking in) and opens with it: it lands as the fight starts; off, he channels it mid-fight, standing still for 3 s", need: "R", opens: ["R"], channeled: ["R"] }],
+  Taliyah: [{ key: "worked", label: "Worked Ground", tip: "Fights where her Q already hit, at the camp she was clearing: her first Q hurls the boulder (1.8x one rock, 50% less cooldown) and her Qs go on alternating; off, her first Q throws all 5 rocks (2.6x one rock on one target) and leaves Worked Ground for the boulder", need: "Q", full: true }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

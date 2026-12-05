@@ -155,6 +155,9 @@ export const EMPOWER = {
   // Fury: 25 a hit (attacks and abilities) up to 100; at 100 Furious Bite deals 120% as true damage instead (part 1).
   // E's own hit, attacks and the burrowed openers (BURROWED: Prey Seeker and Un-burrow, 25 each, never empowered) count.
   RekSai: { max: 4, start: 0, by: ["E"], parts: { E: [1] }, attacks: 1, feed: ["Q2", "W2"] },
+  // Worked Ground: her rocks Q leaves it where it hits, her next Q there hurls the boulder instead (part 1, 1.8x one
+  // rock) with 50% less cooldown and consumes it. A duel stays in one place, so her Qs alternate rocks, boulder, rocks.
+  Taliyah: { max: 1, start: 0, by: ["Q"], parts: { Q: [1] }, cdLess: { Q: "workedgroundcdr*100" } },
 };
 
 /** Abilities ranked by R instead of their own slot, in duels: Nidalee's cougar abilities grow with Aspect of the Cougar. */
@@ -497,6 +500,8 @@ export const LABELS = {
   Sylas: { P: { 0: { ...next(1, 3), on: "instead" }, 1: off } },
   Syndra: { W: { 1: off, 2: off }, E: { 1: off }, R: { 0: { times: 3 } } },
   TahmKench: { Q: { 2: off } },
+  // Threaded Volley: 5 rocks on one target, the 4 after the first 60% weaker: 1 + 4 x 0.4 = 2.6 rocks.
+  Taliyah: { Q: { 0: { times: 2.6 } } },
   Talon: { P: { 0: once } },
   Taric: { P: { 0: next(2) } },
   Teemo: { E: { 1: once } },

@@ -453,6 +453,7 @@ export function plainTarget(t, hpPct = 100) {
  *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
  *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js); attacks: stacks
  *     each attack gains too, feed: casts that gain a stack (gain) but are never empowered (Rek'Sai's Fury).
+ *     cdLess: { Q: 0.5 } an empowered cast's cooldown is that share shorter (Taliyah's boulder).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
@@ -787,6 +788,8 @@ export function simulate(s) {
     // Casts that only feed stacks, never empowered themselves (Rek'Sai's Prey Seeker and Un-burrow: 25 Fury each).
     if (!recast && s.empower?.feed?.includes(slot)) sim.state.empower = Math.min(s.empower.max, (sim.state.empower ?? s.empower.start ?? 0) + (s.empower.gain ?? 1));
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
+    // An empowered cast with a shorter cooldown (Taliyah's boulder on Worked Ground: 50% less); a plain one, the full one.
+    if (!recast && s.empower?.cdLess?.[slot] !== undefined) cutCd[slot] = strong ? s.empower.cdLess[slot] : 0;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
     if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t;
@@ -890,6 +893,7 @@ export function simulate(s) {
   const hunted = () => !!s.mark && sim.t < (sim.state.marked ?? -1) - 1e-9;
   /** Cooldowns set by a cast on a marked target: key -> seconds, instead of cdOf. */
   const fixedCd = {};
+  const cutCd = {}; // share of the last cast's cooldown cut (empower cdLess)
   /** Stacks an ability has now (ramps). */
   const rampOf = (slot) => { const r = sim.state[`ramp${slot}`]; return r && sim.t < r.until - 1e-9 ? r.n : 0; };
   /** Ability haste for c now: asHaste adds haste per 1% bonus attack speed (Bel'Veth's Q directions). */
@@ -902,7 +906,7 @@ export function simulate(s) {
   const readyAt = (c, last) => {
     const l = last[c.key];
     if (l === undefined) return 0;
-    if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c));
+    if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c) * (1 - (cutCd[c.key] ?? 0)));
     const back = l.length < c.charges ? 0 : l[l.length - c.charges];
     // gap: seconds between two casts whatever the charges (Bel'Veth's Q between directions)
     return c.gap && last[`${c.key}@`] !== undefined ? Math.max(back, last[`${c.key}@`] + cooldown(c.gap, hasteFor(sim.me, c.key))) : back;

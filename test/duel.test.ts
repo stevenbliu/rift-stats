@@ -1176,6 +1176,45 @@ describe("Lillia's W center hit (CONDITIONS)", () => {
   });
 });
 
+describe("Taliyah's Threaded Volley and Worked Ground (LABELS, EMPOWER, CONDITIONS)", () => {
+  const tal = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Taliyah"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  // Lee Sin level 3: 35.02 magic resist, so magic damage is 100/135.02. Rank 1 rock: 55 (no AP).
+  const r = 100 / 135.02375, rocks = 55 * 2.6 * r, boulder = 55 * 1.8 * r;
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+
+  it("reads the boulder's 50% shorter cooldown from Q's text", () => {
+    expect(tal().empower).toMatchObject({ max: 1, start: 0, by: ["Q"], cdLess: { Q: 0.5 } });
+  });
+
+  it("off: the first Q is 5 rocks (1 + 4 x 40% = 2.6 x 55), the next, its 7 s cooldown later, the boulder (1.8 x 55)", () => {
+    const q = qs(tal());
+    expect(q[0]).toMatchObject({ t: 0.5 });
+    expect(q[0].amount).toBeCloseTo(rocks, 6);
+    expect(q[1].t).toBeCloseTo(7.5, 6);
+    expect(q[1].amount).toBeCloseTo(boulder, 6);
+  });
+
+  it("Worked Ground: the first Q is the boulder, back 3.5 s later as rocks; same combo; Q unlearned: nothing", () => {
+    const q = qs(tal(["worked"]));
+    expect(tal(["worked"]).combo).toBe(tal().combo);
+    expect(q[0]).toMatchObject({ t: 0.5 });
+    expect(q[0].amount).toBeCloseTo(boulder, 6);
+    expect(q[1].t).toBeGreaterThanOrEqual(4 - 1e-9);
+    expect(q[1].t).toBeLessThan(4.5);
+    expect(q[1].amount).toBeCloseTo(rocks, 6);
+    expect(tal(["worked"], { Q: 0, W: 1, E: 1, R: 0 }).empower.start).toBe(0);
+  });
+
+  it("rocks after a boulder take the full 7 s again (vs a harmless 100,000-health dummy, 30 magic resist: 100/130)", () => {
+    const dummy = D.prepare({ champ: { ...champ("Dummy", 0), stats: { ...champ("Dummy", 0).stats, hp: 100000 } }, level: 1, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
+    const q = D.duel(tal(["worked"]), dummy, data, { seconds: 20 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+    expect(q.map((e: any) => Math.round(e.amount / (55 * 100 / 130) * 10) / 10).slice(0, 3)).toEqual([1.8, 2.6, 1.8]);
+    expect(q[2].t - q[1].t).toBeGreaterThanOrEqual(7 - 1e-9);
+    expect(q[2].t - q[1].t).toBeLessThan(7.5);
+  });
+});
+
 describe("Jarvan IV's flag planted (CONDITIONS)", () => {
   const j4 = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/JarvanIV"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
