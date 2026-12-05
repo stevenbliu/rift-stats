@@ -433,6 +433,7 @@ export function plainTarget(t, hpPct = 100) {
  *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening. Form swappers: form (0 or 1) casts only
  *     in that form, and the one cast with swap switches form (back: the ability cast when it swaps back to form 0); after the opening it is cast when the current form has
  *     nothing ready and the other form has something ready (Nidalee, Jayce, Elise). Every fight starts in form 0.
+ *   channeled: ["R"] the opening's first cast of each skips its held before time (channelled out of sight).
  *   castTimes: { Q: 0, Qr: 0 } seconds each cast takes (Qr: Q's recasts), 0.25 when not listed (CAST_TIMES in labels.js).
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
@@ -939,6 +940,7 @@ export function simulate(s) {
   const open = ({ seconds, casts }) => {
     const seed = { last: cooling(casts), next: 0, form: 0 }, recasts = {}, waiting = new Set(Object.keys(seed.last));
     for (const k of s.open ?? []) waiting.delete(k); // its recast is up now
+    const unheld = new Set(s.channeled ?? []); // first casts whose channel was done before the fight
     for (const a of s.opening) {
       if (sim.died !== undefined || sim.t >= seconds - 1e-9) break;
       sim.action = a;
@@ -963,7 +965,8 @@ export function simulate(s) {
       if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
       const key = c?.swap && seed.form && c.back ? c.back : a; // swapping back: the other form's R (Jayce's Mercury Hammer)
       if (c?.swap) seed.form = 1 - seed.form;
-      cast(key, c?.held, seconds); gain(a);
+      const held = unheld.delete(a) && c?.held?.before ? { ...c.held, before: 0 } : c?.held;
+      cast(key, held, seconds); gain(a);
       if (s.swings?.includes(a)) seed.next = Math.min(seed.next, sim.t);
     }
     return seed;

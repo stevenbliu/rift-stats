@@ -861,6 +861,25 @@ describe("Vi's Charged Q (CONDITIONS)", () => {
   });
 });
 
+describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
+  const fiddle = (conditions: string[] = [], R = 1) => D.prepare({ champ: read("champions/Fiddlesticks"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 1 } }, data);
+  const rHits = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "R" && e.kind === "hit");
+
+  it("R opens his combo either way; R unlearned: nothing channeled", () => {
+    expect(fiddle()).toMatchObject({ combo: "R Q W E AA", channeled: [] });
+    expect(fiddle(["crowstorm"])).toMatchObject({ combo: "R Q W E AA", channeled: ["R"] });
+    expect(fiddle(["crowstorm"], 0)).toMatchObject({ channeled: [] });
+  });
+
+  it("vs Lee Sin level 6: the crows' first hit comes 1.5 s (the channel) sooner, the same damage", () => {
+    const off = rHits(fiddle()), on = rHits(fiddle(["crowstorm"]));
+    expect(off.length).toBeGreaterThan(0);
+    expect(off[0].t - on[0].t).toBeCloseTo(1.5, 6);
+    expect(on[0].amount).toBeCloseTo(off[0].amount, 6);
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

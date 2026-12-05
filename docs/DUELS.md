@@ -907,6 +907,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Sin level 3): 100 before armor (40 off). Live Master+ (`COND=vault duel-gaps.mjs 0 Vi`, 8 pairs): RMS gap 16.1 to
   16.2 (time-weighted 16.4 to 17.3): Wukong 17 to 23% of fights (48% of games), Lee Sin 24 to 30 (49), Viego 34 to 40
   (49), but Sylas 61 to 73 (46), Talon 44 to 57 (43), Qiyana 41 to 53 (41). Toggle off by default.
+- Fiddlesticks' Crowstorm from afar (2026-12-05, `opens` and a new `channeled`): he channels R out of sight (1.5 s,
+  `channeltime`, the HELD `before`) and blinks in with it, so the opening R's channel is skipped and the crows start as
+  the fight does; later casts (none within a duel: 80-140 s cooldown) still channel. Known answer (level 6, R1, vs Lee
+  Sin level 6): the crows' first hit 1.5 s sooner, the same damage. Live Master+ (`COND=crowstorm duel-gaps.mjs 0
+  Fiddlesticks`, 8 pairs): RMS gap 11.9 to 14.7 (time-weighted 17.5 to 20.9): Jarvan IV 54 to 61% of fights (40% of
+  games), Hecarim 57 to 66 (45), Lee Sin 46 to 53 (47). He already wins at 6+ at an even start; toggle off by default.
 
 ## Cast times (2026-12-05)
 

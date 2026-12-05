@@ -210,6 +210,8 @@ export function prepare(side, data) {
   // An ability readied out of sight (Viego's W, charged while walking in): its first cast moves to the front, and its
   // crowd control takes the named longer length (charged) on that first cast only.
   const opens = conditions.flatMap((c) => (c.opens ?? []).filter((k) => ranks[k] > 0 && opening.includes(k)));
+  // A channel done out of sight (Fiddlesticks' Crowstorm from a bush): the first cast skips its held-before time.
+  const channeled = conditions.flatMap((c) => (c.channeled ?? []).filter((k) => ranks[k] > 0 && opening.includes(k)));
   const front = (list, k) => { list.splice(list.indexOf(k), 1); list.unshift(k); return list; };
   for (const k of [...opens].reverse()) {
     front(opening, k);
@@ -256,7 +258,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -345,6 +347,7 @@ export function countsAt(id, minute) {
  * unlocked: ["P"] parts with their own cooldown (cool in LABELS: Umbra Blades) ready at the start, not just used;
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead (or this many seconds);
+ * channeled: ["R"] that first cast's held-before channel (HELD before) was done out of sight: it goes off at once;
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage.
  */
 export const CONDITIONS = {
@@ -373,6 +376,7 @@ export const CONDITIONS = {
   Sejuani: [{ key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],
   Nunu: [{ key: "snowball", label: "Snowball rolled", tip: "Rolls his snowball in from afar and opens with it: the first W hits for its full damage (a third of it up close) and knocks up for 1.25 s (0.5 s up close, as later ones in the fight)", need: "W", opens: ["W"], distance: { W: 1 }, charged: { W: "maximumstunduration" } }],
   Sion: [{ key: "smash", label: "Charged Smash", tip: "Charges Decimating Smash out of sight (2 s) and opens with it: the first Q hits for its full damage (3x and more up close) and knocks up for 2.25 s (1.25 s up close, as later ones in the fight)", need: "Q", opens: ["Q"], distance: { Q: 1 }, charged: { Q: 2.25 } }],
+  Fiddlesticks: [{ key: "crowstorm", label: "Crowstorm from afar", tip: "Channels Crowstorm out of sight (1.5 s, from a bush or over a wall) and blinks in with it: the crows start as the fight does; off, he channels it in front of the target", need: "R", opens: ["R"], channeled: ["R"] }],
   Vi: [{ key: "vault", label: "Charged Q", tip: "Charges Vault Breaker on the way in (1.25 s) and opens with it: the first Q hits for its full damage (2.5x the uncharged punch); later ones in the fight are released at once", need: "Q", opens: ["Q"], distance: { Q: 1 } }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
@@ -395,7 +399,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
