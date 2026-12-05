@@ -39,7 +39,8 @@ export const RECASTS = {
  * (2026-12-05): the game files' spellCastTime/mCastTime don't match it (Hecarim W 0.44, Viego E 0, Lee Sin Q2 0.25 in
  * the files; none, 0.5 and none on the wiki), so they aren't read. Talon Q and Viego R scale with attack windup: their
  * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin, not modeled).
- * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25.
+ * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25. Rengar's empowered Q (none) takes
+ * his Q's 0.25. Elise is left out until her two forms' keys are mapped (human Q 0.25, W 0.125, E 0.25; spider none).
  */
 export const CAST_TIMES = {
   LeeSin: { Qr: 0, W: 0, Wr: 0, Er: 0 }, // Q, E, R 0.25
@@ -52,6 +53,11 @@ export const CAST_TIMES = {
   Qiyana: { W: 0, E: 0 }, // Q, R 0.25
   XinZhao: { Q: 0, W: 0.5, E: 0, R: 0.35 },
   Kayn: { Q: 0, W: 0.55, E: 0, R: 0 },
+  Ekko: { E: 0, R: 0.5 }, // Q, W 0.25
+  Nocturne: { W: 0, E: 0, R: 0 }, // Q 0.25
+  MonkeyKing: { Q: 0, W: 0, E: 0, R: 0 },
+  Briar: { Q: 0, W: 0 }, // E, R not read on the wiki yet: 0.25
+  Rengar: { W: 0, E: 0, R: 0 }, // Q 0.25 (empowered Q none, not told apart)
 };
 
 /**

@@ -490,7 +490,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
 | Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
 | Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
-| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those ten, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
+| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn, Ekko, Nocturne, Wukong, Briar, Rengar; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those fifteen, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
@@ -764,4 +764,10 @@ wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wi
   0.15 s, the thrust at the end; all counted at the cast), E none, R 0.35. Kayn Q none (0.25 s lockout not counted),
   W 0.55 in base form (none as Shadow Assassin; named assumption: base form always), E and R none.
 - Effect: with Xin Zhao's W 0.5 and R 0.35, Lee Sin's best level-6 order against him is Q R E Q again.
-- Next: Ekko, Nocturne, Wukong, Briar, Rengar, Elise and the rest, from their wiki pages.
+- Added 2026-12-05 (wiki infoboxes): Ekko Q, W 0.25, E none, R 0.5 (stasis from the start; the E attack is an attack).
+  Nocturne Q 0.25, W, E, R (and the R dash) none. Wukong all none (Q's 0.2 windup belongs to the empowered attack).
+  Briar Q, W (and Snack Attack) none; E and R only seen in a cut-off summary ("None • 0.15", "1 • 1.25"), left at
+  0.25 until read in full. Rengar W, E, R none; Q 0.25 and empowered Q none, but one key covers both, so Q stays 0.25
+  (named assumption). Elise: human Q 0.25, W 0.125, E 0.25, R none, spider abilities none; not listed until her forms'
+  keys in the combo are mapped.
+- Next: Elise (forms), Briar E and R read in full, then Diana, Vi, Warwick, Nidalee, Kindred and the rest.

@@ -75,3 +75,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: every hand-picked number listed in DUELS.md ("Hand-picked numbers") with its kind and the real source that replaces it; real cast times queued next.
 - 2026-12-05: InvadeOrNot: real cast times for Lee Sin, Hecarim, Talon and Viego (`CAST_TIMES`, wiki; the game files' fields don't match it); recasts timed on their own.
 - 2026-12-05: InvadeOrNot: wiki cast times for Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao and Kayn (`CAST_TIMES`), with a test.
+- 2026-12-05: InvadeOrNot: wiki cast times for Ekko, Nocturne, Wukong, Briar and Rengar (`CAST_TIMES`), with a test.

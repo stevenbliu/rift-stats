@@ -1817,7 +1817,7 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(g("LeeSin").castTimes.Qr).toBe(0);
     expect(g("Talon").castTimes.E).toBe(0);
     expect(g("Graves").castTimes).toEqual({ E: 0 }); // Q, W, R not listed: 0.25 each
-    expect(g("Ekko").castTimes).toEqual({}); // not listed at all
+    expect(g("Elise").castTimes).toEqual({}); // not listed at all
     // Hecarim's opening E W AA Q AA: E and W at 0, the attack starts at once.
     const h = g("Hecarim");
     const r = E.simulate({ build: h.build, data, target: { ...h.me, kind: "champion" }, ranks: h.ranks, parts: h.parts, onHit: h.onHit, timed: h.timed, opening: h.opening, recasts: h.recasts, fight: { seconds: 3, attack: true, casts: h.casts }, endless: true, castTimes: h.castTimes });
@@ -1835,5 +1835,18 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(g("Qiyana")).toEqual({ W: 0, E: 0 });
     // Worked by hand: Q (0.4) then E (none) then W (none): casts at 0, 0.4, 0.4.
     expect(at(E.simulate({ ...base, actions: ["Q", "E", "W"], castTimes: g("JarvanIV") }))).toEqual([0, 0.4, 0.4]);
+  });
+
+  it("five more from the wiki (2026-12-05): Ekko R 0.5, Nocturne and Wukong instant, Briar Q W and Rengar W E R none", () => {
+    const g = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data).castTimes;
+    expect(g("Ekko")).toEqual({ E: 0, R: 0.5 });
+    expect(g("Nocturne")).toEqual({ W: 0, E: 0, R: 0 });
+    expect(g("MonkeyKing")).toEqual({ Q: 0, W: 0, E: 0, R: 0 });
+    expect(g("Briar")).toEqual({ Q: 0, W: 0 });
+    expect(g("Rengar")).toEqual({ W: 0, E: 0, R: 0 });
+    // Worked by hand: a 0.5 s cast (like Ekko R) then E (none) then Q: casts at 0, 0.5, 0.5.
+    expect(at(E.simulate({ ...base, actions: ["W", "E", "Q"], castTimes: { W: 0.5, E: 0 } }))).toEqual([0, 0.5, 0.5]);
+    // Nocturne: Q (0.25) then W, E (none): 0, 0.25, 0.25.
+    expect(at(E.simulate({ ...base, actions: ["Q", "W", "E"], castTimes: g("Nocturne") }))).toEqual([0, 0.25, 0.25]);
   });
 });
