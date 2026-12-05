@@ -96,3 +96,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Nunu's "Snowball rolled" toggle (W opens from afar: full damage, 1.25 s knock-up), with tests; RMS gap 24.3 to 13.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: "between X and Y" in one damage tag counts the lower end, not both (Sion Q/R, Vi Q, Veigar R), with a test; RMS gap for Sion and Vi 33.4 to 23.5.
 - 2026-12-05: InvadeOrNot: Sion's "Charged Smash" toggle (Q opens charged: full damage, 2.25 s knock-up), with tests; RMS gap 28.9 to 39.1 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Vi's "Charged Q" toggle (Q opens fully charged: 2.5x damage), with tests; RMS gap 16.1 to 16.2 with it on, off by default.

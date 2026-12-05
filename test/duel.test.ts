@@ -837,6 +837,30 @@ describe("Sion's Charged Smash (CONDITIONS)", () => {
   });
 });
 
+describe("Vi's Charged Q (CONDITIONS)", () => {
+  const vi = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Vi"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "Q");
+
+  it("Q opens (it already does: \"Q AA E AA E AA\"); Q unlearned: nothing", () => {
+    expect(vi()).toMatchObject({ combo: "Q AA E AA E AA", opens: [] });
+    expect(vi(["vault"])).toMatchObject({ combo: "Q AA E AA E AA", opens: ["Q"] });
+    expect(vi(["vault"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ opens: [] });
+  });
+
+  it("vs Lee Sin level 3, Q rank 1, no bonus AD: 40 uncharged, 100 charged (2.5x), before armor; knock-back 0.5 s either way", () => {
+    // Min 40 + 0.6 x 0 bonus AD = 40; max 2.5 x 40 = 100 (the "distance" part adds 60 on the first damage).
+    expect(vi().me.ad.bonus).toBeCloseTo(0, 9);
+    const kept = 100 / (100 + lee().me.armor.total);
+    const dealt = (log: any[], t: number) => log.filter((e) => e.kind === "hit" && e.t === t).reduce((n, e) => n + e.amount, 0);
+    const off = qs(vi()), on = qs(vi(["vault"]));
+    expect(dealt(off, off[0].t)).toBeCloseTo(40 * kept, 6);
+    expect(dealt(on, on[0].t)).toBeCloseTo(100 * kept, 6);
+    expect(on.find((e: any) => e.kind === "cc").amount).toBeCloseTo(0.5, 6);
+    expect(off.find((e: any) => e.kind === "cc").amount).toBeCloseTo(0.5, 6);
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

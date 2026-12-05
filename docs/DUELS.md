@@ -901,6 +901,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   vs Lee Sin level 3): 178.68 before armor on Lee's full armor (off: 59.56 after E's 25% shred), knock-up 2.25 s;
   "Q E W AA AA W". Live Master+ (`COND=smash duel-gaps.mjs 0 Sion`, 8 pairs): RMS gap 28.9 to 39.1, since he already
   wins too many fights; toggle off by default.
+- Vi's Charged Q (2026-12-05, `opens` and `distance`): she charges Vault Breaker on the way in (1.25 s) and opens with
+  it at full damage (`maxdamagetooltip`, 2.5x the minimum); later Qs are released at once (minimum). The knock-back
+  stays 0.5 s (the text gives no length; charge changes only distance). Known answers (level 3, Q1, no bonus AD, vs Lee
+  Sin level 3): 100 before armor (40 off). Live Master+ (`COND=vault duel-gaps.mjs 0 Vi`, 8 pairs): RMS gap 16.1 to
+  16.2 (time-weighted 16.4 to 17.3): Wukong 17 to 23% of fights (48% of games), Lee Sin 24 to 30 (49), Viego 34 to 40
+  (49), but Sylas 61 to 73 (46), Talon 44 to 57 (43), Qiyana 41 to 53 (41). Toggle off by default.
 
 ## Cast times (2026-12-05)
 
