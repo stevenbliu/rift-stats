@@ -785,6 +785,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   rank 1, vs Lee Sin level 3): 97.5 x 100/142.64 per Q, no Q heal. Live Master+ (`duel-gaps.mjs 0 Talon`): RMS gap 16.0
   to 13.4; with Rake thrown 13.2 to 8.9 (Lee Sin 30 to 36% of 49, Jarvan IV 31 to 36% of 50, Qiyana 43 to 47% of 54).
   A Q from range (the opener) would deal the leap's damage; not modeled, as no combo opens with it.
+- Qiyana's Q from range (2026-12-05, `thrown` in a condition): her enchanted Q has the longer range, so she can open
+  with it. It goes off at the start like Talon's Rake (cast 1 s before, cooldown running) and the combo's first Q is
+  dropped ("E Q W AA Q" to "E W AA Q"; with R "E R AA W Q"). W still makes Q ready again, so she casts as many Qs; what
+  changes is timing: the refreshed Q comes at 0.25 instead of 0.5 and her next round at 7 s instead of 7.25. Known
+  answers (level 3, rank 1, no items, vs Lee Sin level 3, 42.64 armor): 49.08 (70 x 100/142.64) at 0. Chosen over an
+  element toggle: Ice's root stops nothing when both start in range, and R already uses its longest stun (1 s), so
+  neither would move a result. Live Master+ (`COND=qthrown duel-gaps.mjs 0 Qiyana`): RMS gap 10.5 to 13.5 (Lee Sin
+  36 to 46% of 49, Hecarim 53 to 64% of 47, Talon 64 to 69% of 46); off by default. The 1 s is a round number.
 
 ## Cast times (2026-12-05)
 

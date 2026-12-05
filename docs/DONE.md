@@ -83,3 +83,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Viego's "Charged W" toggle (W opens the combo, first stun 1.25 s; conditions `opens` and `charged`), with tests.
 - 2026-12-05: InvadeOrNot: Talon's "Rake thrown" toggle (W at the start, dropped from the combo; conditions `thrown`), with tests; RMS gap 16.0 to 13.2.
 - 2026-12-05: InvadeOrNot: Talon's Q crits in melee in duels and heals only on a kill (`SET_UP.Talon`), with a test; RMS gap 16.0 to 13.4 (8.9 with Rake thrown).
+- 2026-12-05: InvadeOrNot: Qiyana's "Q from range" toggle (enchanted Q at the start, dropped from the combo; conditions `thrown`), with tests; RMS gap 10.5 to 13.5 with it on, off by default.

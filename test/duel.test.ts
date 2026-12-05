@@ -834,6 +834,30 @@ describe("Talon's Rake thrown from range (CONDITIONS)", () => {
   });
 });
 
+describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
+  const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("Q goes off at the start (cast 1 s before) and the combo drops its first Q (\"E Q W AA Q\" to \"E W AA Q\"); Q unlearned: nothing", () => {
+    expect(qiyana()).toMatchObject({ set: [], before: {}, combo: "E Q W AA Q" });
+    expect(qiyana(["qthrown"])).toMatchObject({ set: ["Q"], before: { Q: 1 }, open: [], opening: ["E", "W", "A", "Q"], combo: "E W AA Q" });
+    expect(qiyana(["qthrown"], { Q: 3, W: 1, E: 1, R: 1 })).toMatchObject({ opening: ["E", "R", "A", "W", "Q"], combo: "E R AA W Q" });
+    expect(qiyana(["qthrown"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], before: {} });
+  });
+
+  it("vs Lee Sin level 3: Q hits 49.08 at 0 (70 x 100/142.64, no bonus AD), the refreshed Q and the next round 0.25 s sooner", () => {
+    const Y = lee(), hits = (X: any) => D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+    const on = hits(qiyana(["qthrown"])), off = hits(qiyana());
+    const q = 70 * 100 / (100 + Y.me.armor.total);
+    expect(Y.me.armor.total).toBeCloseTo(42.6375, 6);
+    expect(on[0].t).toBe(0);
+    expect(on[0].amount).toBeCloseTo(q, 6);
+    const rounds = (list: any[]) => [...new Set(list.map((e: any) => +e.t.toFixed(2)))];
+    expect(rounds(on)).toEqual([0, 0.25, 7]); // set Q, W's refresh, then 7 s after the refreshed cast
+    expect(rounds(off)).toEqual([0, 0.5, 7.25]);
+  });
+});
+
 describe("Talon's Q in melee range (SET_UP)", () => {
   it("vs Lee Sin level 3: rank 1 crits for 97.5 (65 x 1.5) x 100/142.64, not the leap's 65; no heal without a kill", () => {
     const X = D.prepare({ champ: read("champions/Talon"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
