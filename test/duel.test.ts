@@ -2640,6 +2640,36 @@ describe("Jayce's Shock Blast gated (CONDITIONS)", () => {
   });
 });
 
+describe("Skarner's Impale in the open (CONDITIONS noCc)", () => {
+  // Level 3, ranks Q1 W1 E1, no items: 792.25 health, 0 bonus AD; the pin 30 + 0.06 x 792.25 = 77.535 physical,
+  // and a 1.1 s stun. Lee Sin's armor at 3: 42.6375. E is cast at 0.5 (after Q, Q).
+  const skarner = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Skarner"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const es = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "E");
+
+  it("off (a wall near): the pin hits for 77.535 x 100/142.6375 and stuns 1.1 s at 0.5", () => {
+    expect(skarner().me.hp.total).toBeCloseTo(792.25, 6);
+    const log = es(skarner());
+    expect(log.map((e: any) => [e.kind, e.t])).toEqual([["hit", 0.5], ["cc", 0.5]]);
+    expect(log[0].amount).toBeCloseTo(77.535 * 100 / 142.6375, 6);
+    expect(log[1]).toMatchObject({ word: "stuns", amount: 1.1 });
+  });
+
+  it("on: E drags in the open, no damage and no stun; the combo is unchanged; E unlearned: nothing to drop", () => {
+    expect(es(skarner(["open"])).filter((e: any) => e.kind === "cc" || e.amount > 0)).toEqual([]);
+    expect(skarner(["open"]).combo).toBe(skarner().combo);
+    expect(skarner(["open"], { Q: 1, W: 1, E: 0, R: 0 }).conditions).toEqual(["open"]);
+    expect(es(skarner(["open"], { Q: 1, W: 1, E: 0, R: 0 }))).toEqual([]);
+  });
+
+  it("Skarner's other crowd control stays with it on (R's suppression at 6)", () => {
+    const at6 = (c: string[]) => D.prepare({ champ: read("champions/Skarner"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions: c }, data);
+    const rs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "R" && e.kind === "cc");
+    expect(rs(at6(["open"])).length).toBeGreaterThan(0);
+    expect(rs(at6(["open"]))).toEqual(rs(at6([])));
+  });
+});
+
 describe("Aatrox's Q edges hit (CONDITIONS, CC_IF)", () => {
   // Level 3, ranks Q1 W1 E1, no items: AD 60 + 5 x 2 x 0.7375 = 67.375; Q 10 + 0.6 x 67.375 = 50.425, its recasts
   // 1.25x and 1.5625x (63.03125, 78.7890625); the edge 1.75x each. Lee Sin's armor at 3: 42.6375.

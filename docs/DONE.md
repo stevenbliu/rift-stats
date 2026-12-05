@@ -112,3 +112,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Elise's Spiderlings attack in Spider Form (`SWARMS`, from the game files: stored by her human casts, summoned by the swap, held by nothing) and a "Spiderlings stored" toggle, with tests; her RMS gap 50.1 to 38.8, 33.9 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Cho'Gath's Rupture erupts 1.127 s after its cast (`DELAYS` now delays a cast's hits too; Q and W 0.5 s casts, wiki) and a "Rupture from range" toggle, with tests; his RMS gap 19.4 to 16.3, 20.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Kha'Zix's R stealth exit arms Sudden Impact (`DASHES`), with a test; his live gaps unchanged (his E leap after R already armed it).
+- 2026-12-05: InvadeOrNot: Skarner's "Open ground" toggle (Impale with no wall: no pin damage, no stun; conditions can drop crowd control, `noCc`), with tests; his RMS gap 22.5 pinned (default), 24.0 with it on.

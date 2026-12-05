@@ -1017,6 +1017,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   1.28, 2.79, 4.29, 5.79; she swaps back at 6.38 to cast Q, which stores one for the next swap (9.38). Live Master+
   data (`duel-gaps.mjs 0 Elise`), 8 pairs: RMS gap 50.1 before, 38.8 now, 33.9 with the toggle; she still wins 6-34% of
   fights vs 47-60% of games. Next to check: her spider form attacks (passive's magic damage and heal, off in LABELS).
+- Skarner's Open ground (2026-12-05, `parts` and `noCc` in a condition, needs E): Impale deals its damage and stuns
+  only when it slams the target into a wall ("Colliding into a wall with an enemy in tow"); duels always counted the
+  pin. Whether a wall is near is uncertain, so it is a toggle. Known answer (level 3, E1, no items, 792.25 health, vs
+  Lee Sin's 42.6375 armor): 30 + 6% x 792.25 = 77.535 x 100/142.6375 = 54.36 and a 1.1 s stun at 0.5; on, nothing.
+  Live Master+ (`duel-gaps.mjs 0 Skarner`, 8 pairs): RMS gap 22.5 pinned, 24.0 in the open (Lee Sin 3% vs 1% of fights,
+  56% of games, either way; without him the pin fits better, Jarvan IV 30 vs 19% of 50). Decided by measurement: the pin
+  stays the default and "Open ground" is the toggle (off by default, as every toggle), the opposite of Aatrox's edges.
 
 ## Passives that every ability applies (2026-12-05, `PROCS` in labels.js)
 

@@ -248,7 +248,8 @@ export function prepare(side, data) {
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
   const without = (FORM_ONLY[champ.id] ?? []).filter((f) => !conditions.some((c) => c.form === f));
   // Crowd control that needs a condition on (CC_IF: Aatrox's Q edge), dropped while it is off.
-  const ccOff = Object.entries(side.ccIf ?? CC_IF[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key);
+  // And crowd control a condition takes away (noCc: Skarner's E in the open, no wall to slam the target into).
+  const ccOff = [...Object.entries(side.ccIf ?? CC_IF[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), ...conditions.flatMap((c) => c.noCc ?? [])];
   // A form's bonus magic damage after entering combat (Shadow Assassin), its share and length read from the passive.
   // Parts with their own cooldown that attacks shorten (cool: Umbra Blades) start the fight just used, unless a condition
   // brings them in ready (unlocked: ["P"]).
@@ -374,6 +375,7 @@ export function countsAt(id, minute) {
  * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
  * swarm: true the side's SWARMS pets stored to their cap before the fight (Elise's Spiderlings from a camp).
+ * noCc: ["E"] those abilities' crowd control dropped (Skarner's Impale with no wall near).
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -414,6 +416,7 @@ export const CONDITIONS = {
   Aatrox: [{ key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Elise: [{ key: "spiderlings", label: "Spiderlings stored", tip: "Comes from a camp with all the Spiderlings her R rank holds (2, 3 at 6, 4 at 11, 5 at 16), stored by her human abilities on the monsters: her first swap to Spider Form summons them all; off, one per Q, W and E she lands on the target first (her combo's three fill up to 3)", swarm: true }],
   Chogath: [{ key: "rupture", label: "Rupture from range", tip: "Opens with Rupture from out of reach (950 range): cast 1.13 s before (0.5 s cast, 0.63 s until the ground erupts), it hits and knocks up for 1 s as the fight starts, and his combo goes on without it; off, he casts it up close and it erupts 1.13 s later", need: "Q", thrown: ["Q"], ago: 1.127 }],
+  Skarner: [{ key: "open", label: "Open ground", tip: "No wall near: Impale drags the target in the open, for no damage and no stun; off, he slams them into a wall (30-150 + 120% bonus AD + 6% of his max health, stunned 1.1 s)", need: "E", parts: { E: { 0: { times: 0 } } }, noCc: ["E"] }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
