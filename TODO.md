@@ -12,7 +12,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (next: Jarvan IV's flag planted; Lee's Q1, Graves' Full Grit, Viego's Charged W, Talon's Rake and Qiyana's Q from range are in); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (next: Hecarim's Q stacks or Nocturne's passive ready; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q and Jarvan's flag are in); done when one more is on the page with a test.
 - [ ] **Why Talon loses to Lee Sin, Jarvan IV and Viego** (36-41% of fights vs 49-53% of games, with Rake thrown and melee Q); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
 - [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.

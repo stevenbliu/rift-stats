@@ -793,6 +793,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   element toggle: Ice's root stops nothing when both start in range, and R already uses its longest stun (1 s), so
   neither would move a result. Live Master+ (`COND=qthrown duel-gaps.mjs 0 Qiyana`): RMS gap 10.5 to 13.5 (Lee Sin
   36 to 46% of 49, Hecarim 53 to 64% of 47, Talon 64 to 69% of 46); off by default. The 1 s is a round number.
+- Jarvan IV's flag planted (2026-12-05, `thrown` and `planted` in a condition): he planted his Demacian Standard
+  before the fight (to come over a wall or from a bush), so it hits no one. E goes off at the start for its effects on
+  him only (engine `planted`: no damage, heals or shields; its timed 20% attack speed starts at 0), its cooldown
+  running since 1 s before, and the combo's first E is dropped ("E Q AA W AA" to "Q AA W AA"; with R "Q AA R AA"). Q
+  knocks up either way (its text), and both stand in range, so the flag's reach isn't modeled. Known answers (level 3,
+  rank 1, no items, vs Lee Sin level 3): no E hit at 0 (off: 80 x 100/(100 + MR)), the same attack times, the next E
+  between 11 and 12 s (12 s cooldown from -1). Simplification: the aura lasts 8 s from 0, not 7 from the planting.
+  Live Master+ (`COND=flag duel-gaps.mjs 0 JarvanIV`): RMS gap 13.3 to 9.8 (time-weighted 13.5 to 12.8): Viego 60 to
+  47% of 47, Hecarim 66 to 56% of 50, Graves 61 to 56% of 52, but Qiyana 60 to 43% of 55, Lee Sin 47 to 41% of 49;
+  off by default (it is the flag spent, a cost, not his usual opener).
 
 ## Cast times (2026-12-05)
 

@@ -834,6 +834,34 @@ describe("Talon's Rake thrown from range (CONDITIONS)", () => {
   });
 });
 
+describe("Jarvan IV's flag planted (CONDITIONS)", () => {
+  const j4 = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/JarvanIV"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("E is set 1 s before and leaves the combo (\"E Q AA W AA\" to \"Q AA W AA\"), hitting no one; E unlearned: nothing", () => {
+    expect(j4()).toMatchObject({ set: [], before: {}, opening: ["E", "Q", "A", "W", "A"], combo: "E Q AA W AA" });
+    const X = j4(["flag"]);
+    expect(X).toMatchObject({ set: ["E"], planted: ["E"], before: { E: 1 }, opening: ["Q", "A", "W", "A"], combo: "Q AA W AA" });
+    expect(X.parts.E[0].times).toBe(1); // later Es still hit
+    expect(j4(["flag"], { Q: 3, W: 1, E: 1, R: 1 })).toMatchObject({ opening: ["Q", "A", "R", "A"], combo: "Q AA R AA" });
+    expect(j4(["flag"], { Q: 1, W: 1, E: 0, R: 0 })).toMatchObject({ set: [], before: {} });
+  });
+
+  it("vs Lee Sin level 3: no E hit at 0 (off: 80 x 100/(100 + MR)), the same attack times (the aura's 20% on from 0), the next E at 11 s (12 s cooldown from -1)", () => {
+    const Y = lee(), log = (X: any) => D.duel(X, Y, data, { seconds: 14 }).log.filter((e: any) => e.who === 0 && e.kind === "hit");
+    const on = log(j4(["flag"])), off = log(j4());
+    const offE = off.filter((e: any) => e.key === "E"), onE = on.filter((e: any) => e.key === "E");
+    expect(offE[0].t).toBe(0);
+    expect(offE[0].amount).toBeCloseTo(80 * 100 / (100 + Y.me.mr.total), 6);
+    expect(onE.length).toBe(1);
+    expect(onE[0].t).toBeGreaterThanOrEqual(11);
+    expect(onE[0].t).toBeLessThan(12);
+    const swings = (list: any[]) => [...new Set(list.filter((e: any) => e.key === "A" && e.t < 8).map((e: any) => +e.t.toFixed(4)))];
+    expect(swings(on)).toEqual(swings(off));
+    expect(on[0]).toMatchObject({ t: 0, key: "Q" });
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

@@ -450,6 +450,7 @@ export function plainTarget(t, hpPct = 100) {
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
+ *   planted: ["E"] those of set that hit no one (Jarvan IV's standard): no damage, heals or shields, their timed effects still start.
  *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
  *     the opening's first cast of it is the recast; with no opening the clock casts the recasts at 0 (Lee Sin's Q2).
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
@@ -750,7 +751,7 @@ export function simulate(s) {
   /** recast: { spec, n } for the nth recast (RECASTS), which deals only its own parts. */
   /** Seconds a cast takes (castTimes: { Q: 0, Qr: 0 }, Qr for its recasts; 0.25 when not listed). */
   const castTime = (slot, recast) => (recast ? s.castTimes?.[`${slot}r`] : undefined) ?? s.castTimes?.[slot] ?? 0.25;
-  const cast = (slot, held, until = Infinity, recast = null) => {
+  const cast = (slot, held, until = Infinity, recast = null, quiet = false) => {
     sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
@@ -777,7 +778,7 @@ export function simulate(s) {
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
       const form = formed(slot, i);
       if (form && !dragon) continue;
-      const c = p.on === "cast" && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : form ? { part: p, times: D.times?.[`${slot}${i}`] ?? 1 } : now(slot, p)) : null;
+      const c = p.on === "cast" && !quiet && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : form ? { part: p, times: D.times?.[`${slot}${i}`] ?? 1 } : now(slot, p)) : null;
       if (!c?.times) continue;
       // The caster's own missing health (Shyvana's dragon W heal): the share goes with the heal, the rest is worked out here.
       const own = p.type === "heal" && D?.self?.some(([k, n]) => k === slot && n === i);
@@ -945,7 +946,8 @@ export function simulate(s) {
     return seed;
   };
   // Traps set before the fight (Shaco's boxes): each goes off at the start and takes no time; before has their cooldown.
-  for (const k of s.set ?? []) { sim.action = k; cast(k); sim.t = 0; }
+  // planted: those that hit no one (Jarvan IV's standard placed before): their effects on the caster only.
+  for (const k of s.set ?? []) { sim.action = k; cast(k, null, Infinity, null, !!s.planted?.includes(k)); sim.t = 0; }
   // Recasts open at the start (Lee Sin's Q1 landed before the fight) with no opening to place them: cast at once.
   if (s.fight && !s.opening) for (const k of s.open ?? []) for (const [i, spec] of (s.recasts?.[k] ?? []).entries()) if (sim.died === undefined) { sim.action = k; cast(k, null, s.fight.seconds, { spec, n: i + 1 }); }
   if (s.fight) onClock(s.fight, s.opening ? open(s.fight) : { last: cooling(s.fight.casts) });
