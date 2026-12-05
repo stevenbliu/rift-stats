@@ -842,6 +842,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   46% of 50, Jayce 69 to 64% of 61 come closer; Lee Sin stays far off (26 to 29% of fights vs 51% of games). Seen: Q's
   knock-up lands at the cast (0.29 s), not on the third empowered attack (queued). Toggle off by default.
 
+- Diana's Moonsilver ready (2026-12-05, `primed: { P: 2 }`): "Every third Attack cleaves" counts Diana's own attacks, so
+  it carries from a camp: 2 counted, her first attack cleaves for 20 + 5 per level (+10/15/25 at 7/12/17) + 50% AP
+  magic damage; off, the 3rd attack does. The 3.5 s the count lasts between attacks is the wiki value as remembered, not
+  in the game files, hence a toggle. Of the other every-nth parts, Vi's W and Ekko's passive count hits on the target and
+  Skarner's Q counts its own cast's attacks, so none carries from a camp. Known answers (level 3, rank 1, no items, vs Lee
+  Sin level 3, 35.02 MR): cleave 30 x 100/135.02 = 22.22 on attacks 3, 6, 9 off and 1, 4, 7 on. Live Master+
+  (`COND=moonsilver duel-gaps.mjs 0 Diana`): RMS gap equal 16.5 to 16.9 (time-weighted 19.8 to 21.5): Lee Sin 17 to 21%
+  of 47, Viego 31 to 37% of 47, Jarvan IV 41 to 47% of 50 come closer; Graves 69 to 73% of 48, Hecarim 63 to 69% of 45,
+  Sylas 59 to 63% of 50 move away. Lee Sin is the big miss either way (queued). Toggle off by default.
+
 - Crowd control on the nth empowered attack (2026-12-05, `ccOf` `nth`): a stop whose sentence names "the first ...
   fifth Attack" lands on that one of the cast's empowered attacks (engine hits that spend a charge carry `left`), before
   the slot's next cast, on the attack queue; none in time, none at all. Only Xin Zhao's Q among casts ("The third Attack

@@ -91,3 +91,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Master Yi's "Double Strike ready" toggle (3 stacks from a camp, first attack strikes twice; engine `primed`), with tests; RMS gap 18.7 to 19.4 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Xin Zhao's "Determination ready" toggle (2 attacks counted from a camp, first attack is the third; `primed`), with tests; RMS gap 14.1 to 12.6 with it on, off by default.
 - 2026-12-05: InvadeOrNot: crowd control on the nth empowered attack (`ccOf` `nth`): Xin Zhao's Q knock-up on the third attack, not the cast, with tests; RMS gap 14.1 to 12.7.
+- 2026-12-05: InvadeOrNot: Diana's "Moonsilver ready" toggle (2 attacks counted from a camp, first attack cleaves; `primed`), with tests; RMS gap 16.5 to 16.9 with it on, off by default.

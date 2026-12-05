@@ -367,6 +367,7 @@ export const CONDITIONS = {
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
   MasterYi: [{ key: "double", label: "Double Strike ready", tip: "Comes straight from a camp with 3 Double Strike stacks (they last 4 s, refreshed by attacks): his first attack strikes twice; off, he starts from none and his 4th attack does", primed: { P: 3 } }],
   XinZhao: [{ key: "determination", label: "Determination ready", tip: "Comes straight from a camp with 2 attacks counted toward Determination (the count is his own, not the target's): his first attack is the third, adding 15-45% AD (by level) and healing; off, he starts from none and his 3rd attack does", primed: { P: 2 } }],
+  Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

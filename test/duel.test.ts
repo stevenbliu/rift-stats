@@ -978,6 +978,29 @@ describe("Xin Zhao's Determination count from a camp (primed, CONDITIONS)", () =
   });
 });
 
+describe("Diana's Moonsilver Blade count from a camp (primed, CONDITIONS)", () => {
+  const diana = (conditions: string[] = []) => D.prepare({ champ: read("champions/Diana"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("2 attacks counted toward the every-3rd cleave with the toggle, none without", () => {
+    expect(diana().primed).toEqual({});
+    expect(diana(["moonsilver"]).primed).toEqual({ everyP0: 2 });
+  });
+
+  it("vs Lee Sin level 3: the cleave (20 + 5 x 2 = 30 magic, x 100/135.02 = 22.22) on attacks 3, 6, 9 off and 1, 4, 7 on", () => {
+    const Y = lee(), at = (X: any) => {
+      const hits = D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "A");
+      const times = [...new Set(hits.map((e: any) => e.t))];
+      const cleave = hits.filter((e: any) => Math.abs(e.amount - 30 * 100 / (100 + Y.me.mr.total)) < 1e-6);
+      return { at: cleave.map((e: any) => times.indexOf(e.t)), amount: cleave[0]?.amount };
+    };
+    expect(Y.me.mr.total).toBeCloseTo(35.02375, 6);
+    expect(at(diana()).at.slice(0, 3)).toEqual([2, 5, 8]);
+    expect(at(diana(["moonsilver"])).at.slice(0, 3)).toEqual([0, 3, 6]);
+    expect(at(diana()).amount).toBeCloseTo(22.22, 2);
+  });
+});
+
 describe("Xin Zhao's Q knock-up on the third empowered attack (ccOf nth)", () => {
   const xin = () => D.prepare({ champ: read("champions/XinZhao"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
