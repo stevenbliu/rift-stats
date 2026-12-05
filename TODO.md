@@ -13,7 +13,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **Cast times for Elise's two forms and Briar E/R** (wiki values in DUELS.md "Cast times"); done when listed with a test.
-- [ ] **Kayn W's cast time in Shadow Assassin form** (none vs 0.55 base; base always used); done when the form's time follows his form, with a test.
 - [ ] **More arrive-with toggles** (Lee Sin's Q1 landed from range, Q2 ready at the start); done when one more is on the page with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Kha'Zix's R stealth exit arms Sudden Impact** (not in `DASHES`); done when a test shows it armed after R.

@@ -1846,6 +1846,11 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     expect(g("Rengar")).toEqual({ W: 0, E: 0, R: 0 });
     // Worked by hand: a 0.5 s cast (like Ekko R) then E (none) then Q: casts at 0, 0.5, 0.5.
     expect(at(E.simulate({ ...base, actions: ["W", "E", "Q"], castTimes: { W: 0.5, E: 0 } }))).toEqual([0, 0.5, 0.5]);
+    // Kayn's W: 0.55 in base form and as Darkin Slayer, none as the Shadow Assassin (wiki).
+    const kayn = (conditions: string[]) => D.prepare({ champ: read("champions/Kayn"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions }, data).castTimes.W;
+    expect(kayn([])).toBe(0.55);
+    expect(kayn(["darkin"])).toBe(0.55);
+    expect(kayn(["assassin"])).toBe(0);
     // Nocturne: Q (0.25) then W, E (none): 0, 0.25, 0.25.
     expect(at(E.simulate({ ...base, actions: ["Q", "W", "E"], castTimes: g("Nocturne") }))).toEqual([0, 0.25, 0.25]);
   });

@@ -762,7 +762,7 @@ wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wi
   happens outside fights). Jarvan IV Q 0.4, W, E, R none (R's 0.35 s dash is travel, not cast). Qiyana Q and R 0.25,
   W and E none; Elemental Wrath has no field, so it takes Q's 0.25. Xin Zhao Q none, W 0.5 (four slashes in the first
   0.15 s, the thrust at the end; all counted at the cast), E none, R 0.35. Kayn Q none (0.25 s lockout not counted),
-  W 0.55 in base form (none as Shadow Assassin; named assumption: base form always), E and R none.
+  W 0.55 in base form and as Darkin Slayer, none as Shadow Assassin (the condition's own `castTimes`, 2026-12-05), E and R none.
 - Effect: with Xin Zhao's W 0.5 and R 0.35, Lee Sin's best level-6 order against him is Q R E Q again.
 - Added 2026-12-05 (wiki infoboxes): Ekko Q, W 0.25, E none, R 0.5 (stasis from the start; the E attack is an attack).
   Nocturne Q 0.25, W, E, R (and the R dash) none. Wukong all none (Q's 0.2 windup belongs to the empowered attack).

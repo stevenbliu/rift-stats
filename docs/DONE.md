@@ -76,3 +76,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: real cast times for Lee Sin, Hecarim, Talon and Viego (`CAST_TIMES`, wiki; the game files' fields don't match it); recasts timed on their own.
 - 2026-12-05: InvadeOrNot: wiki cast times for Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao and Kayn (`CAST_TIMES`), with a test.
 - 2026-12-05: InvadeOrNot: wiki cast times for Ekko, Nocturne, Wukong, Briar and Rengar (`CAST_TIMES`), with a test.
+- 2026-12-05: InvadeOrNot: Kayn's W has no cast time as the Shadow Assassin (conditions can carry `castTimes`), with a test.

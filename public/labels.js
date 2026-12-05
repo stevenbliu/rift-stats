@@ -38,7 +38,7 @@ export const RECASTS = {
  * Seconds each cast takes, where it isn't 0.25 (the engine's default); Qr: Q's recasts. From the wiki's "Cast time"
  * (2026-12-05): the game files' spellCastTime/mCastTime don't match it (Hecarim W 0.44, Viego E 0, Lee Sin Q2 0.25 in
  * the files; none, 0.5 and none on the wiki), so they aren't read. Talon Q and Viego R scale with attack windup: their
- * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin, not modeled).
+ * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin: that condition's castTimes in duel.js).
  * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25. Rengar's empowered Q (none) takes
  * his Q's 0.25. Elise is left out until her two forms' keys are mapped (human Q 0.25, W 0.125, E 0.25; spider none).
  */
