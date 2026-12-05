@@ -413,6 +413,7 @@ export const CONDITIONS = {
   Jayce: [{ key: "gate", label: "Shock Blast gated", tip: "Fires every Shock Blast through Acceleration Gate (placed as he swaps, its cast and cooldown not counted): 1.4x damage (227 instead of 162 at rank 3); off, plain Shock Blasts", need: "E", parts: { Q2: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Aatrox: [{ key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Elise: [{ key: "spiderlings", label: "Spiderlings stored", tip: "Comes from a camp with all the Spiderlings her R rank holds (2, 3 at 6, 4 at 11, 5 at 16), stored by her human abilities on the monsters: her first swap to Spider Form summons them all; off, one per Q, W and E she lands on the target first (her combo's three fill up to 3)", swarm: true }],
+  Chogath: [{ key: "rupture", label: "Rupture from range", tip: "Opens with Rupture from out of reach (950 range): cast 1.13 s before (0.5 s cast, 0.63 s until the ground erupts), it hits and knocks up for 1 s as the fight starts, and his combo goes on without it; off, he casts it up close and it erupts 1.13 s later", need: "Q", thrown: ["Q"], ago: 1.127 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -438,11 +439,25 @@ function timeline(X, Y, data, seconds) {
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
   const spell = (key) => /^[QWER]/.test(key ?? ""); // a cast: silences hold it back
+  // DELAYS: a cast's crowd control, shields and own hits land later (Ekko's chronosphere, Cho'Gath's Rupture), except
+  // the casts set before the fight, which come first in r.casts and r.shields (one per set entry).
+  const delayed = () => { // per key: 0 for the first casts set before the fight, its delay after
+    const n = {};
+    return (key) => { const d = X.delays?.[key] ?? 0; n[key] = (n[key] ?? 0) + 1; return d && n[key] > (X.set ?? []).filter((k) => k === key).length ? d : 0; };
+  };
+  const shieldLate = delayed(), castLate = delayed();
+  const lateBy = new Map(r.casts.map((c) => [c, c.recast ? 0 : castLate(c.key)]));
+  const hitLate = (h) => { // an ability hit lands with its cast's delay (the last cast of its slot at or before it)
+    if (h.kind !== "ability" || !X.delays?.[h.action]) return 0;
+    const c = r.casts.filter((d) => d.key === h.action && !d.recast && d.t <= h.t + 1e-9).at(-1);
+    return c ? lateBy.get(c) : 0;
+  };
   for (const h of r.hits) {
     const cast = (h.kind === "ability" || h.burst) && spell(h.action);
-    events.push({ t: h.t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
+    const t = h.t + hitLate(h);
+    events.push({ t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
     const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
-    if (vamp > 0) events.push({ t: h.t, kind: "heal", amount: vamp, key: "vamp", cast });
+    if (vamp > 0) events.push({ t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
   for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.missing && { missing: h.missing }) });
   // A form's bonus health (Shyvana's Dragon Form): on at the cast, off when its bar runs dry.
@@ -450,13 +465,6 @@ function timeline(X, Y, data, seconds) {
     events.push({ t: f.t, kind: "grow", amount: X.dragon.health, key: X.dragon.by, cast: true });
     if (f.until < Infinity) events.push({ t: f.until, kind: "shrink", amount: X.dragon.health, key: X.dragon.by, cast: true });
   }
-  // DELAYS: a cast's crowd control and shields land later (Ekko's chronosphere), except the casts set before the fight,
-  // which come first in r.casts and r.shields (one per set entry).
-  const delayed = () => { // per key: 0 for the first casts set before the fight, its delay after
-    const n = {};
-    return (key) => { const d = X.delays?.[key] ?? 0; n[key] = (n[key] ?? 0) + 1; return d && n[key] > (X.set ?? []).filter((k) => k === key).length ? d : 0; };
-  };
-  const shieldLate = delayed(), castLate = delayed();
   for (const s of r.shields) {
     const t = s.t + (spell(s.action) ? shieldLate(s.action[0]) : 0);
     const ability = spell(s.action) ? X.abilities.find((a) => a.key === s.action[0]) : null;
@@ -495,7 +503,7 @@ function timeline(X, Y, data, seconds) {
     if (hide?.seconds > 0 && !c.recast) events.push({ t: c.t, kind: "hide", key: c.key, cast: true, seconds: hide.seconds });
     const back = X.recovers?.[c.key];
     if (back && !c.recast) events.push({ t: c.t, kind: "recover", key: c.key, cast: true, share: back.share, window: back.window ?? 0 });
-    const late = c.recast ? 0 : castLate(c.key);
+    const late = lateBy.get(c);
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = X.ccOff?.includes(c.key) ? null : ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);

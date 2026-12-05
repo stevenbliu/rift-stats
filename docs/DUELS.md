@@ -490,11 +490,11 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
 | Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
 | Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
-| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn, Ekko, Nocturne, Wukong, Briar, Rengar, Elise; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those sixteen, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
+| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego, Graves, Kha'Zix, Jarvan IV, Qiyana, Xin Zhao, Kayn, Ekko, Nocturne, Wukong, Briar, Rengar, Elise, Cho'Gath (Q, W); 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those seventeen, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
-| Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
+| Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in; Cho'Gath's Q hits and knocks up 1.127 s after its cast starts | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -982,6 +982,17 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   pairs): RMS gap 18.1 to 13.5 (time-weighted 21.1 to 13.1) with the delay; 19.1 (22.3) with the toggle on. The toggle
   reads worse partly because his shield runs out while Lee is stunned and can't hit him (Lee Sin 47 to 39% of fights
   vs 53% of games): walking in at the best moment isn't modeled.
+- Cho'Gath's Rupture and Rupture from range (2026-12-05, `DELAYS` and `CAST_TIMES` in labels.js, `thrown` toggle):
+  his Q hit and knocked up at the start of its cast, with a 0.25 s cast. In game (wiki, 2026-12-05) it takes a 0.5 s
+  cast and the ground erupts 0.627 s after it, so its damage and 1 s knock-up now land 1.127 s after the cast starts
+  (`DELAYS` now moves a cast's own ability hits too, not only its crowd control and shields); W's cast is 0.5 s too.
+  The toggle (off by default): Q cast 1.127 s before from out of reach (950 range), so it hits and knocks up as the
+  fight starts and his combo goes on without it. Known answers (level 3, Q1 W1 E1, no items, vs Lee Sin level 3,
+  35.02 magic resist): off, 59.25 magic (80 x 100/135.02) and the knock-up at 1.127, his first attack at 0.5, the
+  next Q at 7.127; on, both at 0 with his first attack, the next Q cast at 4.873 lands at 6. Live Master+
+  (`duel-gaps.mjs 0 Chogath`, 8 pairs): RMS gap 19.4 to 16.3 (time-weighted 21.5 to 18.6) with the delay; 20.2
+  (20.7) with the toggle on. Not modeled: Q's 60% slow after the knock-up. Lee Sin still wins 74% of fights vs 46%
+  of games.
 - Lillia's Swirlseed lobbed (2026-12-05, `thrown` toggle, off by default): E lobbed from range as she comes in (cast 1 s
   before, 12 s cooldown running) lands as the fight starts and leaves the combo ("AA Q AA W AA E AA AA Q" to "AA Q AA W
   AA AA AA Q"; at 6 "E R W Q" to "R W Q"). Level 3 vs Lee Sin: 60 magic x 100/135.02 = 44.44 at 0 instead of 3.39 s.

@@ -61,6 +61,7 @@ export const CAST_TIMES = {
   Briar: { Q: 0, W: 0, E: 0.15, R: 2.25 },
   Elise: { W: 0.125, Q2: 0, R: 0 }, // Q, E 0.25 (human form)
   Rengar: { W: 0, E: 0, R: 0 }, // Q 0.25 (empowered Q none, not told apart)
+  Chogath: { Q: 0.5, W: 0.5 }, // wiki 2026-12-05; E, R 0.25
 };
 
 /**
@@ -278,10 +279,13 @@ export const SWARMS = {
 /**
  * Duels only: casts whose crowd control and shields land this many seconds after the cast, not with it. Ekko's W: the
  * chronosphere forms 3 s after he launches it (wiki, 2026-12-05) and he walks in to detonate it (stun and shield then).
+ * Cho'Gath's Q: the ground erupts 0.627 s after its 0.5 s cast (wiki, 2026-12-05: "after a 0.627 seconds delay", not
+ * counting the cast); a cast's hits are counted at its start, so the delay is 1.127, and its damage waits too.
  * A cast set before the fight (CONDITIONS set or thrown) has already waited: its effects land as the fight starts.
  */
 export const DELAYS = {
   Ekko: { W: 3 },
+  Chogath: { Q: 1.127 },
 };
 
 /**
