@@ -803,6 +803,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Live Master+ (`COND=flag duel-gaps.mjs 0 JarvanIV`): RMS gap 13.3 to 9.8 (time-weighted 13.5 to 12.8): Viego 60 to
   47% of 47, Hecarim 66 to 56% of 50, Graves 61 to 56% of 52, but Qiyana 60 to 43% of 55, Lee Sin 47 to 41% of 49;
   off by default (it is the flag spent, a cost, not his usual opener).
+- Hecarim's Rampage stacks (2026-12-05, `ramped` in a condition): he comes from clearing a camp with 3 Rampage stacks,
+  his last Q 2 s before. Engine `ramped: { Q: { n, ago } }` puts n stacks (capped at RAMPS max) on before cooldowns are
+  read, lasting the ramp's 8 s minus ago (6 s into the fight; hits refresh them as usual); Q's cooldown runs from -2, and
+  with 3 stacks it is 4 - 2.25 = 1.75 s, so Q is ready at the start. The combo is unchanged. Known answers (level 3,
+  rank 1, no items, no bonus AD so 3% a stack, vs Lee Sin level 3, 42.64 armor): first Q 42.06 (60 x 100/142.64) off,
+  x 1.09 = 45.85 on; Qs 1.75 s apart on, 3.25 then 2.5 s off. Live Master+ (`COND=rampage duel-gaps.mjs 0 Hecarim`):
+  RMS gap 13.2 to 14.0 (time-weighted 12.4 to 15.6): Lee Sin 24 to 33% of 53, Jarvan IV 33 to 47% of 50, Viego 40 to
+  51% of 55 come closer, but Sylas 46 to 64% of 45, Graves 53 to 66% of 50, Talon 59 to 71% of 55 overshoot; off by
+  default. The 2 s is a round number (a Q on the camp just before walking over).
 
 ## Cast times (2026-12-05)
 

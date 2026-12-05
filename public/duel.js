@@ -175,6 +175,7 @@ export function prepare(side, data) {
   const landed = []; // first casts landed before the fight (Lee Sin's Q1): like set, and their recast is open at the start
   const thrown = []; // casts landed before the fight with no recast (Talon's Rake): like set, and the combo's first cast of it is gone
   const planted = []; // of those, the ones that hit no one (Jarvan IV's standard): only their effects on the caster
+  const ramped = {}; // ramp stacks at the start, the last hit ago seconds before (Hecarim's Rampage from clearing)
   for (const c of conditions) {
     if (c.empower && (ranks[c.empower.by[0]] ?? 0) > 0) empower = { ...c.empower };
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
@@ -183,6 +184,7 @@ export function prepare(side, data) {
     for (const k of (c.landed ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; landed.push(k); }
     for (const k of (c.thrown ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; thrown.push(k); }
     for (const k of (c.planted ?? []).filter((k) => ranks[k] > 0)) planted.push(k);
+    for (const [k, n] of Object.entries(c.ramped ?? {}).filter(([k]) => ranks[k] > 0)) { ramped[k] = { n, ago: c.ago }; before[k] = c.ago; }
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
   }
   // A first cast landed before the fight: the combo's first cast of it is gone, and its next one (the recast) goes first,
@@ -240,7 +242,7 @@ export function prepare(side, data) {
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, set, planted, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, set, planted, ramped, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -324,7 +326,8 @@ export function countsAt(id, minute) {
  * form's own cast times); landed: ["Q"] first casts landed ago seconds before (from range): each goes off at the start like
  * set, its cooldown running since ago, its recast open: the combo's first cast of it is dropped and the next (the recast)
  * moves to the front; thrown: ["W"] the same for a cast with no recast (Talon's Rake): it goes off at the start like set and the
- * combo's first cast of it is dropped; planted: ["E"] of thrown, those that hit no one (Jarvan IV's standard): only their timed effects; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
+ * combo's first cast of it is dropped; planted: ["E"] of thrown, those that hit no one (Jarvan IV's standard): only their timed effects;
+ * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead.
  */
 export const CONDITIONS = {
@@ -342,7 +345,8 @@ export const CONDITIONS = {
   JarvanIV: [{ key: "flag", label: "Flag planted", tip: "Planted his Demacian Standard before the fight (1 s before, to come over a wall or from a bush): it hits no one, its attack speed is on from the start, E's cooldown runs, and he opens with Q to the flag", need: "E", thrown: ["E"], planted: ["E"], ago: 1 }],
   Graves: [{ key: "grit", label: "Full Grit", tip: "Fights at a camp he was clearing: 8 True Grit stacks from Quickdraw, kept up as he keeps hitting (armor and half as much magic resist per stack)", need: "E", buffs: { E0: 8 } }],
   Viego: [{ key: "chargedw", label: "Charged W", tip: "Charges Spectral Maw out of sight and opens with it: the first W stuns for the full 1.25 s (0.25 s uncharged, as later ones in the fight)", need: "W", opens: ["W"], charged: { W: "maxstuntt" } }],
-  Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
+  Hecarim: [{ key: "rampage", label: "Rampage stacks", tip: "Comes from clearing a camp: 3 Rampage stacks from his last Q 2 s before (they last 8 s, 6 s into the fight, refreshed by hits): Q hits harder and comes back 2.25 s sooner, and is ready as the fight starts", need: "Q", ramped: { Q: 3 }, ago: 2 },
+    { key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
@@ -365,7 +369,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

@@ -450,6 +450,7 @@ export function plainTarget(t, hpPct = 100) {
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
+ *   ramped: { Q: { n, ago } } ramps stacks at the start, the last hit ago seconds before: n stacks until the ramp's seconds - ago.
  *   planted: ["E"] those of set that hit no one (Jarvan IV's standard): no damage, heals or shields, their timed effects still start.
  *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
  *     the opening's first cast of it is the recast; with no opening the clock casts the recasts at 0 (Lee Sin's Q2).
@@ -945,6 +946,8 @@ export function simulate(s) {
     }
     return seed;
   };
+  // Ramp stacks brought into the fight (Hecarim's Rampage from clearing): before cooldowns are read, so Q's is the shorter one.
+  for (const [k, r] of Object.entries(s.ramped ?? {})) if (s.ramps?.[k]) sim.state[`ramp${k}`] = { n: Math.min(s.ramps[k].max, r.n), until: s.ramps[k].seconds - (r.ago ?? 0) };
   // Traps set before the fight (Shaco's boxes): each goes off at the start and takes no time; before has their cooldown.
   // planted: those that hit no one (Jarvan IV's standard placed before): their effects on the caster only.
   for (const k of s.set ?? []) { sim.action = k; cast(k, null, Infinity, null, !!s.planted?.includes(k)); sim.t = 0; }

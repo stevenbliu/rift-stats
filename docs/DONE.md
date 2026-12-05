@@ -85,3 +85,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Talon's Q crits in melee in duels and heals only on a kill (`SET_UP.Talon`), with a test; RMS gap 16.0 to 13.4 (8.9 with Rake thrown).
 - 2026-12-05: InvadeOrNot: Qiyana's "Q from range" toggle (enchanted Q at the start, dropped from the combo; conditions `thrown`), with tests; RMS gap 10.5 to 13.5 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Jarvan IV's "Flag planted" toggle (E set before, hits no one, aura from 0; engine `planted`), with tests; RMS gap 13.3 to 9.8 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Hecarim's "Rampage stacks" toggle (3 stacks from clearing, Q 2 s before and ready at the start; engine `ramped`), with tests; RMS gap 13.2 to 14.0 with it on, off by default.

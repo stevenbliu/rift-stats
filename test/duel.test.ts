@@ -862,6 +862,41 @@ describe("Jarvan IV's flag planted (CONDITIONS)", () => {
   });
 });
 
+describe("Hecarim's Rampage stacks from clearing (CONDITIONS)", () => {
+  const hec = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Hecarim"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("3 stacks, Q cast 2 s before, the combo unchanged; Q unlearned: nothing", () => {
+    expect(hec()).toMatchObject({ ramped: {}, before: {}, combo: "E W AA Q AA" });
+    expect(hec(["rampage"])).toMatchObject({ ramped: { Q: { n: 3, ago: 2 } }, before: { Q: 2 }, combo: "E W AA Q AA", ramps: { Q: { less: 0.75, max: 3, seconds: 8 } } });
+    expect(hec(["rampage"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ ramped: {}, before: {} });
+  });
+
+  it("vs Lee Sin level 3 (no bonus AD: 3% a stack): first Q 60 x 100/(100 + armor) off, x 1.09 on; Qs 1.75 s apart on (4 - 3 x 0.75), 3.25 then 2.5 off", () => {
+    const Y = lee(), X = hec(["rampage"]);
+    expect(X.me.ad.bonus).toBe(0);
+    const qs = (X: any) => D.duel(X, Y, data, { seconds: 10 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+    const off = qs(hec()), on = qs(X), plain = 60 * 100 / (100 + Y.me.armor.total);
+    expect(off[0].amount).toBeCloseTo(plain, 6);
+    expect(off[1].amount).toBeCloseTo(plain * 1.03, 6);
+    expect(on[0].t).toBeCloseTo(off[0].t, 6); // ready at the start: 1.75 s cooldown from -2
+    expect(on[0].amount).toBeCloseTo(plain * 1.09, 6);
+    expect(on[1].t - on[0].t).toBeCloseTo(1.75, 1);
+    expect(on[2].t - on[1].t).toBeCloseTo(1.75, 1);
+    expect(off[1].t - off[0].t).toBeCloseTo(3.25, 1);
+    expect(off[2].t - off[1].t).toBeCloseTo(2.5, 1);
+  });
+
+  it("the stacks last 8 - ago s (engine): a Q at 0 gets +9% with the last hit 7.9 s ago, none at 8 s, at most 3 stacks", () => {
+    const X: any = hec(["rampage"]), target = { ...lee().me, kind: "champion", name: "Lee Sin" };
+    const q = (ago: number) => E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, ramps: X.ramps, ramped: { Q: { n: 3, ago } }, actions: ["Q"] } as any).total;
+    const cleave = 60 * 100 / (100 + target.armor.total); // the ramp's 9% is on the cleave only
+    expect(q(7.9) - q(8)).toBeCloseTo(cleave * 0.09, 6);
+    expect(q(0) - q(8)).toBeCloseTo(cleave * 0.09, 6);
+    expect(E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, ramps: X.ramps, ramped: { Q: { n: 5, ago: 0 } }, actions: ["Q"] } as any).total - q(8)).toBeCloseTo(cleave * 0.09, 6); // capped at 3
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
