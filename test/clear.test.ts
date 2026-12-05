@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type TimelineDto, firstClear, firstPath, levelTimes, startSide } from "../src/clear";
-import { type Cell, type Clears, addClears, addLevels, fastestClear } from "../src/stats";
+import { type TimelineDto, GOLD_MINUTES, firstClear, firstPath, goldTimes, levelTimes, startSide } from "../src/clear";
+import { type Cell, type Clears, addClears, addGold, addLevels, fastestClear } from "../src/stats";
 
 /** One jungler (participant 2, blue team): snapshots each minute plus events. */
 function timeline(o: {
@@ -191,5 +191,26 @@ describe("levelTimes", () => {
     addLevels(cell, [[2, 110]]);
     addLevels(cell, []);
     expect(cell.d.lm).toEqual({ 2: [210, 2], 3: [140, 1] });
+  });
+});
+
+describe("goldTimes", () => {
+  const frame = (timestamp: number, gold?: number) => ({
+    timestamp, events: [], participantFrames: { 2: { participantId: 2, jungleMinionsKilled: 0, minionsKilled: 0, ...(gold === undefined ? {} : { totalGold: gold }) } },
+  });
+  const t = (frames: object[]): TimelineDto => ({ info: { participants: [{ participantId: 2, puuid: "me" }], frames: frames as any } });
+
+  it("takes this player's gold at each whole minute, 1 to GOLD_MINUTES", () => {
+    const frames = [frame(0, 500), frame(60_020, 560), frame(120_050, 820), frame(180_000), frame(240_000, 1400),
+      frame((GOLD_MINUTES + 1) * 60_000, 20000), frame(241_000, 9999)];
+    expect(goldTimes(t(frames), "me")).toEqual([[1, 560], [2, 820], [4, 1400]]); // no gold at 3; minute 0 and past the last left out
+    expect(goldTimes(t(frames), "someone else")).toEqual([]);
+  });
+
+  it("adds up as [sum of gold, games] per minute", () => {
+    const cell: Cell = { g: 0, w: 0, d: {} };
+    addGold(cell, [[1, 560], [2, 820]]);
+    addGold(cell, [[1, 540]]);
+    expect(cell.d.gm).toEqual({ 1: [1100, 2], 2: [820, 1] });
   });
 });

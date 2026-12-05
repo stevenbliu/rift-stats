@@ -782,7 +782,8 @@ describe("a jungler at a level", () => {
     pg: { "8010-9111-9104-8014|8304-8347": [50, 25] }, sh: { "0:5005": [9, 4], "1:5008": [9, 4], "2:5001": [9, 4] },
     st: { "1101-2003": [40, 20], "1102-2003": [5, 2] },
     path: { "8010|12": [30, 15], "8010|12>13": [20, 10], "8010|13": [5, 2] }, cmp: { "1|12|10>11": [8, 4] },
-    m: { secs: 60 * 10, gold: 520 * 10 }, // 520 gold a minute
+    m: { m_games: 10, secs: 10 * 60 * 25, gold: 10 * 12000 }, // 12,000 gold in an average 25:00 game
+    gm: { 3: [1400 * 20, 20], 4: [1600 * 20, 20], 7: [2500 * 20, 20], 8: [2800 * 20, 20] }, // timelines' gold by minute
     sp: { "4-11": [80, 40], "11-14": [20, 12] },
   };
   const at = (level: number) => D.jungleBuild(row, level, { ...made, items: { ...made.items, 1101: { gold: 450, stats: {} } }, runes: data.runes });
@@ -853,10 +854,30 @@ describe("a jungler at a level", () => {
   });
 
   it("shops only at recalls, with the gold earned by then", () => {
-    // 500 to start plus (520 - 120) a minute, less 450 for the pet. No recall before 3:36: only the pet.
+    // Gold from timelines between whole minutes, less 450 for the pet. No recall before 3:36: only the pet.
     for (const level of [1, 2, 4]) expect(at(level)).toMatchObject({ recall: null, items: [1101] });
-    expect(at(6)).toMatchObject({ recall: 3.6, budget: 500 + 400 * 3.6 - 450, items: [1101, 12] }); // 1,490: Whole, not Next
-    expect(at(8)).toMatchObject({ recall: 7.5, items: [1101, 12, 13] });
+    expect(at(6)).toMatchObject({ recall: 3.6, gold: 1520, budget: 1070, items: [1101, 12] }); // 1,400 + 0.6 × 200: Whole, not Next
+    expect(at(8)).toMatchObject({ recall: 7.5, gold: 2650, items: [1101, 12, 13] });
+  });
+
+  it("takes gold by the minute from timelines, else from the row's real game totals", () => {
+    const gm = { 5: [2000 * 20, 20], 6: [2300 * 19, 19], 10: [3600 * 20, 20] };
+    const m = { m_games: 10, secs: 10 * 60 * 25, gold: 10 * 12000 };
+    expect(D.goldAt({ gm, m }, 5)).toBe(2000);
+    // No row data: the fallback through 551 at 1:30, GOLD_AT_10 and the live average (27:00, 13,000).
+    expect(D.goldAt(null, 0)).toBe(500);
+    expect(D.goldAt(null, 1.5)).toBe(551);
+    expect(D.goldAt(null, 10)).toBe(D.GOLD_AT_10);
+    expect(D.goldAt(null, 27)).toBeCloseTo(13000);
+    // The row's own average: 12,000 at 25:00, and the same slope past it.
+    const slope = (12000 - 3500) / 15;
+    expect(D.goldAt({ m }, 20)).toBeCloseTo(3500 + 10 * slope);
+    expect(D.goldAt({ m }, 30)).toBeCloseTo(12000 + 5 * slope);
+    // 5:30: minute 6 has only 19 games, so from 5:00 at the fallback's slope (1:30 to 10:00).
+    const early = (3500 - 551) / 8.5;
+    expect(D.goldAt({ gm, m }, 5.5)).toBeCloseTo(2000 + 0.5 * early);
+    // 14:30, past the last measured minute (10): 3,600 plus the fallback's rise from 10:00.
+    expect(D.goldAt({ gm, m }, 14.5)).toBeCloseTo(3600 + 4.5 * slope);
   });
 
   it("buys through recipes, in the recorded order, keeping what it already has", () => {

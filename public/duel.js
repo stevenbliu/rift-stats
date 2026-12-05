@@ -605,6 +605,34 @@ export function levelMinutes(row) {
   return Object.assign(minutes, { measured });
 }
 
+/** Gold a jungler has earned by 10:00, starting 500 included: the one estimate in goldAt's fallback (DUELS.md). */
+export const GOLD_AT_10 = 3500;
+
+/**
+ * Gold this jungler has earned by a minute, starting 500 included. From its row's gm (minute: [sum of gold, games],
+ * timelines' totalGold), between whole minutes in a straight line, once both have LEVEL_MIN_GAMES games. Otherwise
+ * from the row's real totals: 500 at the start, 551 at 1:30 (passive gold only), GOLD_AT_10, then a straight line
+ * to its average gold at its average game length (m.gold / games at m.secs / games), carried on past it. Past the
+ * last measured minute, the fallback's slope from there.
+ */
+export function goldAt(row, minute) {
+  const gm = row?.gm ?? {};
+  const real = (k) => (gm[k]?.[1] >= LEVEL_MIN_GAMES ? gm[k][0] / gm[k][1] : null);
+  const m = row?.m ?? {}, games = m.m_games || m.games || 1;
+  const end = m.secs && m.gold ? [m.secs / games / 60, m.gold / games] : [27, 13000]; // live Master+ junglers' average
+  const points = [[0, 500], [1.5, 551], [10, GOLD_AT_10], end[0] > 10 ? end : [11, GOLD_AT_10 + 500]];
+  const guess = (t) => {
+    let i = 1;
+    while (i < points.length - 1 && t > points[i][0]) i++;
+    const [[x0, y0], [x1, y1]] = [points[i - 1], points[i]];
+    return y0 + ((y1 - y0) * (t - x0)) / (x1 - x0);
+  };
+  const lo = Math.floor(minute), hi = Math.ceil(minute);
+  if (real(lo) !== null && real(hi) !== null) return real(lo) + (real(hi) - real(lo)) * (minute - lo);
+  const last = Object.keys(gm).map(Number).filter((k) => k <= minute && real(k) !== null).sort((a, b) => a - b).at(-1);
+  return last === undefined ? guess(minute) : real(last) + guess(minute) - guess(last);
+}
+
 const top = (o, keep = () => true) => Object.entries(o ?? {}).filter(([k]) => keep(k)).sort((a, b) => b[1][0] - a[1][0])[0]?.[0];
 
 /** The most common item order for a keystone, finished items only. */
@@ -653,10 +681,8 @@ export function jungleBuild(row, level, data, champ) {
   const page = top(row.pg);
   const runes = page ? page.replace("|", "-").split("-").map(Number).filter((id) => data.runes[id]) : [];
   const shards = [0, 1, 2].map((slot) => Number(top(row.sh, (k) => k.startsWith(`${slot}:`))?.split(":")[1])).filter(Boolean);
-  const m = row.m ?? {};
-  const gpm = m.secs ? m.gold / (m.secs / 60) : 400;
   const recall = RECALLS.filter((r) => r <= minute + 1e-9).at(-1) ?? null;
-  const gold = Math.round(500 + Math.max(0, gpm - 120) * (recall ?? 0)); // 500 to start; the average includes passive gold from 1:05
+  const gold = Math.round(recall === null ? 500 : goldAt(row, recall));
   const start = (top(row.st) ?? "").split("-").map(Number).find((id) => PETS.has(id));
   const budget = gold - (start ? data.items[start]?.gold ?? 450 : 0);
   const { items } = shop(start ? [start] : [], budget, mainPath(row.path, runes[0]), row.cmp, data.items);

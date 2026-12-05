@@ -12,6 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
+- [ ] **Real recall times** (`RECALLS` 3:36, 7:30, ... are guesses; timelines' item purchases have them); done when builds shop at measured recalls, with a test.
+- [ ] **List every hand-picked number in InvadeOrNot** (shield 2.5 s, CC defaults, `GOLD_AT_10`, early levels...) with its real-data source; done when DUELS.md has the list and the next one is queued.
 - [ ] **More arrive-with toggles** (Lee Sin's Q1 landed from range, Q2 ready at the start); done when one more is on the page with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Kha'Zix's R stealth exit arms Sudden Impact** (not in `DASHES`); done when a test shows it armed after R.

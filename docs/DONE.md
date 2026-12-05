@@ -70,3 +70,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: Shaco's Boxes set arrive-with toggle (two boxes go off at the start, W back 10 s in; condition and engine `set`), with known-answer tests.
 - 2026-12-04: InvadeOrNot: Rengar's Ferocity, Q ready arrive-with toggle (Q, W, E cast 6 s before, empowered Q at the start), with known-answer test; live RMS gap 19.0 off, 28.1 Full Ferocity, 13.5 Q ready.
 - 2026-12-04: InvadeOrNot: Kha'Zix's Unseen Threat lands after each R and recast (it never fired), and the Evolved R arrive-with toggle (a third R and attack), with known-answer tests; live RMS gap 10.9 to 10.0, 8.7 with evolved R.
+- 2026-12-04: InvadeOrNot: real gold by minute from timelines (`gm`, crawler change, not deployed); fallback from each jungler's real game totals instead of a flat gold-per-minute.

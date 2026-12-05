@@ -91,7 +91,7 @@ describe("crawler", () => {
       d: {
         ks: { 8010: [1, 1] }, it: { 3031: [1, 1] }, vs: { 106: [1, 1] },
         sp: { "4-14": [1, 1] }, sub: {}, len: { 25: [1, 1] }, side: { 100: [1, 1] }, clr: {},
-        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {}, lm: {},
+        pg: {}, rn: { 8010: [1, 1] }, sh: {}, st: {}, path: {}, cmp: {}, bt: {}, jp: {}, mx: {}, lv: {}, lm: {}, gm: {},
         km: { // one game's numbers, by keystone
           "8010|secs": [1700, 1], "8010|dmg": [10000, 1], "8010|taken": [0, 1], "8010|mitigated": [0, 1], "8010|gold": [9000, 1],
           "8010|cs": [100, 1], "8010|kills": [1, 1], "8010|deaths": [1, 1], "8010|assists": [1, 1], "8010|ally_heal": [0, 1],
@@ -462,7 +462,7 @@ describe("clear times", () => {
       frames: [0, 60_020, 120_040, 180_060, 240_080].map((timestamp, f) => ({
         timestamp,
         participantFrames: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, {
-          participantId: i + 1, jungleMinionsKilled: f * 8, minionsKilled: 0, position: { x: 7800, y: 4000 },
+          participantId: i + 1, jungleMinionsKilled: f * 8, minionsKilled: 0, position: { x: 7800, y: 4000 }, totalGold: 500 + f * 300,
         }])),
         events: f === 3 ? [
           { type: "LEVEL_UP", timestamp: 172_431, participantId: 2, level: 4 },
@@ -557,6 +557,7 @@ describe("clear times", () => {
     expect(jungle.g).toBe(40); // timelines add no games
     expect(jungle.d.clr).toEqual({ "172|red|100": [40, 40] });
     expect(jungle.d.lm).toEqual({ 4: [172 * 40, 40] }); // level 4 at 2:52.431, rounded
+    expect(jungle.d.gm).toEqual({ 1: [800 * 40, 40], 2: [1100 * 40, 40], 3: [1400 * 40, 40], 4: [1700 * 40, 40] }); // gold each minute
     expect(summary().totals.CHALLENGER.matches).toBe(40);
     expect(summary().clears["101|CHALLENGER"]).toEqual([40, 172, 172 * 40, 172, 172]);
     expect(summary().cells["101|JUNGLE|CHALLENGER"][0]).toBe(40);

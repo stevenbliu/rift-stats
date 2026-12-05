@@ -15,6 +15,7 @@ export interface TimelineDto {
         minionsKilled: number;
         position?: { x: number; y: number };
         xp?: number;
+        totalGold?: number;
         damageStats?: { totalDamageDoneToChampions?: number };
       }>;
       events: {
@@ -164,6 +165,25 @@ export function firstPath(t: TimelineDto, puuid: string, team: number): `${PathS
  * When a player reached each level, in whole seconds, from the timeline's LEVEL_UP events: [level, seconds] for levels
  * 2 to 18, first time each. Empty when the player isn't in the timeline.
  */
+/** The last whole minute goldTimes records. */
+export const GOLD_MINUTES = 35;
+
+/**
+ * A player's gold earned so far (the timeline's totalGold, starting 500 included) at each whole minute, 1 to
+ * GOLD_MINUTES: [minute, gold]. Empty when the player isn't in the timeline.
+ */
+export function goldTimes(t: TimelineDto, puuid: string): [number, number][] {
+  const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
+  if (!id) return [];
+  const seen = new Map<number, number>();
+  for (const f of t.info.frames) {
+    const minute = Math.round(f.timestamp / 60_000), gold = f.participantFrames[String(id)]?.totalGold;
+    if (minute < 1 || minute > GOLD_MINUTES || gold === undefined || seen.has(minute)) continue;
+    seen.set(minute, gold);
+  }
+  return [...seen].sort((a, b) => a[0] - b[0]);
+}
+
 export function levelTimes(t: TimelineDto, puuid: string): [number, number][] {
   const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
   if (!id) return [];

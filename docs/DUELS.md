@@ -78,6 +78,10 @@ For a pair of junglers (A against B), one table per ultimate state:
 
 ## What each side has at a level
 
+Decided by Steven (2026-12-04): numbers come from real stats wherever the site has them or can collect them
+(timelines, match totals), not from predictions. A hand estimate is allowed only as a fallback until the data exists,
+named here as an estimate, with the data that will replace it.
+
 All from what the site already collects, per champion, role and patch, for the chosen rank and player filter.
 
 - **Level to minute (built 2026-12-04):** when a jungler usually reaches each level (level 2 after the first camp, 3 after the second, about
@@ -96,8 +100,17 @@ All from what the site already collects, per champion, role and patch, for the c
   every level, so that method can't place them; those are hand estimates (6 after about two clears). Effect on
   `duel-gaps.mjs 0` (48 pairs, builds bought at the later minutes): RMS gap 13.1 → 12.5 with levels equal, 15.0 → 13.5
   time-weighted. Timelines replace it per jungler once the crawler change is deployed (about 17 more keys per jungle row).
-- **Gold at that minute:** 500 to start plus (gold per minute - 120) for each minute; the average includes the passive
-  gold, which starts at 1:05. Less 450 for the pet.
+- **Gold at that minute (corrected 2026-12-04, `goldAt` in duel.js):** real gold from timelines: the crawler records
+  each jungler's `totalGold` (starting 500 included) at every whole minute 1-35 as `gm` (minute: [sum of gold, games];
+  `goldTimes` in `src/clear.ts`, `addGold` in `src/stats.ts`; 35 more keys per jungle row). The page takes the average
+  once a minute has 20 games, in a straight line between minutes. A fight at minute 30 happens only in games that last
+  30 minutes, so those are the right games and no share cut is needed (unlike levels). Until then, and past the last
+  measured minute, a fallback from the row's real totals: 500 at 0:00, 551 at 1:30 (passive gold only), `GOLD_AT_10`
+  (3,500, the one hand estimate), then a straight line to the jungler's real average gold at its average game length,
+  carried on past it (live Master+ 2026-12-04: 11,900-13,800 gold at 26.7-27.9 minutes over 10 popular junglers; the
+  line from 10:00 is about 500-600 a minute). The old formula, 500 + (gold per minute - 120) × minute, gave 4,100 at
+  10:00 and only about 10,000 at 27:00 (real: 13,000). Less 450 for the pet. Effect on `duel-gaps.mjs 0` (48 pairs):
+  RMS gap 12.5 → 12.5 with levels equal, 13.5 → 13.1 time-weighted. Empty until the crawler change is deployed.
 - **Shopping (built):** only at recalls (`RECALLS`: 3:36, 7:30, 11:00, then every 3.5 minutes), with the gold earned by
   then. Each item in the keystone's most common order is bought through its recipe: the recorded component order for
   the first three items, the game's recipe (`from` in items.json) otherwise, sub-components included; a half-bought item
