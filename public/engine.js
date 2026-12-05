@@ -825,12 +825,35 @@ export function simulate(s) {
     if (!first) firsts();
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first) abilityOnHits(slot);
+    if (!first) procs(slot);
     const ramp = s.ramps?.[slot];
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
     leave(slot, !!strong);
     sim.t += castTime(slot, !!recast);
+  };
+  /**
+   * procs: { P: { by: ["Q"], seconds: 3 } } that slot's cast parts land with each ability hit of by (Lillia's Dream Dust),
+   * as that slot's own hits and heals. One within seconds of the last refreshes it: it adds only the time since.
+   */
+  const procs = (from) => {
+    for (const [slot, o] of Object.entries(s.procs ?? {})) {
+      if (!o.by.includes(from)) continue;
+      const last = sim.state[`proc${slot}`];
+      sim.state[`proc${slot}`] = sim.t;
+      const share = last === undefined || !(o.seconds > 0) ? 1 : Math.min(1, (sim.t - last) / o.seconds);
+      if (share <= 0) continue;
+      const was = sim.action;
+      sim.action = slot;
+      for (const p of (s.parts?.[slot] ?? []).filter((q) => q.on === "cast" && q.times)) {
+        const amount = partAmount(p, sim.x(1)) * p.times * share;
+        if (p.type === "heal") sim.heal(amount, slot);
+        else if (p.type === "shield") sim.shield(amount, slot);
+        else sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first: false });
+      }
+      sim.action = was;
+    }
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
   const during = (slot, rank, seconds, until) => {

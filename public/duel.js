@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -262,7 +262,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -271,6 +271,15 @@ function dragonOf(spec, abilities, ranks, x) {
   if (!a || !(ranks[spec.by] > 0)) return null;
   const v = typeof spec.health === "string" ? a.nums[spec.health] : null;
   return { ...spec, health: v ? evaluate(v.e, { ...x, rank: ranks[spec.by] }) : Number(spec.health ?? 0) };
+}
+
+/** PROCS with seconds read from the passive's text when it names a number. */
+function procsOf(spec, abilities, x) {
+  if (!spec) return null;
+  return Object.fromEntries(Object.entries(spec).map(([k, o]) => {
+    const v = typeof o.seconds === "string" ? abilities.find((a) => a.key === k)?.nums[o.seconds] : null;
+    return [k, { ...o, seconds: v ? evaluate(v.e, { ...x, rank: 1 }) * (v.x ?? 1) : Number(o.seconds ?? 0) }];
+  }));
 }
 
 /** EMPOWER with max read from the passive's text when it names a number. */
@@ -408,7 +417,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes, procs: X.procs,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

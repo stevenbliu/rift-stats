@@ -104,3 +104,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Zac's E knocks up 0.5 s when released at once (`CC_SECONDS`, wiki) and a "Slingshot from afar" toggle (opens with E, 1 s), with tests; RMS gap 30.1 to 32.0 (more accurate), 35.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Ekko's W stuns and shields 3 s after its cast (`DELAYS`, wiki) and a "Sphere placed" toggle (W launched before the fight, lands at 0), with tests; RMS gap 18.1 to 13.5, 19.1 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Lillia's "Swirlseed lobbed" toggle (E thrown 1 s before, lands at 0, leaves the combo), with tests; RMS gap 47.4 to 46.5 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Lillia's Dream Dust lands with every ability hit (`PROCS`: 5% max health burn and heal over 3 s, refreshes add only the time since), with tests; her RMS gap 47.4 to 33.0.

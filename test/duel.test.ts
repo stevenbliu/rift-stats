@@ -1025,6 +1025,31 @@ describe("Lillia's Swirlseed lobbed from range (CONDITIONS)", () => {
   });
 });
 
+describe("Lillia's Dream Dust (PROCS): every ability hit burns 5% max health and heals her", () => {
+  const lillia = () => D.prepare({ champ: read("champions/Lillia"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("reads its 3 s from the passive's text; Lee Sin has none", () => {
+    expect(lillia().procs).toEqual({ P: { by: ["Q", "W", "E", "R"], seconds: 3 } });
+    expect(lee().procs).toBeNull();
+  });
+
+  it("vs Lee Sin level 3: 804.3 x 5% = 40.215 magic x 100/135.02 = 29.78 and 6 x 2.2147 = 13.29 healed with her first Q; a refresh adds only the time since", () => {
+    const Y = lee(), log = D.duel(lillia(), Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0);
+    expect(Y.me.hp.total).toBeCloseTo(804.3, 6);
+    const burn = log.filter((e: any) => e.kind === "hit" && e.key === "P"), heal = log.filter((e: any) => e.kind === "heal" && e.key === "P");
+    const q = log.find((e: any) => e.kind === "hit" && e.key === "Q"), w = log.find((e: any) => e.kind === "hit" && e.key === "W");
+    const full = 804.3 * 0.05 * 100 / 135.02375, healed = 6 * (1 + (14 / 17) * 2 * (0.7025 + 0.0175 * 2)); // champion heal 6-90 by level
+    expect(burn[0]).toMatchObject({ t: q.t });
+    expect(burn[0].amount).toBeCloseTo(full, 6);
+    expect(heal[0].amount).toBeCloseTo(healed, 6);
+    // W 1.54 s later refreshes the 3 s burn: only those 1.54 s of the first one counted on top of the new one.
+    expect(burn[1].t).toBeCloseTo(w.t, 6);
+    expect(burn[1].amount).toBeCloseTo(full * (w.t - q.t) / 3, 6);
+    expect(heal[1].amount).toBeCloseTo(healed * (w.t - q.t) / 3, 6);
+  });
+});
+
 describe("Jarvan IV's flag planted (CONDITIONS)", () => {
   const j4 = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/JarvanIV"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

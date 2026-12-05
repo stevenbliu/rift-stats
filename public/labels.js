@@ -265,6 +265,16 @@ export const DELAYS = {
 };
 
 /**
+ * Duels only: passives whose own parts each ability hit applies, by: the slots that apply them. Lillia's Dream Dust
+ * (her abilities apply 5% (+1.25% per 100 AP) max health magic damage over 3 s and heal her over that time against
+ * champions). seconds (a name in the passive's text, or a number): a new application within that time refreshes the
+ * last, so it adds only the time since; the burn and heal are counted at the application.
+ */
+export const PROCS = {
+  Lillia: { P: { by: ["Q", "W", "E", "R"], seconds: "duration" } },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */

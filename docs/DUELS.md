@@ -970,6 +970,20 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   only saves E's 0.25 s cast, since her combos already open with E; vs Lee Sin level 3 the fight ended the same. Not
   worth a toggle until distance (walking in while he's stunned) is modeled.
 
+## Passives that every ability applies (2026-12-05, `PROCS` in labels.js)
+
+- Passive parts fired only when "P" itself was cast, which never happens: Lillia's Dream Dust was read from her text
+  but never landed. `PROCS` lists passives whose own parts land with each ability hit (by: the slots), as hits and
+  heals keyed "P". Lillia: 5% (+1.25% per 100 AP) max health magic damage over 3 s and 6-90 (by level, + 5% AP) healed
+  over that time against champions, applied by Q, W, E and R.
+- Refresh: a new application within 3 s (the text's duration) refreshes the last, so its remaining burn is lost. The
+  burn and heal are counted when applied, each one adding only the time since the last (a whole one after 3 s or
+  more). Level 3 vs Lee Sin (804.3 health, 35.02 MR): first Q at 0.31 burns 29.78 and heals 13.29; W at 1.85 adds
+  29.78 x 1.54/3 = 15.28 and heals 6.82.
+- Live Master+ data (`duel-gaps.mjs 0 Lillia`, 8 pairs): RMS gap 47.4 to 33.0 (time-weighted 34.2). She now wins 6-40%
+  of fights vs 48-57% of games, still B at every even level vs Wukong, Lee Sin, Viego and Jarvan IV. Next to check:
+  W's center hit (3x, 240 at rank 1; the duel counts the edge's 80), Prance's move speed and her kiting.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't
