@@ -1792,3 +1792,36 @@ describe("Bel'Veth's E strikes", () => {
     expect(X.gaps.map(([k]: any) => k)).not.toContain("E");
   });
 });
+
+describe("cast times (CAST_TIMES, from the wiki)", () => {
+  const dmg = (n: number) => [{ type: "true", terms: [{ e: n, scale: 1 }], on: "cast", times: 1 }];
+  const base = { build: { champ: champ("A", 60), level: 1, items: [], runes: [], shards: [], opt: {} }, data: made, target: E.plainTarget({ hp: 50000, armor: 0, mr: 0, kind: "champion" }), ranks: { Q: 1, W: 1, E: 1 }, onHit: {}, parts: { Q: dmg(100), W: dmg(50), E: dmg(20) } };
+  const at = (r: any) => r.casts.map((c: any) => c.t);
+
+  it("every cast takes 0.25 s unless listed: Q 0 and W 0.5 put the casts at 0, 0 and 0.5", () => {
+    expect(at(E.simulate({ ...base, actions: ["Q", "W", "E"] }))).toEqual([0, 0.25, 0.5]);
+    expect(at(E.simulate({ ...base, actions: ["Q", "W", "E"], castTimes: { Q: 0, W: 0.5 } }))).toEqual([0, 0, 0.5]);
+  });
+
+  it("a recast has its own time (Qr): Q 0.25, its recast 0, so W follows the recast at once", () => {
+    const casts = [{ key: "Q", cd: [20] }, { key: "W", cd: [20] }];
+    const play = (castTimes: any) => at(E.simulate({ ...base, opening: ["Q", "Q", "W"], recasts: { Q: [{ parts: [0] }] }, fight: { seconds: 2, attack: false, casts }, endless: true, castTimes }));
+    expect(play(undefined)).toEqual([0, 0.25, 0.5]);
+    expect(play({ Qr: 0 })).toEqual([0, 0.25, 0.25]);
+    expect(play({ Q: 0 })).toEqual([0, 0, 0]); // without Qr, the recast takes Q's time
+  });
+
+  it("real junglers carry the wiki's times: Hecarim's casts are instant, Lee Sin's Q2 and Talon's E too", () => {
+    const g = (id: string) => D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    expect(g("Hecarim").castTimes).toEqual({ Q: 0, W: 0, E: 0, R: 0 });
+    expect(g("LeeSin").castTimes.Qr).toBe(0);
+    expect(g("Talon").castTimes.E).toBe(0);
+    expect(g("Graves").castTimes).toEqual({}); // not listed: 0.25 each
+    // Hecarim's opening E W AA Q AA: E and W at 0, the attack starts at once.
+    const h = g("Hecarim");
+    const r = E.simulate({ build: h.build, data, target: { ...h.me, kind: "champion" }, ranks: h.ranks, parts: h.parts, onHit: h.onHit, timed: h.timed, opening: h.opening, recasts: h.recasts, fight: { seconds: 3, attack: true, casts: h.casts }, endless: true, castTimes: h.castTimes });
+    const first = (k: string) => r.casts.find((c: any) => c.key === k)?.t;
+    expect(first("E")).toBe(0);
+    expect(first("W")).toBe(0);
+  });
+});

@@ -35,6 +35,19 @@ export const RECASTS = {
 };
 
 /**
+ * Seconds each cast takes, where it isn't 0.25 (the engine's default); Qr: Q's recasts. From the wiki's "Cast time"
+ * (2026-12-05): the game files' spellCastTime/mCastTime don't match it (Hecarim W 0.44, Viego E 0, Lee Sin Q2 0.25 in
+ * the files; none, 0.5 and none on the wiki), so they aren't read. Talon Q and Viego R scale with attack windup: their
+ * time at base attack speed (0.198 and 0.35).
+ */
+export const CAST_TIMES = {
+  LeeSin: { Qr: 0, W: 0, Wr: 0, Er: 0 }, // Q, E, R 0.25
+  Hecarim: { Q: 0, W: 0, E: 0, R: 0 },
+  Talon: { Q: 0.2, E: 0, R: 0 }, // W 0.25
+  Viego: { Q: 0, W: 0, E: 0.5, R: 0.35 },
+};
+
+/**
  * Abilities with charges: how many, and the seconds one charge takes to come back, by rank. Our data has only the
  * cooldown between casts (0 to 1 s); the refresh is the game files' mMaxAmmo and mAmmoRechargeTime (16.23). Rengar's
  * Q, W and E are one charge each, so the refresh is their real cooldown. Zyra W's seeds and Ivern W's brush do

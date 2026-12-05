@@ -774,7 +774,7 @@ describe("InvadeOrNot", () => {
     expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 6 Even start · /);
     expect(page.querySelectorAll(".iv-card").length).toBe(2);
     // Lee Sin's combo from level 6, "Q W R Q AA E AA", in the order that does best against Xin Zhao's
-    expect($(page, ".iv-card .iv-combo").textContent).toBe("QREQAAWAA↻");
+    expect($(page, ".iv-card .iv-combo").textContent).toBe("QERQAAWAA↻");
     expect($(page, ".iv-card .iv-reorder").getAttribute("data-tip")).toBe("Reordered; usual: Q W R Q AA E AA");
     expect(page.querySelectorAll(".iv-chart path").length).toBe(2);
     // What the fight leaves out, on the side's card: nothing listed for Lee Sin or Xin Zhao.

@@ -429,6 +429,7 @@ export function plainTarget(t, hpPct = 100) {
  *     refresh of one charge, one at a time (Vi E). combo: cast only in the opening. Form swappers: form (0 or 1) casts only
  *     in that form, and the one cast with swap switches form (back: the ability cast when it swaps back to form 0); after the opening it is cast when the current form has
  *     nothing ready and the other form has something ready (Nidalee, Jayce, Elise). Every fight starts in form 0.
+ *   castTimes: { Q: 0, Qr: 0 } seconds each cast takes (Qr: Q's recasts), 0.25 when not listed (CAST_TIMES in labels.js).
  *   opening: ["Q", "A", ...] played first in a fight, a combo: an ability still on cooldown is a recast, which only takes time
  *     unless recasts has it. recasts: { Q: [{ parts, scale, moved }] } (RECASTS in labels.js).
  *   endless: keep going past the target's death (the duel adds the other side's healing itself).
@@ -745,6 +746,8 @@ export function simulate(s) {
     }
   };
   /** recast: { spec, n } for the nth recast (RECASTS), which deals only its own parts. */
+  /** Seconds a cast takes (castTimes: { Q: 0, Qr: 0 }, Qr for its recasts; 0.25 when not listed). */
+  const castTime = (slot, recast) => (recast ? s.castTimes?.[`${slot}r`] : undefined) ?? s.castTimes?.[slot] ?? 0.25;
   const cast = (slot, held, until = Infinity, recast = null) => {
     sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
@@ -796,7 +799,7 @@ export function simulate(s) {
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
     leave(slot, !!strong);
-    sim.t += 0.25;
+    sim.t += castTime(slot, !!recast);
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
   const during = (slot, rank, seconds, until) => {
@@ -926,7 +929,7 @@ export function simulate(s) {
       if (waiting.has(a)) { if (c && sim.t < readyAt(c, seed.last) - 1e-9) continue; waiting.delete(a); } // cast before the fight, not back yet
       if (c && seed.last[a] !== undefined && sim.t < readyAt(c, seed.last) - 1e-9) { // a recast
         const n = (recasts[a] = (recasts[a] ?? 0) + 1), spec = s.recasts?.[a]?.[n - 1];
-        if (spec) cast(a, null, seconds, { spec, n }); else sim.t += 0.25;
+        if (spec) cast(a, null, seconds, { spec, n }); else sim.t += castTime(a, true);
         continue;
       }
       if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it

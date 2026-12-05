@@ -73,3 +73,4 @@ One line per finished queue item, newest first.
 - 2026-12-04: InvadeOrNot: real gold by minute from timelines (`gm`, crawler change, not deployed); fallback from each jungler's real game totals instead of a flat gold-per-minute.
 - 2026-12-04: InvadeOrNot: real recall times from timelines' purchases (`rc`, crawler change, not deployed); builds shop at each jungler's measured recalls, `RECALLS` only as fallback.
 - 2026-12-04: InvadeOrNot: every hand-picked number listed in DUELS.md ("Hand-picked numbers") with its kind and the real source that replaces it; real cast times queued next.
+- 2026-12-05: InvadeOrNot: real cast times for Lee Sin, Hecarim, Talon and Viego (`CAST_TIMES`, wiki; the game files' fields don't match it); recasts timed on their own.

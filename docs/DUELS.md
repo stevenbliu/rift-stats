@@ -490,7 +490,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Pet stages | `PET_MINUTES` duel.js | Smite on champions 4:30, grown 11:00 | estimate | timelines: treats come from camps and takedowns; frames' `jungleMinionsKilled` (4 a camp) and kill events give the minute 15 and 35 treats are reached |
 | Bel'Veth's Lavender | `countsAt` duel.js | 2.5 a minute from 1:30 | estimate | timelines: large camps (frames' jungle CS) plus 2 per takedown, per minute |
 | Rune stacks | `opt` in duel.js | Legend 1 a minute, Dark Harvest a soul every 2 min, Conditioning from 12:00 | Legend/Harvest estimate, Conditioning game rule | match totals' rune values at game end (`perks` var1-3, e.g. Dark Harvest souls) over game length |
-| Cast time | engine.js `sim.t += 0.25` | every cast and wasted step 0.25 s | estimate | the game files' cast times per ability (`mCastTime` in the champion .bin files, as Shyvana's fury was read) |
+| Cast time | `CAST_TIMES` labels.js, engine.js `castTime` | wiki's cast time for Lee Sin, Hecarim, Talon, Viego; 0.25 s for everyone else and for wasted steps | game rule (wiki, 2026-12-05) for those four, estimate for the rest | the wiki's "Cast time" per ability, champion by champion (the game files don't match it, see Cast times) |
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
@@ -504,8 +504,8 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Games before a measured number counts | `LEVEL_MIN_GAMES`, `LEVEL_REACH` duel.js; `FEW` invade.js | 20 games, 90% reach; 30 games for a real win rate | choice | none |
 
 Not listed: the labels.js tables' numbers that name a token in the ability text (`RECOVERS`, `HIDES`, `RAMPS`, `HELD`
-and so on); their values come from the texts at the side's rank. Next to replace: the cast time (it touches every
-fight; queued), then the pet stages.
+and so on); their values come from the texts at the side's rank. Next to replace: the pet stages, and the cast times of the
+junglers not yet in `CAST_TIMES`.
 
 ## Free tier
 
@@ -746,3 +746,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   47, Naafiri 39); evolved Q and R together: 11.2. Evolved R lowers some pairs because the combo's last Q, still on
   cooldown, takes 0.25 s as if it were a recast before the third R (queued). Left out: the evolved stealth's length, R's
   move speed, and Sudden Impact armed by leaving stealth.
+
+## Cast times (2026-12-05)
+
+Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't
+match the wiki's cast times, which match the game: Hecarim W 0.44 s in the files, none on the wiki; Viego E 0 vs
+0.5; Lee Sin Q2 0.25 vs none; Hecarim R `mCastTime` 0.01 with `spellCastTime` 0.75. No rule over these fields gave the
+wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wiki's times where they differ from
+0.25, and Qr (W, E and Rr likewise) for an ability's recasts; a recast not listed takes the first cast's time.
+- Lee Sin: Q, E, R 0.25; Q2, W, W2, E2 none. Hecarim: all none. Talon: Q 100% of his windup (0.198 s at base attack
+  speed, used as 0.2), W 0.25, E and R none. Viego: Q and W none, E 0.5, R 140% of his windup (0.35 s at base).
+- Windup-based times are fixed at base attack speed (named assumption; they shorten with attack speed).
+- Effect: Lee Sin's best level-6 order against Xin Zhao went from Q R E Q to Q E R Q (W2 and E2 now free).
+- Next: the other most played junglers (Graves, Kha'Zix, Jarvan IV, Qiyana, ...), from their wiki pages.
