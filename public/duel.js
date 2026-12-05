@@ -173,12 +173,14 @@ export function prepare(side, data) {
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
   const set = []; // traps set before the fight (Shaco's boxes): they go off at the start, their cooldown running since ago
   const landed = []; // first casts landed before the fight (Lee Sin's Q1): like set, and their recast is open at the start
+  const thrown = []; // casts landed before the fight with no recast (Talon's Rake): like set, and the combo's first cast of it is gone
   for (const c of conditions) {
     if (c.empower && (ranks[c.empower.by[0]] ?? 0) > 0) empower = { ...c.empower };
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
     for (const k of (c.set ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; }
     for (const k of (c.landed ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; landed.push(k); }
+    for (const k of (c.thrown ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; thrown.push(k); }
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
   }
   // A first cast landed before the fight: the combo's first cast of it is gone, and its next one (the recast) goes first,
@@ -189,6 +191,11 @@ export function prepare(side, data) {
     return list;
   };
   let shown = text ?? null; // the combo as the side card shows it
+  const drop = (list, k) => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); return list; };
+  for (const k of thrown) {
+    drop(opening, k);
+    if (shown) shown = drop(shown.split(" "), k).join(" ");
+  }
   for (const k of landed) {
     lead(opening, k);
     if (shown) shown = lead(shown.split(" "), k).join(" ");
@@ -314,7 +321,8 @@ export function countsAt(id, minute) {
  * learned); more: ["R", "AA"] steps added to the end of the combo with the ultimate; castTimes: { W: 0 } over CAST_TIMES (a
  * form's own cast times); landed: ["Q"] first casts landed ago seconds before (from range): each goes off at the start like
  * set, its cooldown running since ago, its recast open: the combo's first cast of it is dropped and the next (the recast)
- * moves to the front; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
+ * moves to the front; thrown: ["W"] the same for a cast with no recast (Talon's Rake): it goes off at the start like set and the
+ * combo's first cast of it is dropped; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead.
  */
 export const CONDITIONS = {
@@ -327,6 +335,7 @@ export const CONDITIONS = {
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } },
     { key: "evolvedr", label: "Evolved R", tip: "Evolved Void Assault: R can be recast twice instead of once, so he goes invisible three times and lands Unseen Threat (magic damage on his next attack) once more", need: "R", recasts: { R: [{ parts: [], rearm: true }] }, more: ["R", "AA"] }],
   LeeSin: [{ key: "q1", label: "Q1 landed", tip: "Opens with Sonic Wave from range: Q1 hits as the fight starts (cast 1 s before, cooldown running) and he flies in with Q2 first", need: "Q", landed: ["Q"], ago: 1 }],
+  Talon: [{ key: "rake", label: "Rake thrown", tip: "Opens with Rake from range: its blades hit on the way out and back as the fight starts (cast 1 s before, cooldown running), and his combo goes on without it", need: "W", thrown: ["W"], ago: 1 }],
   Graves: [{ key: "grit", label: "Full Grit", tip: "Fights at a camp he was clearing: 8 True Grit stacks from Quickdraw, kept up as he keeps hitting (armor and half as much magic resist per stack)", need: "E", buffs: { E0: 8 } }],
   Viego: [{ key: "chargedw", label: "Charged W", tip: "Charges Spectral Maw out of sight and opens with it: the first W stuns for the full 1.25 s (0.25 s uncharged, as later ones in the fight)", need: "W", opens: ["W"], charged: { W: "maxstuntt" } }],
   Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],

@@ -12,7 +12,9 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (next: Talon's or Qiyana's opener; Lee's Q1, Graves' Full Grit and Viego's Charged W are in); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (next: Qiyana's opener; Lee's Q1, Graves' Full Grit, Viego's Charged W and Talon's Rake are in); done when one more is on the page with a test.
+- [ ] **Talon's Q heals without a kill** (14.4 at level 3 vs Lee Sin; the text heals only on a kill); done when a failing test shows it and it is fixed.
+- [ ] **Why Talon loses too many fights** (27-49% vs 45-54% of games, even with Rake thrown); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.
 - [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.

@@ -771,6 +771,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   IV 49 to 59%, Lee Sin 46 to 54%); off by default. Not modeled: the charge's longer dash and self-slow, charging W in
   the fight (cast time stays none). No page test: Viego isn't in the sample data (the toggles' rendering is tested
   with Lee Sin's).
+- Talon's Rake thrown (2026-12-05, `thrown` in a condition): he opens with Rake from range; both its hits (out and
+  back) go off at the start like a set trap, W's cooldown running since 1 s before, and the combo's first W is dropped
+  ("W AA Q AA" to "AA Q AA"; with R "Q AA AA R AA Q AA"), so his first attack comes at 0 instead of after W's 0.25 s.
+  Both hits at 0 is a simplification (the blades come back about a second later). Known answers (level 3, rank 1, no
+  items, vs Lee Sin level 3, 42.64 armor): 35.05 and 42.06 (50 and 60 x 100/142.64) at 0, the next W at 8 s (9 s
+  cooldown). Live Master+ (`COND=rake duel-gaps.mjs 0 Talon`): RMS gap 16.0 to 13.2 (Qiyana 34 to 43% of 54, Kha'Zix
+  39 to 43% of 53, Rengar 37 to 41% of 45, Lee Sin 27 to 30% of 49); off by default. Talon still wins too few fights
+  (27-49% vs 45-54% of games; queued). The 1 s is a round number like Lee's Q1.
 
 ## Cast times (2026-12-05)
 

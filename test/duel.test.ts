@@ -809,6 +809,31 @@ describe("Graves' Full Grit (CONDITIONS)", () => {
   });
 });
 
+describe("Talon's Rake thrown from range (CONDITIONS)", () => {
+  const talon = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Talon"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("W goes off at the start (cast 1 s before) and leaves the combo (\"W AA Q AA\" to \"AA Q AA\"); W unlearned: nothing", () => {
+    expect(talon()).toMatchObject({ set: [], before: {}, opening: ["W", "A", "Q", "A"], combo: "W AA Q AA" });
+    expect(talon(["rake"])).toMatchObject({ set: ["W"], before: { W: 1 }, open: [], opening: ["A", "Q", "A"], combo: "AA Q AA" });
+    expect(talon(["rake"], { Q: 3, W: 1, E: 1, R: 1 })).toMatchObject({ opening: ["Q", "A", "A", "R", "A", "Q", "A"], combo: "Q AA AA R AA Q AA" });
+    expect(talon(["rake"], { Q: 1, W: 0, E: 1, R: 0 })).toMatchObject({ set: [], before: {} });
+  });
+
+  it("vs Lee Sin level 3: out 35.05 and back 42.06 at 0 (50 and 60 x 100/142.64 armor), the attack at 0 not 0.25, the next W at 8 s", () => {
+    const Y = lee(), on = D.duel(talon(["rake"]), Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit");
+    const off = D.duel(talon(), Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit");
+    const m = 100 / (100 + Y.me.armor.total);
+    expect(Y.me.armor.total).toBeCloseTo(42.6375, 6);
+    const w = on.filter((e: any) => e.key === "W");
+    expect(w.map((e: any) => e.t)).toEqual([0, 0, 8, 8]); // W's 9 s cooldown, cast 1 s before
+    expect(w[0].amount).toBeCloseTo(50 * m, 6);
+    expect(w[1].amount).toBeCloseTo(60 * m, 6);
+    expect(on.find((e: any) => e.key === "A").t).toBe(0); // no 0.25 s cast for W in the fight
+    expect(off.find((e: any) => e.key === "A").t).toBeCloseTo(0.25, 6);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");
