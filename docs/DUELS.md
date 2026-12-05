@@ -993,3 +993,9 @@ wiki's answers, so the files aren't read. `CAST_TIMES` in labels.js lists the wi
   "1 • 1.25": the kick's 1 s, then 1.25 s once the hemolith hits before she dashes; listed as 2.25 s (named reading),
   flight and dash not counted (no seconds on the wiki).
 - Next: Diana, Vi, Warwick, Nidalee, Kindred and the rest; Briar E's charge.
+- Lillia's Swirlseed lobbed (2026-12-05, `thrown` toggle, off by default): E lobbed from range as she comes in (cast 1 s
+  before, 12 s cooldown running) lands as the fight starts and leaves the combo ("AA Q AA W AA E AA AA Q" to "AA Q AA W
+  AA AA AA Q"; at 6 "E R W Q" to "R W Q"). Level 3 vs Lee Sin: 60 magic x 100/135.02 = 44.44 at 0 instead of 3.39 s.
+  Live Master+ data (`COND=seed duel-gaps.mjs 0 Lillia`), 8 pairs: RMS gap 47.4 off, 46.5 on. Either way she wins 0-13%
+  of fights vs 48-57% of games (every even level B): Dream Dust (her passive's max-health burn on every ability),
+  Prance's move speed and her kiting are the first things to check. Queued.

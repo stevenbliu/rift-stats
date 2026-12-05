@@ -1004,6 +1004,27 @@ describe("Talon's Rake thrown from range (CONDITIONS)", () => {
   });
 });
 
+describe("Lillia's Swirlseed lobbed from range (CONDITIONS)", () => {
+  const lillia = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }, level = 3) => D.prepare({ champ: read("champions/Lillia"), level, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("E goes off at the start (cast 1 s before) and leaves the combo; at 6 \"E R W Q\" to \"R W Q\"; E unlearned: nothing", () => {
+    expect(lillia()).toMatchObject({ set: [], before: {}, combo: "AA Q AA W AA E AA AA Q" });
+    expect(lillia(["seed"])).toMatchObject({ set: ["E"], before: { E: 1 }, open: [], combo: "AA Q AA W AA AA AA Q" });
+    expect(lillia(["seed"], { Q: 3, W: 1, E: 1, R: 1 }, 6)).toMatchObject({ combo: "R W Q" });
+    expect(lillia(["seed"], { Q: 1, W: 1, E: 0, R: 0 })).toMatchObject({ set: [], before: {} });
+  });
+
+  it("vs Lee Sin level 3: E hits 44.44 at 0 (60 magic x 100/135.02 magic resist), not at 3.39 after her third attack", () => {
+    const Y = lee(), hits = (X: any) => D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "E");
+    const on = hits(lillia(["seed"])), off = hits(lillia());
+    expect(Y.me.mr.total).toBeCloseTo(35.02375, 6);
+    expect(on.map((e: any) => e.t)).toEqual([0]); // 12 s cooldown from 1 s before: back at 11, not in the combo's loop by 12
+    expect(on[0].amount).toBeCloseTo(60 * 100 / 135.02375, 6);
+    expect(off[0].t).toBeGreaterThan(3);
+  });
+});
+
 describe("Jarvan IV's flag planted (CONDITIONS)", () => {
   const j4 = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/JarvanIV"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

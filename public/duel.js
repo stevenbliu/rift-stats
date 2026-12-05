@@ -387,6 +387,7 @@ export const CONDITIONS = {
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   RekSai: [{ key: "fury", label: "Full Fury", tip: "Comes straight from a camp with full Fury (100, from 4 hits; it drains a few seconds out of combat): her first Furious Bite deals 120% of its damage as true damage; off, she starts from none and 4 hits (attacks and her E) fill it", need: "E", full: true }],
   Ekko: [{ key: "sphere", label: "Sphere placed", tip: "Launched Parallel Convergence 3 s before the fight (its delay): the sphere forms as the fight starts and he walks in, stunning for 2.25 s and shielding at once, and his combo goes on without W; off, his W stuns and shields 3 s after its cast", need: "W", thrown: ["W"], ago: 3 }],
+  Lillia: [{ key: "seed", label: "Swirlseed lobbed", tip: "Lobs Swirlseed from range as she comes in (cast 1 s before, cooldown running): it lands as the fight starts with its damage, and her combo goes on without it", need: "E", thrown: ["E"], ago: 1 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
