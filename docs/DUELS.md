@@ -669,6 +669,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   no bonus AD, 162 to 226.8, x 100/200 against 100 armor = 81 to 113.4. Live Master+ (`COND=gate duel-gaps.mjs 0 Jayce`),
   RMS gap 12.9 off to 9.9 on (Lee 27 to 30% of fights vs 48% of games, Jarvan 31 to 36 vs 49, Talon 44 to 50 vs 43). Off
   by default like the other toggles, though it brings him closer.
+- Aatrox's Q edges hit (2026-12-05, `parts` in a condition, needs Q; `CC_IF` in labels.js): the Darkin Blade's text knocks
+  up only what its edge hits, but every Q knocked up (0.5 s) while dealing the plain damage. Now the knock-up comes only
+  with the toggle (`CC_IF`: crowd control that needs a condition on), together with QEdgeDamage (1.75x, recasts 1.25x and
+  1.5625x on top). Known answer: level 3, Q1, AD 67.375, vs Lee Sin's 42.6375 armor: 50.425, 63.03, 78.79 raw off, 1.75x
+  on. Live Master+ (`duel-gaps.mjs 0 Aatrox`, 8 pairs): RMS gap 10.5 before, 6.7 with edge-only knock-ups (off), 22.5 on
+  (Graves 83% of fights vs 52% of games, Qiyana 79 vs 48): off by default. Not modeled: edge hits cutting his passive's
+  cooldown by 4 s (2 s for other hits; no passive cooldown is cut by hits except Umbra Blades), queued.
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a

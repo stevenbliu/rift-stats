@@ -256,6 +256,14 @@ export const CC_SECONDS = {
 };
 
 /**
+ * Duels only: crowd control that comes only with a condition on (CONDITIONS key), none otherwise. Aatrox's Q knocks up
+ * only what its edge hits ("If they are hit on the edge, they are briefly Knocked Up"), the edge being his toggle.
+ */
+export const CC_IF = {
+  Aatrox: { Q: "edges" },
+};
+
+/**
  * Duels only: casts whose crowd control and shields land this many seconds after the cast, not with it. Ekko's W: the
  * chronosphere forms 3 s after he launches it (wiki, 2026-12-05) and he walks in to detonate it (stun and shield then).
  * A cast set before the fight (CONDITIONS set or thrown) has already waited: its effects land as the fight starts.

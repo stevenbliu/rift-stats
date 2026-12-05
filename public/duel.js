@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -247,6 +247,8 @@ export function prepare(side, data) {
   // What the engine leaves out of this side's abilities, learned ones only (the passive always).
   const gaps = (side.gaps ?? GAPS[champ.id] ?? []).filter(([k]) => k === "P" || (ranks[k] ?? 0) > 0);
   const without = (FORM_ONLY[champ.id] ?? []).filter((f) => !conditions.some((c) => c.form === f));
+  // Crowd control that needs a condition on (CC_IF: Aatrox's Q edge), dropped while it is off.
+  const ccOff = Object.entries(side.ccIf ?? CC_IF[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key);
   // A form's bonus magic damage after entering combat (Shadow Assassin), its share and length read from the passive.
   // Parts with their own cooldown that attacks shorten (cool: Umbra Blades) start the fight just used, unless a condition
   // brings them in ready (unlocked: ["P"]).
@@ -262,7 +264,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -400,6 +402,7 @@ export const CONDITIONS = {
     { key: "center", label: "W center hit", tip: "Lands Watch Out! Eep! with the target in its center (aimed after Swirlseed's slow): 3x damage (240 instead of 80 at rank 1); off, it hits with the outer edge", need: "W", parts: { W: { 0: { times: 0 }, 1: { times: 1 } } } }],
   MonkeyKing: [{ key: "stone", label: "Stone Skin stacked", tip: "Comes straight from a camp with 5 Stone Skin stacks (5 s each, refreshed by every hit he or his clone lands, so kept up as he fights): his passive's bonus armor is 6 times as much (4.5-10 by level, x6); off, only the base amount", buffs: { P0: 6 } }], // P0 counts the base (1) and the 5 stacks
   Jayce: [{ key: "gate", label: "Shock Blast gated", tip: "Fires every Shock Blast through Acceleration Gate (placed as he swaps, its cast and cooldown not counted): 1.4x damage (227 instead of 162 at rank 3); off, plain Shock Blasts", need: "E", parts: { Q2: { 0: { times: 0 }, 1: { times: 1 } } } }],
+  Aatrox: [{ key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -485,7 +488,7 @@ function timeline(X, Y, data, seconds) {
     const late = c.recast ? 0 : castLate(c.key);
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
-    const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
+    const cc = X.ccOff?.includes(c.key) ? null : ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
     if (cc && CC_SECONDS[X.id]?.[c.key] !== undefined) cc.seconds = CC_SECONDS[X.id][c.key]; // a quick release (Zac's E)
     // Charged before the fight (CONDITIONS charged): the first cast's crowd control lasts the named length.
     if (cc && X.charged?.[c.key] > 0 && !c.recast && !(firsts ??= new Set()).has(c.key)) { firsts.add(c.key); cc.seconds = Math.min(2.5, X.charged[c.key]); }

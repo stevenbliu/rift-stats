@@ -2554,3 +2554,28 @@ describe("Jayce's Shock Blast gated (CONDITIONS)", () => {
     expect(J(["gate"]).opening).toEqual(J().opening);
   });
 });
+
+describe("Aatrox's Q edges hit (CONDITIONS, CC_IF)", () => {
+  // Level 3, ranks Q1 W1 E1, no items: AD 60 + 5 x 2 x 0.7375 = 67.375; Q 10 + 0.6 x 67.375 = 50.425, its recasts
+  // 1.25x and 1.5625x (63.03125, 78.7890625); the edge 1.75x each. Lee Sin's armor at 3: 42.6375.
+  const aatrox = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Aatrox"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "Q");
+  const cut = 100 / 142.6375, raw = [50.425, 63.03125, 78.7890625];
+
+  it("off: the three Qs hit plain and knock up no one", () => {
+    expect(lee().me.armor.total).toBeCloseTo(42.6375, 6);
+    const log = qs(aatrox());
+    expect(log.filter((e: any) => e.kind === "hit").map((e: any) => e.amount)).toEqual(raw.map((r) => expect.closeTo(r * cut, 6)));
+    expect(log.filter((e: any) => e.kind === "cc")).toEqual([]);
+  });
+
+  it("on: 1.75x damage and a 0.5 s knock-up on each Q; the combo is unchanged; Q unlearned: nothing", () => {
+    const log = qs(aatrox(["edges"]));
+    expect(log.filter((e: any) => e.kind === "hit").map((e: any) => e.amount)).toEqual(raw.map((r) => expect.closeTo(1.75 * r * cut, 6)));
+    expect(log.filter((e: any) => e.kind === "cc").map((e: any) => [e.word, e.amount])).toEqual([["knocked up", 0.5], ["knocked up", 0.5], ["knocked up", 0.5]]);
+    expect(aatrox(["edges"]).combo).toBe(aatrox().combo);
+    expect(aatrox(["edges"], { Q: 0, W: 1, E: 1, R: 0 }).conditions).toEqual(["edges"]);
+    expect(qs(aatrox(["edges"], { Q: 0, W: 1, E: 1, R: 0 }))).toEqual([]);
+  });
+});
