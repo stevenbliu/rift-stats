@@ -494,6 +494,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Unstated CC length | `ccOf` duel.js | 1 s for a stop, 0.5 s for a knock, at most 2.5 s | estimate | the game files' durations per ability, where the text has no number |
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
+| Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -950,6 +951,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   physical one); with W unlearned (no burrowed openers) it stays plain and the next is 84. So the Full Fury toggle now
   changes little when W is learned. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs): RMS gap 11.0 to 10.7
   (time-weighted 12.5 to 12.4); Rengar 64% of fights vs 47% of games and Graves 61 vs 45 are unchanged.
+- Ekko's chronosphere and Sphere placed (2026-12-05, `DELAYS` in labels.js, `thrown` toggle): his W stunned 2.25 s
+  and shielded at its cast; in game the sphere forms 3 s after it (wiki) and he walks in to detonate it. Now its crowd
+  control and shield land 3 s after the cast; a cast set before the fight (`set`, `thrown`) has already waited, so its
+  effects land as the fight starts. The toggle (off by default): W launched 3 s before, from out of sight, so the
+  stun and shield come at 0 and his combo goes on without W (E and Q 0.25 s sooner). Known answers (level 3, W1, no
+  AP, vs Lee Sin level 3): 2.25 s stun and 100 shield at 3 s off, at 0 on. Live Master+ (`duel-gaps.mjs 0 Ekko`, 8
+  pairs): RMS gap 18.1 to 13.5 (time-weighted 21.1 to 13.1) with the delay; 19.1 (22.3) with the toggle on. The toggle
+  reads worse partly because his shield runs out while Lee is stunned and can't hit him (Lee Sin 47 to 39% of fights
+  vs 53% of games): walking in at the best moment isn't modeled.
 - Elise's Cocoon landed from range (tried 2026-12-05, not added): as a `thrown` E it stuns at 0 with the same 1.6 s and
   only saves E's 0.25 s cast, since her combos already open with E; vs Lee Sin level 3 the fight ended the same. Not
   worth a toggle until distance (walking in while he's stunned) is modeled.

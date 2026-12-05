@@ -903,6 +903,32 @@ describe("Zac's Slingshot from afar (CONDITIONS) and quick E (CC_SECONDS)", () =
   });
 });
 
+describe("Ekko's chronosphere forms 3 s after its cast (DELAYS) and Sphere placed (CONDITIONS)", () => {
+  const ekko = (conditions: string[] = [], W = 1) => D.prepare({ champ: read("champions/Ekko"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const log = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0);
+  const first = (l: any[], kind: string, key: string) => l.find((e) => e.kind === kind && e.key === key);
+
+  it("W opens his combo; the toggle throws it before the fight (combo goes on without it), only with W learned", () => {
+    expect(ekko()).toMatchObject({ combo: "W E Q EAA AA AA", delays: { W: 3 }, set: [] });
+    expect(ekko(["sphere"])).toMatchObject({ combo: "E Q EAA AA AA", set: ["W"], before: { W: 3 } });
+    expect(ekko(["sphere"], 0)).toMatchObject({ set: [] });
+  });
+
+  // W rank 1, no AP: a 100 shield and a 2.25 s stun. Off: cast at 0, both land at 0 + 3. On: at 0, and E (no cast
+  // time) and Q come 0.25 s sooner, W's cast time saved.
+  it("vs Lee Sin level 3: off, the stun and 100 shield land at 3 s; on, at 0 and E hits 0.25 s sooner", () => {
+    const off = log(ekko()), on = log(ekko(["sphere"]));
+    for (const [l, t] of [[off, 3], [on, 0]] as const) {
+      expect(first(l, "cc", "W")).toMatchObject({ amount: 2.25 });
+      expect(first(l, "cc", "W").t).toBeCloseTo(t, 6);
+      expect(first(l, "shield", "W").amount).toBeCloseTo(100, 6);
+      expect(first(l, "shield", "W").t).toBeCloseTo(t, 6);
+    }
+    expect(first(off, "hit", "E").t - first(on, "hit", "E").t).toBeCloseTo(0.25, 6);
+  });
+});
+
 describe("Rek'Sai's Fury (EMPOWER attacks) and Full Fury (CONDITIONS)", () => {
   const rek = (conditions: string[] = [], E = 1, more: any = {}) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0, ...more }, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

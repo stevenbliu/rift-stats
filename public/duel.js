@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -262,7 +262,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, channeled, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -386,6 +386,7 @@ export const CONDITIONS = {
   Vi: [{ key: "vault", label: "Charged Q", tip: "Charges Vault Breaker on the way in (1.25 s) and opens with it: the first Q hits for its full damage (2.5x the uncharged punch); later ones in the fight are released at once", need: "Q", opens: ["Q"], distance: { Q: 1 } }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   RekSai: [{ key: "fury", label: "Full Fury", tip: "Comes straight from a camp with full Fury (100, from 4 hits; it drains a few seconds out of combat): her first Furious Bite deals 120% of its damage as true damage; off, she starts from none and 4 hits (attacks and her E) fill it", need: "E", full: true }],
+  Ekko: [{ key: "sphere", label: "Sphere placed", tip: "Launched Parallel Convergence 3 s before the fight (its delay): the sphere forms as the fight starts and he walks in, stunning for 2.25 s and shielding at once, and his combo goes on without W; off, his W stuns and shields 3 s after its cast", need: "W", thrown: ["W"], ago: 3 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -423,9 +424,17 @@ function timeline(X, Y, data, seconds) {
     events.push({ t: f.t, kind: "grow", amount: X.dragon.health, key: X.dragon.by, cast: true });
     if (f.until < Infinity) events.push({ t: f.until, kind: "shrink", amount: X.dragon.health, key: X.dragon.by, cast: true });
   }
+  // DELAYS: a cast's crowd control and shields land later (Ekko's chronosphere), except the casts set before the fight,
+  // which come first in r.casts and r.shields (one per set entry).
+  const delayed = () => { // per key: 0 for the first casts set before the fight, its delay after
+    const n = {};
+    return (key) => { const d = X.delays?.[key] ?? 0; n[key] = (n[key] ?? 0) + 1; return d && n[key] > (X.set ?? []).filter((k) => k === key).length ? d : 0; };
+  };
+  const shieldLate = delayed(), castLate = delayed();
   for (const s of r.shields) {
+    const t = s.t + (spell(s.action) ? shieldLate(s.action[0]) : 0);
     const ability = spell(s.action) ? X.abilities.find((a) => a.key === s.action[0]) : null;
-    events.push({ t: s.t, kind: "shield", amount: s.amount, key: s.action, cast: !!ability, lasts: ability ? shieldSeconds(ability, X.ranks[ability.key], x) : SHIELD_SECONDS });
+    events.push({ t, kind: "shield", amount: s.amount, key: s.action, cast: !!ability, lasts: ability ? shieldSeconds(ability, X.ranks[ability.key], x) : SHIELD_SECONDS });
   }
   // Smite once, at the start (one charge kept for the camps), and Scorchclaw's burn on the first hit, then each refill.
   if (X.pet?.stage >= 1) events.push({ t: 0, kind: "hit", amount: SMITE_DAMAGE, key: "Smite", type: "true", cast: false });
@@ -460,6 +469,7 @@ function timeline(X, Y, data, seconds) {
     if (hide?.seconds > 0 && !c.recast) events.push({ t: c.t, kind: "hide", key: c.key, cast: true, seconds: hide.seconds });
     const back = X.recovers?.[c.key];
     if (back && !c.recast) events.push({ t: c.t, kind: "recover", key: c.key, cast: true, share: back.share, window: back.window ?? 0 });
+    const late = c.recast ? 0 : castLate(c.key);
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
@@ -472,7 +482,7 @@ function timeline(X, Y, data, seconds) {
       const until = r.casts.find((d) => d.key === c.key && !d.recast && d.t > c.t)?.t ?? Infinity;
       const ts = [...new Set(events.filter((e) => e.kind === "hit" && e.slot === c.key && e.t >= c.t && e.t < until).map((e) => e.t))];
       if (ts.length >= cc.nth) events.push({ t: ts[cc.nth - 1], kind: "cc", key: c.key, cast: false, ...cc });
-    } else if (cc) events.push({ t: c.t, kind: "cc", key: c.key, cast: true, ...cc });
+    } else if (cc) events.push({ t: c.t + late, kind: "cc", key: c.key, cast: true, ...cc });
   }
   const sorted = events.map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
   (X.vs ??= new Map()).set(Y.base ?? Y, { seconds, events: sorted });

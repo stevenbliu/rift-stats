@@ -256,6 +256,15 @@ export const CC_SECONDS = {
 };
 
 /**
+ * Duels only: casts whose crowd control and shields land this many seconds after the cast, not with it. Ekko's W: the
+ * chronosphere forms 3 s after he launches it (wiki, 2026-12-05) and he walks in to detonate it (stun and shield then).
+ * A cast set before the fight (CONDITIONS set or thrown) has already waited: its effects land as the fight starts.
+ */
+export const DELAYS = {
+  Ekko: { W: 3 },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */
