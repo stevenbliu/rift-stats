@@ -834,6 +834,18 @@ describe("Talon's Rake thrown from range (CONDITIONS)", () => {
   });
 });
 
+describe("Talon's Q in melee range (SET_UP)", () => {
+  it("vs Lee Sin level 3: rank 1 crits for 97.5 (65 x 1.5) x 100/142.64, not the leap's 65; no heal without a kill", () => {
+    const X = D.prepare({ champ: read("champions/Talon"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    const Y = D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+    const log = D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "Q");
+    const hits = log.filter((e: any) => e.kind === "hit");
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h.amount).toBeCloseTo(97.5 * 100 / (100 + Y.me.armor.total), 6);
+    expect(log.filter((e: any) => e.kind === "heal")).toEqual([]);
+  });
+});
+
 describe("crowd control from ability texts", () => {
   it("reads lengths, defaults displacements, and skips slows and immunities", () => {
     const j4 = read("champions/JarvanIV").abilities.find((a: any) => a.slot === "Q");

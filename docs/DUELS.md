@@ -779,6 +779,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   cooldown). Live Master+ (`COND=rake duel-gaps.mjs 0 Talon`): RMS gap 16.0 to 13.2 (Qiyana 34 to 43% of 54, Kha'Zix
   39 to 43% of 53, Rengar 37 to 41% of 45, Lee Sin 27 to 30% of 49); off by default. Talon still wins too few fights
   (27-49% vs 45-54% of games; queued). The 1 s is a round number like Lee's Q1.
+- Talon's Q in melee (2026-12-05, `SET_UP.Talon`): duels have both in range, so Q is the critical strike ("if used in
+  melee range": (65-145 + bonus AD) x (1.5 + bonus crit damage)) instead of the leap's 65-145, and its heal (9-55 by
+  level) and cooldown refund come only with a kill, which ends the duel; before, every Q healed. Known answer (level 3,
+  rank 1, vs Lee Sin level 3): 97.5 x 100/142.64 per Q, no Q heal. Live Master+ (`duel-gaps.mjs 0 Talon`): RMS gap 16.0
+  to 13.4; with Rake thrown 13.2 to 8.9 (Lee Sin 30 to 36% of 49, Jarvan IV 31 to 36% of 50, Qiyana 43 to 47% of 54).
+  A Q from range (the opener) would deal the leap's damage; not modeled, as no combo opens with it.
 
 ## Cast times (2026-12-05)
 

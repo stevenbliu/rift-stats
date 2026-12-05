@@ -93,9 +93,11 @@ export const ISOLATED = {
  * ability and again after each W (taken as a new terrain, which resets its 25 s cooldown). Her Q is Rock's: the tremor
  * (part 1) adds its damage when the target is below half health (low). Ice's root and Wild's stealth change nothing
  * when both stand in range. Kha'Zix's Unseen Threat lands on his first attack after each R and recast (invisible again);
- * arriving unseen without R isn't counted.
+ * arriving unseen without R isn't counted. Talon's Q lands in melee range, as both stand in range: the critical strike
+ * (part 1) instead of the leap's damage, and its heal (part 2) only comes with a kill, which ends the duel.
  */
 export const SET_UP = {
+  Talon: { Q: { 0: off, 1: { times: 1 }, 2: off } }, // melee Q: critical strike; heal and refund on a kill only
   Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
 };
