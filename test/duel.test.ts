@@ -880,6 +880,29 @@ describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
   });
 });
 
+describe("Zac's Slingshot from afar (CONDITIONS) and quick E (CC_SECONDS)", () => {
+  const zac = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Zac"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const eLog = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "E" && ["hit", "cc"].includes(e.kind));
+
+  it("E opens his combo either way; charged only with the toggle and E learned", () => {
+    expect(zac()).toMatchObject({ combo: "E Q EAA AA W AA", charged: {} });
+    expect(zac(["slingshot"])).toMatchObject({ combo: "E Q EAA AA W AA", opens: ["E"], charged: { E: 1 } });
+    expect(zac(["slingshot"], 0)).toMatchObject({ opens: [], charged: {} });
+  });
+
+  // E rank 1: 60 magic damage either way; knock-up 0.5 s released at once, 1 s charged over 1 s (wiki).
+  it("vs Lee Sin level 3: the first E knocks up 1 s with the toggle, 0.5 s without, the same damage at the same time", () => {
+    const off = eLog(zac()), on = eLog(zac(["slingshot"]));
+    const hit = (log: any[]) => log.find((e) => e.kind === "hit"), cc = (log: any[]) => log.filter((e) => e.kind === "cc");
+    expect(hit(on).t).toBeCloseTo(hit(off).t, 6);
+    expect(hit(on).amount).toBeCloseTo(hit(off).amount, 6);
+    expect(cc(on)[0].amount).toBeCloseTo(1, 6);
+    expect(cc(off)[0].amount).toBeCloseTo(0.5, 6);
+    expect(cc(on).slice(1).every((e: any) => Math.abs(e.amount - 0.5) < 1e-6)).toBe(true);
+  });
+});
+
 describe("Rek'Sai's Fury (EMPOWER attacks) and Full Fury (CONDITIONS)", () => {
   const rek = (conditions: string[] = [], E = 1, more: any = {}) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0, ...more }, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

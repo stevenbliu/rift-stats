@@ -247,6 +247,15 @@ export const RAMPS = {
 };
 
 /**
+ * Crowd control lengths the text leaves at its maximum when a fight's casts usually get less, in seconds (CONDITIONS
+ * charged gives the first cast its full length). Zac's E: 0.5 s, 1 s only when charged over 1 s (wiki, 2026-12-05);
+ * up close in a duel he releases it at once.
+ */
+export const CC_SECONDS = {
+  Zac: { E: 0.5 },
+};
+
+/**
  * Abilities held for a while, without attacking or casting meanwhile: "over" deals its damage evenly during that time, "before"
  * all of it after. Seconds, or the name of the number in the ability's text. For fights on a clock; a combo takes them at once.
  */

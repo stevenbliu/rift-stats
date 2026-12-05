@@ -934,6 +934,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Un-burrow 30 x 100/135.02 = 22.22 at 0.25 with a 1 s knock-up. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs):
   RMS gap 13.8 to 11.0 (time-weighted 13.6 to 12.5); Jarvan IV 31 to 47% of fights (56% of games), Lee Sin 29 to 39
   (48); now too high vs Rengar (64 vs 47) and Graves (61 vs 45).
+- Zac's quick E and Slingshot from afar (2026-12-05, `CC_SECONDS` in labels.js and the condition `slingshot`): the text
+  says E knocks up "for up to 1 second"; the wiki (2026-12-05): 0.5 s, 1 s only when charged over 1 s, damage the same
+  at any charge. Up close in a duel he releases it at once, so every E now knocks up 0.5 s; the toggle (off by default)
+  opens with E charged out of sight, 1 s. Holding each E 0.9-1.3 s in front of the target (HELD before) was tried and
+  dropped: it charges every later E too (RMS 34.5). Known answers (level 3, E1, vs Lee Sin level 3): 60 magic damage at
+  the same time either way, knock-up 1 s on, 0.5 s off and for later Es. Live Master+ (`duel-gaps.mjs 0 Zac`, 8 pairs):
+  RMS gap 30.1 with a 1 s E anywhere to 32.0 (time-weighted 29.4 to 31.2), 35.2 with the toggle on: pinned first, E's
+  knock-up and Q's then overlap, where the best order without it is Q W E (Q's crowd control, then E's). Still far off:
+  Lee Sin 9% of fights vs 58% of games, Viego 11 vs 55, Jarvan IV 16 vs 49, Lillia 80 vs 45.
 - Rek'Sai's Fury from Prey Seeker and Un-burrow (2026-12-05, EMPOWER `feed`): casts in `feed` gain a stack like any
   hit but are never empowered themselves (in `by` they would have been). Her burrowed openers now give 25 Fury each, so
   with two attacks after them her first Furious Bite is already at full Fury: 50 + 3 attacks = 125, kept at 100. Known

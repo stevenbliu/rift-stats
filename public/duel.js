@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_SECONDS, CHARGES, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWINGS, TOGGLES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -382,6 +382,7 @@ export const CONDITIONS = {
   Nunu: [{ key: "snowball", label: "Snowball rolled", tip: "Rolls his snowball in from afar and opens with it: the first W hits for its full damage (a third of it up close) and knocks up for 1.25 s (0.5 s up close, as later ones in the fight)", need: "W", opens: ["W"], distance: { W: 1 }, charged: { W: "maximumstunduration" } }],
   Sion: [{ key: "smash", label: "Charged Smash", tip: "Charges Decimating Smash out of sight (2 s) and opens with it: the first Q hits for its full damage (3x and more up close) and knocks up for 2.25 s (1.25 s up close, as later ones in the fight)", need: "Q", opens: ["Q"], distance: { Q: 1 }, charged: { Q: 2.25 } }],
   Fiddlesticks: [{ key: "crowstorm", label: "Crowstorm from afar", tip: "Channels Crowstorm out of sight (1.5 s, from a bush or over a wall) and blinks in with it: the crows start as the fight does; off, he channels it in front of the target", need: "R", opens: ["R"], channeled: ["R"] }],
+  Zac: [{ key: "slingshot", label: "Slingshot from afar", tip: "Charges Elastic Slingshot out of sight (over 1 s) and leaps in with it: the first E opens the fight and knocks up for 1 s; off, and for later Es, he releases it at once up close for 0.5 s", need: "E", opens: ["E"], charged: { E: 1 } }],
   Vi: [{ key: "vault", label: "Charged Q", tip: "Charges Vault Breaker on the way in (1.25 s) and opens with it: the first Q hits for its full damage (2.5x the uncharged punch); later ones in the fight are released at once", need: "Q", opens: ["Q"], distance: { Q: 1 } }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   RekSai: [{ key: "fury", label: "Full Fury", tip: "Comes straight from a camp with full Fury (100, from 4 hits; it drains a few seconds out of combat): her first Furious Bite deals 120% of its damage as true damage; off, she starts from none and 4 hits (attacks and her E) fill it", need: "E", full: true }],
@@ -462,6 +463,7 @@ function timeline(X, Y, data, seconds) {
     const later = (X.recasts[c.key] ?? []).some((r) => r.moved); // its crowd control comes with the recast
     if (later ? !c.recast : c.recast && !X.recasts[c.key]?.[c.recast - 1]) continue;
     const cc = ccOf(X.abilities.find((a) => a.key === c.key), X.ranks[c.key], x, X.without);
+    if (cc && CC_SECONDS[X.id]?.[c.key] !== undefined) cc.seconds = CC_SECONDS[X.id][c.key]; // a quick release (Zac's E)
     // Charged before the fight (CONDITIONS charged): the first cast's crowd control lasts the named length.
     if (cc && X.charged?.[c.key] > 0 && !c.recast && !(firsts ??= new Set()).has(c.key)) { firsts.add(c.key); cc.seconds = Math.min(2.5, X.charged[c.key]); }
     if (cc?.nth) {
