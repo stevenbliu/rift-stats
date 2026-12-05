@@ -983,6 +983,10 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
 - Live Master+ data (`duel-gaps.mjs 0 Lillia`, 8 pairs): RMS gap 47.4 to 33.0 (time-weighted 34.2). She now wins 6-40%
   of fights vs 48-57% of games, still B at every even level vs Wukong, Lee Sin, Viego and Jarvan IV. Next to check:
   W's center hit (3x, 240 at rank 1; the duel counts the edge's 80), Prance's move speed and her kiting.
+- W center hit (2026-12-05, toggle `center`, off by default): Watch Out! Eep!'s center takes 3x (240 at rank 1; the
+  edge 80). Whether she lands the center is uncertain, so it is a toggle, not an assumption. Level 3 vs Lee Sin: W 177.75
+  instead of 59.25. Live data (`COND=center duel-gaps.mjs 0 Lillia`): RMS gap 33.0 to 17.3 (time-weighted 34.2 to 21.3);
+  Wukong 6 to 23% (57% of games), Lee Sin 10 to 29% (52), Hecarim 40 to 63% (48). Default asked under Needs Steven.
 
 ## Cast times (2026-12-05)
 

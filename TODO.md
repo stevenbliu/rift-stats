@@ -13,8 +13,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **More arrive-with toggles** (next: Elise's Spiderlings, needs their damage first; her Cocoon from range changes nothing yet, see DUELS.md; Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike, Xin's Determination, Diana's Moonsilver, Sejuani's Frost Armor, Nunu's rolled snowball, Sion's and Vi's charged Q, Fiddlesticks' Crowstorm from afar, Rek'Sai's Full Fury, Zac's Slingshot from afar, Ekko's Sphere placed, Lillia's Swirlseed lobbed are in; Vi's, Ekko's and Skarner's every-3rd counts sit on the target or a cast); done when one more is on the page with a test.
-- [ ] **Why Lillia still loses most fights** (6-40% of fights vs 48-57% of games since Dream Dust; W's 3x center hit counted as the edge's, Prance's speed?); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Other passives applied by abilities** (`PROCS`: Lillia only; e.g. Brand's, Fiddlesticks', Karthus', Nidalee's Hunt marks); done when the junglers' passives are checked, with a test per fix.
+- [ ] **Why Lillia still loses to Wukong and Lee Sin** (23-29% of fights vs 52-57% of games with W's center hit on; Prance's speed, her kiting?); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Other passives applied by abilities** (`PROCS`: Lillia only; e.g. Brand's Blaze); done when the junglers' passives are checked, with a test per fix.
 - [ ] **Ekko walks into his sphere at the best moment** (now at once: the shield runs out during its own stun, so Sphere placed reads worse); done when a test shows the detonation timed or the rule justified in DUELS.md.
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W only; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Why Zac loses to Lee Sin, Viego and Jarvan IV** (9-16% of fights vs 49-58% of games; Cell Division's goo heals and revive?); done when the next cause is fixed or listed in DUELS.md.
@@ -122,6 +122,7 @@ Pushed 2026-12-02 02:28 UTC, but Workers Builds left it "queued" and never built
 - Narrow the Cloudflare build token (My Profile → API Tokens → rift-stats Workers Builds).
 - Choose how collection alerts should reach you (email, Discord or phone).
 - Compare a few first paths and component orders with replays once they're live: they have only been tested on made-up timelines.
+- InvadeOrNot: should Lillia's "W center hit" toggle be on by default? Her RMS gap is 33.0 off, 17.3 on (DUELS.md, Passives that every ability applies).
 - Compare a few first-clear times with replays: blue-buff starts measure about 9 seconds faster than red, which may be a measuring error.
 - Save interval: the storage change went live on 2026-11-30 (saves still every 30 minutes). A live save used at most 1.4 s of CPU. Every 5 minutes would be about 53k row writes a day; decide after a day of live running, and then also whether to raise the 400-path limit.
 - Decide whether to delete the unused tables (champ_stats, patch_totals, players, pending_matches, matches, and champ_data once the new storage has run for a few days).

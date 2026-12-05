@@ -1050,6 +1050,18 @@ describe("Lillia's Dream Dust (PROCS): every ability hit burns 5% max health and
   });
 });
 
+describe("Lillia's W center hit (CONDITIONS)", () => {
+  const lillia = (conditions: string[] = []) => D.prepare({ champ: read("champions/Lillia"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("vs Lee Sin level 3: W hits 3 x 80 = 240 x 100/135.02 = 177.75 instead of 59.25; the combo is unchanged", () => {
+    const Y = lee(), w = (X: any) => D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "W");
+    expect(lillia(["center"]).combo).toBe(lillia().combo);
+    expect(w(lillia())[0].amount).toBeCloseTo(80 * 100 / 135.02375, 6);
+    expect(w(lillia(["center"]))[0].amount).toBeCloseTo(240 * 100 / 135.02375, 6);
+  });
+});
+
 describe("Jarvan IV's flag planted (CONDITIONS)", () => {
   const j4 = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/JarvanIV"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
