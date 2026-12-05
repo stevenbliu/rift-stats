@@ -355,7 +355,8 @@ export const CONDITIONS = {
   Hecarim: [{ key: "rampage", label: "Rampage stacks", tip: "Comes from clearing a camp: 3 Rampage stacks from his last Q 2 s before (they last 8 s, 6 s into the fight, refreshed by hits): Q hits harder and comes back 2.25 s sooner, and is ready as the fight starts", need: "Q", ramped: { Q: 3 }, ago: 2 },
     { key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nocturne: [{ key: "umbra", label: "Blades ready", tip: "Umbra Blades ready as the fight starts (his attacks on a camp take 3 s each off its cooldown): his first attack cleaves for 120% AD and heals; off, he used it on the camp just before and it's back after 3 more attacks", unlocked: ["P"] }],
-  Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
+  Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } },
+    { key: "hunted", label: "Javelin landed", tip: "Her javelin hits as the fight starts (thrown 1 s before, cooldown running): the target is Hunted for 4 s, so she opens in cougar form with a long Pounce that comes back sooner and a 30% stronger Takedown", need: "Q", thrown: ["Q"], ago: 1 }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };

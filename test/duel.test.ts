@@ -1747,6 +1747,29 @@ describe("damage that grows with distance", () => {
     expect(q(fight(at(["longthrow"]), 6.5))).toBeCloseTo(227.5 + 70, 6);
     expect(q(fight(at([]), 1))).toBeCloseTo(148.75, 6);
   });
+
+  it("Javelin landed (CONDITIONS): Q at 0 (thrown 1 s before), the combo goes on as \"R W E Q\" and the target is Hunted from 0", () => {
+    const at = (conditions: string[], ranks: any = { Q: 3, W: 1, E: 2, R: 1 }) => D.prepare({ champ: read("champions/Nidalee"), level: 6, items: [], runes: [], shards: [], ranks, conditions }, data);
+    const N = at(["hunted"]);
+    expect(N).toMatchObject({ set: ["Q"], before: { Q: 1 }, opening: ["R", "W2", "E2", "Q2"] });
+    expect(at(["hunted"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], before: {} });
+    // Level 6 vs a 0 MR dummy, no AP: the set javelin lands at 0 for the halfway 110 + (357.5 - 110) / 2 = 233.75 at rank 3 (70/90/110), and
+    // no human Q follows in the opening. R at 0, Pounce at 0.25 (2.5 s while Hunted until 4), Takedown 30% stronger.
+    const run = (X: any) => E.simulate({
+      build: X.build, data, target: dummy(), ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, mark: X.mark,
+      set: X.set, before: X.before, fight: { seconds: 5, attack: false, casts: X.casts }, endless: true,
+    });
+    const r = run(N), plain = run(at([]));
+    const qs = r.hits.filter((h: any) => h.slot === "Q");
+    expect(new Set(qs.map((h: any) => h.t))).toEqual(new Set([0])); // minimum and distance share, both at 0
+    expect(q(r)).toBeCloseTo(q(plain), 6);
+    expect(q(r)).toBeCloseTo(233.75, 6);
+    const takedown = (x: any) => x.hits.find((h: any) => h.slot === "Q2");
+    expect(takedown(r).t).toBeLessThan(takedown(plain).t); // no javelin cast in the opening: the cougar combo starts at once
+    const pounces = r.hits.filter((h: any) => h.slot === "W2").map((h: any) => h.t);
+    expect(pounces.length).toBe(2);
+    expect(pounces[1] - pounces[0]).toBeCloseTo(2.5, 6);
+  });
 });
 
 describe("toggled auras", () => {

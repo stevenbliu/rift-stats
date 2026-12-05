@@ -12,7 +12,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (next: Kha'Zix's evolved E or Nidalee's Hunt mark; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage and Nocturne's Blades are in); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (next: Kha'Zix's evolved E or Elise's Spiderlings; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades and Nidalee's javelin are in); done when one more is on the page with a test.
+- [ ] **Why Nidalee beats Hecarim** (74% of fights vs 51% of games, every level at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nocturne beats Jayce and Hecarim** (74% and 63% of fights vs 50% and 45% of games since Umbra Blades); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
 - [ ] **Why Talon loses to Lee Sin, Jarvan IV and Viego** (36-41% of fights vs 49-53% of games, with Rake thrown and melee Q); done when the next cause is fixed or listed in DUELS.md.

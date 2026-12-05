@@ -825,6 +825,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Lee Sin 17 to 23% of 49, Viego 21 to 29% of 46, Jarvan IV 30 to 33% (40 ready) of 43 come closer, but Jayce 64 to 74%
   of 50, Hecarim 53 to 63% of 45, Kha'Zix 51 to 59% of 48 overshoot. Toggle off by default.
 
+- Nidalee's javelin landed (2026-12-05, `thrown: ["Q"]`, ago 1): her javelin hits as the fight starts, so the target is
+  Hunted from 0 for 4 s and the combo goes on as "R W E Q" (Pounce back in the Hunted cooldown, Takedown 30% stronger).
+  The javelin keeps the halfway distance unless "Long javelin" is on too. Known answers (level 6, Q3 W1 E2 R1, no items,
+  0 MR dummy): javelin 110 + (357.5 - 110) / 2 = 233.75 at 0 and no human Q in the opening; Pounces 2.5 s apart; Takedown
+  sooner than without it. Live Master+ (`COND=hunted duel-gaps.mjs 0 Nidalee`), RMS gap equal 11.4 to 10.7
+  (time-weighted 12.2 to 10.2): Jarvan IV 43 to 50% of 52, Viego 44 to 49% of 55, Qiyana 50 to 53% of 53 come closer,
+  Graves 57 to 60% of 49 and Jayce 63 to 67% of 57 move away; Hecarim stays 74% of 51. With both javelin toggles 14.1
+  (overshoots). Toggle off by default.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't
