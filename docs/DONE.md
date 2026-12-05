@@ -98,3 +98,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Sion's "Charged Smash" toggle (Q opens charged: full damage, 2.25 s knock-up), with tests; RMS gap 28.9 to 39.1 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Vi's "Charged Q" toggle (Q opens fully charged: 2.5x damage), with tests; RMS gap 16.1 to 16.2 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Fiddlesticks' "Crowstorm from afar" toggle (R's 1.5 s channel done out of sight, `channeled`), with tests; RMS gap 11.9 to 14.7 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Rek'Sai's Fury built in the fight (attacks and E, empowered bite at full) and a "Full Fury" toggle, with tests; RMS gap 18.3 to 13.8, 11.3 with it on, off by default.

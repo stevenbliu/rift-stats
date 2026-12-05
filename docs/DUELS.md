@@ -913,6 +913,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Sin level 6): the crows' first hit 1.5 s sooner, the same damage. Live Master+ (`COND=crowstorm duel-gaps.mjs 0
   Fiddlesticks`, 8 pairs): RMS gap 11.9 to 14.7 (time-weighted 17.5 to 20.9): Jarvan IV 54 to 61% of fights (40% of
   games), Hecarim 57 to 66 (45), Lee Sin 46 to 53 (47). He already wins at 6+ at an even start; toggle off by default.
+- Rek'Sai's Fury and Full Fury (2026-12-05, EMPOWER `attacks` and a condition `full`): Fury is 25 a hit up to 100,
+  and at 100 Furious Bite deals 120% as true damage instead. Before this her E was always the plain physical bite. Now
+  each attack and each E gains one of 4 stacks (an empowered E spends them); her W's unburrow damage has no parts yet
+  and doesn't count, and burrowed Q isn't in her combos. Fury drains a few seconds out of combat, so in-fight Fury
+  starts at 0; the toggle (off by default) starts it full, as when she comes straight from a camp. Known answer (level
+  3, E1, no items, vs Lee Sin level 3): on, the first bite is 84 true (1.2 x 70); off, three attacks leave it 70
+  physical before armor and the next bite is 84. Live Master+ (`duel-gaps.mjs 0 RekSai`, 8 pairs): RMS gap 18.3 before
+  to 13.8 with in-fight Fury (time-weighted 18.1 to 13.6), 11.3 with Full Fury on (10.0). Still B at every level vs
+  Jarvan IV (36% of fights vs 56% of games) and Lee Sin (33 vs 48): next suspect, W's unburrow hit and knock-up.
 
 ## Cast times (2026-12-05)
 

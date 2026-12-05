@@ -451,7 +451,8 @@ export function plainTarget(t, hpPct = 100) {
  *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
  *   empower: { max: 4, start: 1, by: ["Q", "W", "E"], parts: { Q: [1] } } each cast in by gains a stack (gain, default 1), starting from start;
  *     at max the next cast in by is empowered instead: it deals only its parts listed in parts (counted once, even when
- *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js).
+ *     their times is 0), spends every stack and gains none (Rengar's Ferocity; EMPOWER in labels.js); attacks: stacks
+ *     each attack gains too (Rek'Sai's Fury).
  *   before: { Q: 2 } abilities cast that many seconds before the fight: they start on cooldown, an opening skips them
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
@@ -728,6 +729,7 @@ export function simulate(s) {
     const sums = new Map();
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
+    if (s.empower?.attacks) sim.state.empower = Math.min(s.empower.max, (sim.state.empower ?? s.empower.start ?? 0) + s.empower.attacks);
     struck();
     firsts(true);
     onHits();

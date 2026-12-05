@@ -880,6 +880,27 @@ describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
   });
 });
 
+describe("Rek'Sai's Fury (EMPOWER attacks) and Full Fury (CONDITIONS)", () => {
+  const rek = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/RekSai"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const eHits = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "E" && e.kind === "hit");
+
+  it("starts from 0 Fury, full (4) with the toggle; E unlearned: no toggle", () => {
+    expect(rek().empower).toMatchObject({ max: 4, start: 0, attacks: 1 });
+    expect(rek(["fury"]).empower).toMatchObject({ start: 4 });
+    expect(rek(["fury"], 0).empower).toMatchObject({ start: 0 });
+  });
+
+  // E rank 1 at level 3 with no items: 70 physical (no bonus AD), or 1.2 x 70 = 84 true at full Fury.
+  it("vs Lee Sin level 3: toggle on, the first bite is 84 true; off, 3 attacks (75 Fury) leave it a 70 physical bite and the next one is 84", () => {
+    const off = eHits(rek()), on = eHits(rek(["fury"]));
+    expect(on[0].amount).toBeCloseTo(84, 6);
+    expect(off[0].amount).toBeLessThan(70);
+    expect(off[0].t).toBeCloseTo(on[0].t, 6);
+    expect(off[1].amount).toBeCloseTo(84, 6);
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

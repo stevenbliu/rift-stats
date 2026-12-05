@@ -189,6 +189,7 @@ export function prepare(side, data) {
     for (const k of (c.planted ?? []).filter((k) => ranks[k] > 0)) planted.push(k);
     for (const [k, n] of Object.entries(c.ramped ?? {}).filter(([k]) => ranks[k] > 0)) { ramped[k] = { n, ago: c.ago }; before[k] = c.ago; }
     if (c.stacks && empower) empower = { ...empower, start: Math.min(empower.max, (empower.start ?? 0) + cast.length) };
+    if (c.full && empower && (ranks[empower.by[0]] ?? 0) > 0) empower = { ...empower, start: empower.max };
   }
   // A first cast landed before the fight: the combo's first cast of it is gone, and its next one (the recast) goes first,
   // as the recast window is short (Lee Sin's Q2: 3 s).
@@ -348,6 +349,7 @@ export function countsAt(id, minute) {
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead (or this many seconds);
  * channeled: ["R"] that first cast's held-before channel (HELD before) was done out of sight: it goes off at once;
+ * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage.
  */
 export const CONDITIONS = {
@@ -379,6 +381,7 @@ export const CONDITIONS = {
   Fiddlesticks: [{ key: "crowstorm", label: "Crowstorm from afar", tip: "Channels Crowstorm out of sight (1.5 s, from a bush or over a wall) and blinks in with it: the crows start as the fight does; off, he channels it in front of the target", need: "R", opens: ["R"], channeled: ["R"] }],
   Vi: [{ key: "vault", label: "Charged Q", tip: "Charges Vault Breaker on the way in (1.25 s) and opens with it: the first Q hits for its full damage (2.5x the uncharged punch); later ones in the fight are released at once", need: "Q", opens: ["Q"], distance: { Q: 1 } }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
+  RekSai: [{ key: "fury", label: "Full Fury", tip: "Comes straight from a camp with full Fury (100, from 4 hits; it drains a few seconds out of combat): her first Furious Bite deals 120% of its damage as true damage; off, she starts from none and 4 hits (attacks and her E) fill it", need: "E", full: true }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
