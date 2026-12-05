@@ -830,7 +830,8 @@ describe("InvadeOrNot", () => {
     const button = () => $(page, 'button[data-cond="a:q1"]');
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().getAttribute("data-tip")).toBe(CONDITIONS.LeeSin[0].tip);
-    expect(page.querySelectorAll("button[data-cond]").length).toBe(1); // Xin Zhao has none
+    expect(page.querySelectorAll("button[data-cond]").length).toBe(2); // and Xin Zhao's Determination
+    expect($(page, 'button[data-cond="b:determination"]').getAttribute("aria-pressed")).toBe("false");
     const before = page.querySelectorAll(".iv-cell").map((c) => c.textContent).join("|");
     button().click();
     await page.settle();
@@ -842,6 +843,9 @@ describe("InvadeOrNot", () => {
     await page.settle();
     expect(page.location.hash).toBe("#/invade?a=XinZhao&b=LeeSin&u=0&c=6:0&xb=q1");
     expect($(page, 'button[data-cond="b:q1"]').getAttribute("aria-pressed")).toBe("true");
+    $(page, 'button[data-cond="a:determination"]').click();
+    await page.settle();
+    expect(page.location.hash).toBe("#/invade?a=XinZhao&b=LeeSin&u=0&c=6:0&xa=determination&xb=q1");
     ok(await open("#/invade?a=LeeSin&b=XinZhao&xa=q1,bogus&xb=q1")); // unknown or not theirs: dropped
   });
 

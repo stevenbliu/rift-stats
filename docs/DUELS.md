@@ -833,6 +833,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   (`duel-gaps.mjs 0 MasterYi`), RMS gap equal 18.7 to 19.4 with it on (time-weighted 15.2 to 15.5): Yi already wins too
   many fights against Hecarim (81% vs 49% of games), Talon (73% vs 46%) and Kha'Zix (69% vs 46%). Toggle off by default.
 
+- Xin Zhao's Determination ready (2026-12-05, `primed: { P: 2 }`): the every-3rd count is Xin's own (the text says "every
+  third Attack", not marks on a target), so it carries from a camp: 2 counted, his first attack adds 15% AD (levels 1-5)
+  and heals 2% max health; off, the 3rd attack does. Whether the count runs out between camp and fight isn't in the game
+  files, hence a toggle. Known answers (level 3, rank 1, no items, vs Lee Sin level 3): 0.15 x 67.425 x 100/142.64 = 7.09
+  on attacks 3, 6 off and 1, 4 on; heal 0.02 x 776.35 = 15.53 (at 0 it heals nothing, he is still full). Live Master+
+  (`COND=determination duel-gaps.mjs 0 XinZhao`): RMS gap equal 14.1 to 12.6 (time-weighted 14.5 to 14.2): Viego 39 to
+  46% of 50, Jayce 69 to 64% of 61 come closer; Lee Sin stays far off (26 to 29% of fights vs 51% of games). Seen: Q's
+  knock-up lands at the cast (0.29 s), not on the third empowered attack (queued). Toggle off by default.
+
 - Nidalee's javelin landed (2026-12-05, `thrown: ["Q"]`, ago 1): her javelin hits as the fight starts, so the target is
   Hunted from 0 for 4 s and the combo goes on as "R W E Q" (Pounce back in the Hunted cooldown, Takedown 30% stronger).
   The javelin keeps the halfway distance unless "Long javelin" is on too. Known answers (level 6, Q3 W1 E2 R1, no items,

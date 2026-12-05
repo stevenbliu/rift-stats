@@ -89,3 +89,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Nocturne's Umbra Blades in duels (own cooldown shortened by attacks, `cool`; 120% AD cleave in place of the hit, heal) and a "Blades ready" toggle, with tests; RMS gap 17.4 (time-weighted 19.9 to 19.3).
 - 2026-12-05: InvadeOrNot: Nidalee's "Javelin landed" toggle (Q thrown 1 s before, target Hunted from 0, cougar combo at once; conditions `thrown`), with tests; RMS gap 11.4 to 10.7 with it on, off by default.
 - 2026-12-05: InvadeOrNot: Master Yi's "Double Strike ready" toggle (3 stacks from a camp, first attack strikes twice; engine `primed`), with tests; RMS gap 18.7 to 19.4 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Xin Zhao's "Determination ready" toggle (2 attacks counted from a camp, first attack is the third; `primed`), with tests; RMS gap 14.1 to 12.6 with it on, off by default.

@@ -952,6 +952,32 @@ describe("Master Yi's Double Strike stacks from a camp (primed, CONDITIONS)", ()
   });
 });
 
+describe("Xin Zhao's Determination count from a camp (primed, CONDITIONS)", () => {
+  const xin = (conditions: string[] = []) => D.prepare({ champ: read("champions/XinZhao"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("2 attacks counted toward both every-3rd parts (damage and heal) with the toggle, none without", () => {
+    expect(xin().primed).toEqual({});
+    expect(xin(["determination"]).primed).toEqual({ everyP0: 2, everyP1: 2 });
+  });
+
+  it("vs Lee Sin level 3: the extra hit (0.15 x 67.425 AD x 100/142.64 = 7.09) on attacks 3, 6 off and 1, 4 on; the heal (2% of 776.35 health = 15.53) at the 3rd", () => {
+    const Y = lee(), log = (X: any) => D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0);
+    const at = (X: any) => {
+      const l = log(X), times = [...new Set(l.filter((e: any) => e.kind === "hit" && e.key === "A").map((e: any) => e.t))];
+      const extra = l.filter((e: any) => e.kind === "hit" && e.key === "A" && Math.abs(e.amount - 0.15 * X.me.ad.total * 100 / (100 + Y.me.armor.total)) < 1e-6);
+      return { at: extra.map((e: any) => times.indexOf(e.t)), amount: extra[0]?.amount, heal: l.find((e: any) => e.kind === "heal" && e.key === "A") };
+    };
+    expect(xin().me.ad.total).toBeCloseTo(67.425, 6);
+    expect(xin().me.hp.total).toBeCloseTo(776.35, 6);
+    const off = at(xin()), on = at(xin(["determination"]));
+    expect(off.at.slice(0, 2)).toEqual([2, 5]);
+    expect(on.at.slice(0, 2)).toEqual([0, 3]);
+    expect(off.amount).toBeCloseTo(7.09, 2);
+    expect(off.heal.amount).toBeCloseTo(15.53, 2);
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
