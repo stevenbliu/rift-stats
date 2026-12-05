@@ -842,6 +842,18 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   46% of 50, Jayce 69 to 64% of 61 come closer; Lee Sin stays far off (26 to 29% of fights vs 51% of games). Seen: Q's
   knock-up lands at the cast (0.29 s), not on the third empowered attack (queued). Toggle off by default.
 
+- Sejuani's Frost Armor (2026-12-05, GUARDS `linger`, CONDITIONS `rested: ["P"]`): her passive's 10 + 75% bonus armor
+  and magic resist come after 12 s (fewer by level) without damage from champions or large monsters, so it depends on
+  where she arrives from: off a large camp it's down (off, as before), from out of combat it's up as the fight starts.
+  Wiki (2026-12-05): it "lingers for 3 seconds after taking damage", so the engine ends it 3 s after her first hit taken
+  (that hit and any within the 3 s count it). Not modeled: its slow immunity, and the passive's 10% max health on her
+  first attack against a target she stunned. Known answers (plain sides, 30 armor, 10 from the guard): a 60 AD attacker's
+  hits at 0 and 1.667 deal 60 x 100/140, later ones 60 x 100/130; with a 2 s head start for Sejuani, hits at 2 and 3.667
+  are armored, 5.333 is not. Live Master+ (`COND=frost duel-gaps.mjs 0 Sejuani`): RMS gap equal 31.9 to 33.1
+  (time-weighted 36.4 to 37.1): only Jarvan IV comes closer (79 to 77% of 57); Graves 94 to 99% of 63 and Sylas 67 to 71%
+  of 54 move away. Sejuani already wins far too often (Qiyana and Talon 91% of fights vs 44-45% of games: queued).
+  Toggle off by default.
+
 - Diana's Moonsilver ready (2026-12-05, `primed: { P: 2 }`): "Every third Attack cleaves" counts Diana's own attacks, so
   it carries from a camp: 2 counted, her first attack cleaves for 20 + 5 per level (+10/15/25 at 7/12/17) + 50% AP
   magic damage; off, the 3rd attack does. The 3.5 s the count lasts between attacks is the wiki value as remembered, not

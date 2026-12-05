@@ -1417,6 +1417,32 @@ describe("isolated targets", () => {
 
 describe("guards and ramps (Hecarim)", () => {
   const plainW = ability("W", "Gains armor.");
+  it("Frost Armor (Sejuani's rested guard): up from the start, lingers 3 s after her first hit taken, only when switched on", () => {
+    // 10 armor and 10 magic resist from the text (no bonus armor). A's hits at 0 (until 3), 1.667 through 40 armor; 3.333
+    // and 5 through 30. With a 2 s head start for B, A first hits at 2: armored until 5, so 2 and 3.667, then 5.333 plain.
+    const P = ability("P", "Frost Armor.", { totalarmortooltip: { e: 10 }, totalmrtooltip: { e: 10 } });
+    const sej = (conditions: string[] = []) => side(champ("Sejuani", 100, [P]), { conditions });
+    expect(sej(["frost"])).toMatchObject({ rested: ["P"], guards: { P: { armor: 10, mr: 10, linger: 3 } } });
+    expect(sej().rested).toEqual([]);
+    const hitsOn = (X: any, head = 0) => {
+      const r = D.duel(side(champ("A", 60)), X, made, { head: -head });
+      return { r, h: r.log.filter((e: any) => e.who === 0 && e.kind === "hit").map((e: any) => [e.t, e.amount]) };
+    };
+    const armored = HIT_A * 130 / 140;
+    const on = hitsOn(sej(["frost"]));
+    expect(on.h.slice(0, 4).map((x: any) => x[1])).toEqual([armored, armored, HIT_A, HIT_A].map((v) => expect.closeTo(v, 6)));
+    expect(on.r.log.find((e: any) => e.kind === "guard")).toMatchObject({ who: 1, t: 0, key: "P", amount: 10, until: 3 });
+    const late = hitsOn(sej(["frost"]), 2);
+    expect(late.h.slice(0, 3)).toEqual([[2, armored], [2 + 1 / 0.6, armored], [2 + 2 / 0.6, HIT_A]].map(([t, v]) => [expect.closeTo(t, 6), expect.closeTo(v, 6)]));
+    expect(hitsOn(sej()).h.slice(0, 2).map((x: any) => x[1])).toEqual([HIT_A, HIT_A].map((v) => expect.closeTo(v, 6)));
+  });
+
+  it("Sejuani's real Frost Armor at level 1: 10 armor and magic resist", () => {
+    const X = D.prepare({ champ: read("champions/Sejuani"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1 }, conditions: ["frost"] }, data);
+    expect(X.rested).toEqual(["P"]);
+    expect(X.guards.P).toMatchObject({ armor: 10, mr: 10, linger: 3 });
+  });
+
   it("a guard's bonus armor rescales the hits that land while it lasts", () => {
     // B casts W at 0 for 20 armor over 4 s. A's hits come at 0 (before the guard: A first on ties), 1.667, 3.333 and 5:
     // the middle two against 50 armor instead of 30, so 100/150 instead of 100/130 of 60.

@@ -92,3 +92,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Xin Zhao's "Determination ready" toggle (2 attacks counted from a camp, first attack is the third; `primed`), with tests; RMS gap 14.1 to 12.6 with it on, off by default.
 - 2026-12-05: InvadeOrNot: crowd control on the nth empowered attack (`ccOf` `nth`): Xin Zhao's Q knock-up on the third attack, not the cast, with tests; RMS gap 14.1 to 12.7.
 - 2026-12-05: InvadeOrNot: Diana's "Moonsilver ready" toggle (2 attacks counted from a camp, first attack cleaves; `primed`), with tests; RMS gap 16.5 to 16.9 with it on, off by default.
+- 2026-12-05: InvadeOrNot: Sejuani's "Frost Armor" toggle (resists up at the start, lingering 3 s after her first hit taken; GUARDS `linger`, CONDITIONS `rested`), with tests; RMS gap 31.9 to 33.1 with it on, off by default.

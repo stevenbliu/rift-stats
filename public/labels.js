@@ -207,10 +207,13 @@ export const DRAGON = {
  */
 // stance: 1 for a form's own resists: on from the start (form 0) and after each cast of this ability (the swap back),
 // off at each swap away (R). Jayce's hammer stance.
+// linger: seconds it stays after the side first takes damage, for one that's never cast but up as the fight starts when a
+// condition (rested in CONDITIONS) says so: Sejuani's Frost Armor (wiki, 2026-12-05: "lingers for 3 seconds after taking damage").
 export const GUARDS = {
   Belveth: { E: { cut: "drpercent*100", leech: "totallifesteal", seconds: "totalduration" } },
   Hecarim: { W: { armor: "resistamount", mr: "resistamount", leech: "leechamount", seconds: "buffduration" } },
   Jayce: { R2: { armor: "spell.jaycestancehtg:resists", mr: "spell.jaycestancehtg:resists", stance: 1 } },
+  Sejuani: { P: { armor: "totalarmortooltip", mr: "totalmrtooltip", linger: 3 } },
 };
 
 /**

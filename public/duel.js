@@ -254,7 +254,9 @@ export function prepare(side, data) {
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, set, planted, ramped, cooling, primed, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
+  const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
+  return { rested, before, set, planted, ramped, cooling, primed, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -342,7 +344,8 @@ export function countsAt(id, minute) {
  * primed: { P: 3 } attacks already counted toward that slot's every-nth parts (Double Strike stacks), at most one short of it;
  * unlocked: ["P"] parts with their own cooldown (cool in LABELS: Umbra Blades) ready at the start, not just used;
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
- * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead.
+ * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead;
+ * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -367,6 +370,7 @@ export const CONDITIONS = {
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
   MasterYi: [{ key: "double", label: "Double Strike ready", tip: "Comes straight from a camp with 3 Double Strike stacks (they last 4 s, refreshed by attacks): his first attack strikes twice; off, he starts from none and his 4th attack does", primed: { P: 3 } }],
   XinZhao: [{ key: "determination", label: "Determination ready", tip: "Comes straight from a camp with 2 attacks counted toward Determination (the count is his own, not the target's): his first attack is the third, adding 15-45% AD (by level) and healing; off, he starts from none and his 3rd attack does", primed: { P: 2 } }],
+  Sejuani: [{ key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],
   Diana: [{ key: "moonsilver", label: "Moonsilver ready", tip: "Comes straight from a camp with 2 attacks counted toward Moonsilver Blade (its count is her own, kept 3.5 s between attacks): her first attack is the third and cleaves for 20-130 (by level) + 50% AP magic damage; off, she starts from none and her 3rd attack does", primed: { P: 2 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
@@ -476,7 +480,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
-      guards: Object.entries(X.guards).filter(([, g]) => g.stance).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, until: Infinity })),
+      guards: Object.entries(X.guards).filter(([key, g]) => g.stance || (X.rested ?? []).includes(key)).map(([key, g]) => ({ key, armor: g.armor ?? 0, mr: g.mr ?? 0, leech: g.leech, cut: g.cut ?? 0, until: Infinity, linger: g.stance ? 0 : g.linger ?? 0 })),
 
     };
   });
@@ -515,6 +519,12 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     }
     foe.shields = foe.shields.filter((s) => s.until > t && s.amount > 0).sort((a, b) => a.until - b.until);
     foe.taken.push({ t, amount });
+    // A lingering guard (Frost Armor) holds through this first hit and ends its linger seconds later.
+    for (const g of foe.guards) if (g.linger > 0 && g.until === Infinity) {
+      g.until = t + g.linger;
+      const shown = log.find((e) => e.kind === "guard" && e.who === 1 - n && e.key === g.key && e.until === Infinity);
+      if (shown) shown.until = g.until;
+    }
     let rest = amount;
     for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
     foe.hp -= rest;
