@@ -788,6 +788,28 @@ describe("Viego's Charged W (CONDITIONS)", () => {
   });
 });
 
+describe("Nunu's Snowball rolled (CONDITIONS)", () => {
+  const nunu = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Nunu"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const ws = (X: any) => D.duel(X, lee(), data, { seconds: 16 }).log.filter((e: any) => e.who === 0 && e.key === "W");
+
+  it("W opens the combo (\"E E AA Q AA E AA W AA\" to \"W E E AA Q AA E AA AA\"); W unlearned: nothing", () => {
+    expect(nunu().opening).toEqual(["E", "E", "A", "Q", "A", "E", "A", "W", "A"]);
+    expect(nunu(["snowball"])).toMatchObject({ combo: "W E E AA Q AA E AA AA", opens: ["W"], charged: { W: 1.25 } });
+    expect(nunu(["snowball"], { Q: 1, W: 0, E: 1, R: 0 })).toMatchObject({ opens: [], charged: {} });
+  });
+
+  it("vs Lee Sin level 3, W rank 1, no AP: the first W deals 180 before resist (59.94 up close) and knocks up 1.25 s (0.5 s off)", () => {
+    // Up close: 0.333 x 180 = 59.94. Rolled in: 180, as the minimum plus a "distance" part of 180 - 59.94 on the first damage.
+    const off = ws(nunu()), on = ws(nunu(["snowball"]));
+    const dealt = (log: any[], t: number) => log.filter((e) => e.kind === "hit" && e.t === t).reduce((n, e) => n + e.amount, 0);
+    const kept = dealt(off, off.find((e: any) => e.kind === "hit").t) / 59.94; // Lee Sin's magic resist multiplier
+    expect(dealt(on, 0)).toBeCloseTo(180 * kept, 6);
+    expect(on.filter((e: any) => e.kind === "cc").map((e: any) => [e.t, e.amount])).toEqual([[0, 1.25]]); // Lee wins at 11.8 s, before W is back
+    expect(off.find((e: any) => e.kind === "cc").amount).toBeCloseTo(0.5, 6);
+  });
+});
+
 describe("Graves' Full Grit (CONDITIONS)", () => {
   const graves = (conditions: string[] = [], E = 1) => D.prepare({ champ: read("champions/Graves"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E, R: 0 }, conditions }, data);
 

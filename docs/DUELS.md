@@ -880,6 +880,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   (time-weighted 12.2 to 10.2): Jarvan IV 43 to 50% of 52, Viego 44 to 49% of 55, Qiyana 50 to 53% of 53 come closer,
   Graves 57 to 60% of 49 and Jayce 63 to 67% of 57 move away; Hecarim stays 74% of 51. With both javelin toggles 14.1
   (overshoots). Toggle off by default.
+- Nunu's Snowball rolled (2026-12-05, `opens`, `distance` and `charged` in a condition, no new engine piece): he rolls W
+  in from afar and opens with it, so the first W deals its full damage (the text's 0.333 x it up close) and knocks up for
+  `maximumstunduration` 1.25 s (0.5 s up close); later Ws land up close. Off, W stays in the combo's 8th step at its
+  minimum (no `DISTANCE` default for him). Known answers (level 3, W1, no AP, vs Lee Sin level 3): 180 before magic resist
+  at 0 (59.94 off), knock-up 1.25 s at 0 (0.5 s off); "W E E AA Q AA E AA AA". Live Master+ (`COND=snowball
+  duel-gaps.mjs 0 Nunu`, 8 pairs): RMS gap equal 24.3 to 13.2 (time-weighted 21.0 to 14.9): Jarvan IV, Talon, Hecarim,
+  Graves now within 7 of their games; with a head start (timed) he overshoots by 8-16. Toggle off by default.
 
 ## Cast times (2026-12-05)
 
