@@ -2516,3 +2516,20 @@ describe("empower feed casts (EMPOWER feed)", () => {
     expect(run([]).casts.map((c: any) => !!c.empowered)).toEqual([false, false, false]);
   });
 });
+
+describe("Wukong's Stone Skin stacked (CONDITIONS)", () => {
+  const wukong = (conditions: string[] = [], level = 3) => D.prepare({ champ: read("champions/MonkeyKing"), level, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: level >= 6 ? 1 : 0 }, conditions }, data);
+
+  it("5 more stacks of the base armor: level 3 (4.5 + 5.5 x 2/17) x 5 = +25.74; level 9 (4.5 + 5.5 x 8/17) x 5 = +35.44", () => {
+    expect(wukong(["stone"]).me.armor.total - wukong().me.armor.total).toBeCloseTo((4.5 + 5.5 * 2 / 17) * 5, 6);
+    expect(wukong(["stone"], 9).me.armor.total - wukong([], 9).me.armor.total).toBeCloseTo((4.5 + 5.5 * 8 / 17) * 5, 6);
+  });
+
+  it("Lee Sin's Q1 at rank 1 hits him for 60 x 100/(100 + armor): less by those 25.74 armor", () => {
+    const lee = D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions: ["q1"] }, data);
+    const q1 = (Y: any) => D.duel(lee, Y, data).log.find((e: any) => e.who === 0 && e.key === "Q" && e.kind === "hit").amount;
+    const off = wukong(), on = wukong(["stone"]);
+    expect(q1(off)).toBeCloseTo(60 * 100 / (100 + off.me.armor.total), 6);
+    expect(q1(on)).toBeCloseTo(60 * 100 / (100 + off.me.armor.total + (4.5 + 5.5 * 2 / 17) * 5), 6);
+  });
+});

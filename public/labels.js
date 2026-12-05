@@ -349,7 +349,8 @@ export const BUFFS = {
   Malphite: { W: [pas({ give: { armor: "bonusarmorpassive*100" }, of: 1 }), { give: { armor: "bonusarmorpassive*300" }, of: 1, less: "bonusarmorpassive*100" }] },
   MasterYi: { R: [as("rasbonus", { cast: "rduration" })] },
   MissFortune: { W: [as("activeas*100")] },
-  MonkeyKing: { P: [pas({ give: { armor: "bonusarmor" } })], Q: [shred("armorshredpercent*100", null, { cast: "shredduration" })], E: [as("attackspeed*100", { cast: "attackspeedduration" })] },
+  // Stone Skin: the base amount always, 5 more stacks of it (100% each, 5 s, refreshed by hits) set by hand or by CONDITIONS.
+  MonkeyKing: { P: [pas({ give: { armor: "bonusarmor" } }, { max: 6 })], Q: [shred("armorshredpercent*100", null, { cast: "shredduration" })], E: [as("attackspeed*100", { cast: "attackspeedduration" })] },
   Nasus: { E: [shred("armorshredpercent*-100")] },
   // Prey Drive: Packmates hit 30% harder after any cast (the text says x1.3; how long isn't in the files: 3 s assumed).
   // W: 22% AD and 2 more Packmates for its 5 seconds.

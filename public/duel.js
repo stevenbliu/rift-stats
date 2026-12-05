@@ -398,6 +398,7 @@ export const CONDITIONS = {
   Ekko: [{ key: "sphere", label: "Sphere placed", tip: "Launched Parallel Convergence 3 s before the fight (its delay): the sphere forms as the fight starts and he walks in, stunning for 2.25 s and shielding at once, and his combo goes on without W; off, his W stuns and shields 3 s after its cast", need: "W", thrown: ["W"], ago: 3 }],
   Lillia: [{ key: "seed", label: "Swirlseed lobbed", tip: "Lobs Swirlseed from range as she comes in (cast 1 s before, cooldown running): it lands as the fight starts with its damage, and her combo goes on without it", need: "E", thrown: ["E"], ago: 1 },
     { key: "center", label: "W center hit", tip: "Lands Watch Out! Eep! with the target in its center (aimed after Swirlseed's slow): 3x damage (240 instead of 80 at rank 1); off, it hits with the outer edge", need: "W", parts: { W: { 0: { times: 0 }, 1: { times: 1 } } } }],
+  MonkeyKing: [{ key: "stone", label: "Stone Skin stacked", tip: "Comes straight from a camp with 5 Stone Skin stacks (5 s each, refreshed by every hit he or his clone lands, so kept up as he fights): his passive's bonus armor is 6 times as much (4.5-10 by level, x6); off, only the base amount", buffs: { P0: 6 } }], // P0 counts the base (1) and the 5 stacks
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

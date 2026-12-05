@@ -654,6 +654,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   fights than arriving with 1: RMS gap 21.2 to 29.6 (Lee 23 to 17%, Viego 26 to 17%, Kha'Zix 43 to 21%). Free of the
   cooldowns it was 13.7, so the cost is what decides it; in game he stacks well before he arrives (longer `ago`) and
   Ferocity's out-of-combat decay isn't in the files.
+- Wukong's Stone Skin stacked (2026-12-05, `buffs` in a condition, `max: 6` on BUFFS MonkeyKing P0): he comes straight
+  from a camp with 5 Stone Skin stacks. The passive's text: bonus armor 4.5-10 (by level), increased by 100% for 5 s per
+  hit he or his clone lands on a champion or jungle monster, up to 5 times; in a duel he hits about every second, so the
+  stacks are kept up and count for the whole fight. P0 counts the base and the stacks (6); the calculator shows it as a
+  0-6 stack count. Known answers: +25.74 armor at level 3 ((4.5 + 5.5 x 2/17) x 5), +35.44 at level 9; Lee's rank 1 Q1
+  at 60 x 100/(100 + armor). Left out: the health regen (0.35% max health per 5 s, also x6), and stacks built in the
+  fight when off (queued). Live Master+ (`COND=stone duel-gaps.mjs 0 MonkeyKing`), RMS gap 21.3 off to 33.4 on (Rengar
+  74 to 90% of fights vs 47% of games, Hecarim 79 to 90 vs 50): he already wins too many fights, so off by default.
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a
