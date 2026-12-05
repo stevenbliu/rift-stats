@@ -12,10 +12,11 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (next: Kha'Zix's evolved E or Elise's Spiderlings; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades and Nidalee's javelin are in); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (next: Elise's Spiderlings, needs their damage first; Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin and Yi's Double Strike are in); done when one more is on the page with a test.
 - [ ] **Why Nidalee beats Hecarim** (74% of fights vs 51% of games, every level at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nocturne beats Jayce and Hecarim** (74% and 63% of fights vs 50% and 45% of games since Umbra Blades); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
+- [ ] **Why Master Yi beats Hecarim, Talon and Kha'Zix** (69-81% of fights vs 46-49% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Talon loses to Lee Sin, Jarvan IV and Viego** (36-41% of fights vs 49-53% of games, with Rake thrown and melee Q); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
 - [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.
@@ -43,6 +44,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
 - [ ] **Briar E's charge** (up to 1 s, 35% damage reduction, heals, damage grows; now an uncharged release); done when held with a test.
 - [ ] **Cast times for Diana, Vi, Warwick, Nidalee and Kindred** (wiki infoboxes); done when listed with a test.
+- [ ] **Elise's spider form attacks** (passive's magic damage and heal are off in LABELS); done when they count in spider form only, with a test.
 - [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
 
 ### Code health

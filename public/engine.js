@@ -454,6 +454,7 @@ export function plainTarget(t, hpPct = 100) {
  *     until they are ready, and the clock casts them once they are (Rengar stacking Ferocity; CONDITIONS in duel.js).
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
  *   cooling: { P: 12 } seconds left at the start on parts with their own cooldown (cool: Umbra Blades), 0 (ready) when left out.
+ *   primed: { everyP0: 3 } attacks already counted at the start toward parts with every (Master Yi's Double Strike from a camp).
  *   ramped: { Q: { n, ago } } ramps stacks at the start, the last hit ago seconds before: n stacks until the ramp's seconds - ago.
  *   planted: ["E"] those of set that hit no one (Jarvan IV's standard): no damage, heals or shields, their timed effects still start.
  *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
@@ -469,7 +470,7 @@ export function simulate(s) {
   const { build, data } = s;
   const opt = { ...build.opt };
   const sim = {
-    t: 0, hits: [], heals: [], shields: [], casts: [], state: {}, opt, target: { ...s.target }, champion: s.target.kind === "champion" || s.target.kind === "dummy",
+    t: 0, hits: [], heals: [], shields: [], casts: [], state: { ...s.primed }, opt, target: { ...s.target }, champion: s.target.kind === "champion" || s.target.kind === "dummy",
     cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, lifts: {}, boosts: {}, done: {}, action: "", build, data, crits: s.crits ?? "average",
     recompute() {
       // Stats given on a timer (timed give, other than attack speed) count while they last.

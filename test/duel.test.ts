@@ -928,6 +928,30 @@ describe("Nocturne's Umbra Blades: its own cooldown, shortened by attacks (cool,
   });
 });
 
+describe("Master Yi's Double Strike stacks from a camp (primed, CONDITIONS)", () => {
+  const yi = (conditions: string[] = []) => D.prepare({ champ: read("champions/MasterYi"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("3 attacks counted toward the every-4th part with the toggle, none without", () => {
+    expect(yi().primed).toEqual({});
+    expect(yi(["double"]).primed).toEqual({ everyP0: 3 });
+  });
+
+  it("vs Lee Sin level 3: the second strike (0.5 x 68.69 AD x 100/142.64 = 24.08) on the 4th attack off, on the 1st and 5th on", () => {
+    const Y = lee(), strikes = (X: any) => {
+      const hits = D.duel(X, Y, data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "A");
+      const times = [...new Set(hits.map((e: any) => e.t))];
+      const double = hits.filter((e: any) => Math.abs(e.amount - 0.5 * X.me.ad.total * 100 / (100 + Y.me.armor.total)) < 1e-6);
+      return { at: double.map((e: any) => times.indexOf(e.t)), amount: double[0]?.amount };
+    };
+    expect(Y.me.armor.total).toBeCloseTo(42.6375, 6);
+    expect(yi().me.ad.total).toBeCloseTo(68.6875, 6);
+    expect(strikes(yi()).at.slice(0, 2)).toEqual([3, 7]);
+    expect(strikes(yi(["double"])).at.slice(0, 2)).toEqual([0, 4]);
+    expect(strikes(yi()).amount).toBeCloseTo(24.08, 2);
+  });
+});
+
 describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   const qiyana = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Qiyana"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

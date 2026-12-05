@@ -245,10 +245,13 @@ export function prepare(side, data) {
     const c = ps.find((p) => p.cool && p.times)?.cool;
     return c && !conditions.some((x) => x.unlocked?.includes(k)) ? [[k, c.every]] : [];
   }));
+  // Attacks counted before the fight toward every-nth parts (primed: { P: 3 }): Master Yi's Double Strike stacks from a camp.
+  const primed = side.primed ?? Object.fromEntries(conditions.flatMap((c) => Object.entries(c.primed ?? {})).flatMap(([k, n]) =>
+    (parts[k] ?? []).flatMap((p, i) => (p.every && p.times ? [[`every${k}${i}`, Math.min(n, p.every - 1)]] : []))));
   const spec = conditions.find((c) => c.burst)?.burst;
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
-  return { before, set, planted, ramped, cooling, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { before, set, planted, ramped, cooling, primed, open: landed, opens, charged, stacks, without, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -333,6 +336,7 @@ export function countsAt(id, minute) {
  * set, its cooldown running since ago, its recast open: the combo's first cast of it is dropped and the next (the recast)
  * moves to the front; thrown: ["W"] the same for a cast with no recast (Talon's Rake): it goes off at the start like set and the
  * combo's first cast of it is dropped; planted: ["E"] of thrown, those that hit no one (Jarvan IV's standard): only their timed effects;
+ * primed: { P: 3 } attacks already counted toward that slot's every-nth parts (Double Strike stacks), at most one short of it;
  * unlocked: ["P"] parts with their own cooldown (cool in LABELS: Umbra Blades) ready at the start, not just used;
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead.
@@ -358,6 +362,7 @@ export const CONDITIONS = {
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } },
     { key: "hunted", label: "Javelin landed", tip: "Her javelin hits as the fight starts (thrown 1 s before, cooldown running): the target is Hunted for 4 s, so she opens in cougar form with a long Pounce that comes back sooner and a 30% stronger Takedown", need: "Q", thrown: ["Q"], ago: 1 }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
+  MasterYi: [{ key: "double", label: "Double Strike ready", tip: "Comes straight from a camp with 3 Double Strike stacks (they last 4 s, refreshed by attacks): his first attack strikes twice; off, he starts from none and his 4th attack does", primed: { P: 3 } }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 
@@ -378,7 +383,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, open: X.open, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };

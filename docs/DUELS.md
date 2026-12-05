@@ -825,6 +825,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Lee Sin 17 to 23% of 49, Viego 21 to 29% of 46, Jarvan IV 30 to 33% (40 ready) of 43 come closer, but Jayce 64 to 74%
   of 50, Hecarim 53 to 63% of 45, Kha'Zix 51 to 59% of 48 overshoot. Toggle off by default.
 
+- Master Yi's Double Strike ready (2026-12-05, `primed: { P: 3 }`, engine `primed`): attacks already counted at the start
+  toward a slot's every-nth parts, at most one short (Double Strike's 4th attack). Yi arriving straight from a camp keeps
+  3 stacks (they last 4 s, refreshed by attacks: wiki value as remembered, not in the game files), so his first attack
+  strikes twice, then every 4th; off, none and the 4th. Known answers (level 3, rank 1, no items, vs Lee Sin level 3):
+  attack 48.16 (68.69 AD x 100/142.64), second strike 24.08 on attacks 4, 8 off and 1, 5 on. Live Master+
+  (`duel-gaps.mjs 0 MasterYi`), RMS gap equal 18.7 to 19.4 with it on (time-weighted 15.2 to 15.5): Yi already wins too
+  many fights against Hecarim (81% vs 49% of games), Talon (73% vs 46%) and Kha'Zix (69% vs 46%). Toggle off by default.
+
 - Nidalee's javelin landed (2026-12-05, `thrown: ["Q"]`, ago 1): her javelin hits as the fight starts, so the target is
   Hunted from 0 for 4 s and the combo goes on as "R W E Q" (Pounce back in the Hunted cooldown, Takedown 30% stronger).
   The javelin keeps the halfway distance unless "Long javelin" is on too. Known answers (level 6, Q3 W1 E2 R1, no items,
