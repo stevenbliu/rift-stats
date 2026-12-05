@@ -452,7 +452,8 @@ export function plainTarget(t, hpPct = 100) {
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
- *   reset slot (Qiyana's passive and W). }
+ *   reset slot (Qiyana's passive and W); with attack, only an attack lands them; with start: false, not before the first
+ *   cast of reset; a recast with rearm (RECASTS) counts as that cast (Kha'Zix's Unseen Threat after each R). }
  * Returns { total, byType, hits: [{ t, action, label, type, raw, dealt }], heals, shields, casts: [{ t, key }], left, time, died, notes }
  */
 export function simulate(s) {
@@ -588,11 +589,13 @@ export function simulate(s) {
     }
   };
   /** Parts dealt with the first damaging attack or ability (on: "first"), then not until a cast of their reset slot. */
+  // attack: only an attack lands them (Kha'Zix's Unseen Threat); start: false, not ready until the first cast of reset.
   const spent = new Set();
-  const firsts = () => {
+  for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && p.start === false) spent.add(partKey(slot, p));
+  const firsts = (attack = false) => {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       const key = partKey(slot, p);
-      if (p.on !== "first" || !p.times || spent.has(key) || (s.ranks?.[slot] ?? 1) < 1) continue;
+      if (p.on !== "first" || !p.times || spent.has(key) || (p.attack && !attack) || (s.ranks?.[slot] ?? 1) < 1) continue;
       spent.add(key);
       sim.deal(p.type, partAmount(p, sim.x(s.ranks?.[slot] ?? 1)) * p.times, `${slot} first hit`, "ability", { slot });
     }
@@ -702,7 +705,7 @@ export function simulate(s) {
     for (const p of other ?? [null]) sums.set(p?.type ?? "physical", (sums.get(p?.type ?? "physical") ?? 0) + hit(p));
     for (const [type, raw] of sums) sim.deal(type, raw, forced ? "Attack (critical)" : "Attack", "attack");
     struck();
-    firsts();
+    firsts(true);
     onHits();
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
@@ -755,7 +758,7 @@ export function simulate(s) {
     if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
-    if (!recast) rearm(slot);
+    if (!recast || recast.spec.rearm) rearm(slot); // a recast that re-enters stealth arms Unseen Threat again
     if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot, !!strong); return; }
     if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);

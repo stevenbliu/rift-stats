@@ -31,6 +31,7 @@ export const RECASTS = {
   Briar: { W: [{ parts: [1, 2], moved: true }] }, // Snack Attack
   Ambessa: { Q: [{ parts: [1], moved: true }] }, // Sundering Slam
   Zaahen: { Q: [{ parts: [2], moved: true }] }, // the second attack, with the knock-up
+  Khazix: { R: [{ parts: [], rearm: true }] }, // invisible again: Unseen Threat on his next attack (evolved: one more, CONDITIONS)
 };
 
 /**
@@ -62,9 +63,11 @@ export const ISOLATED = {
  * cast on a camp before), so W's on-hit magic damage counts on every attack; her passive lands with her first attack or
  * ability and again after each W (taken as a new terrain, which resets its 25 s cooldown). Her Q is Rock's: the tremor
  * (part 1) adds its damage when the target is below half health (low). Ice's root and Wild's stealth change nothing
- * when both stand in range.
+ * when both stand in range. Kha'Zix's Unseen Threat lands on his first attack after each R and recast (invisible again);
+ * arriving unseen without R isn't counted.
  */
 export const SET_UP = {
+  Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
 };
 

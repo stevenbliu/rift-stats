@@ -150,6 +150,8 @@ export function prepare(side, data) {
     // In the other form a slot with no second version has nothing to cast (Jayce's Acceleration Gate, Elise's spider W and E).
     return form && other && ["Q", "W", "E"].includes(k) ? (has(`${k}2`) ? `${k}2` : null) : k;
   }).filter((k) => k !== null && k === "A" || (ranks[k] > 0 && !needs[k]?.never)) : [];
+  // Steps a condition adds to the end of the combo with the ultimate (Kha'Zix's third R and the attack it arms).
+  if (text && text === post) for (const c of conditions) opening.push(...(c.more ?? []).map((k) => (k === "AA" ? "A" : k)).filter((k) => k === "A" || ranks[k] > 0));
   const castKeys = form ? ["Q", "W", "E", "Q2", "W2", "E2", "R"] : ["Q", "W", "E", "R"];
   const formOf = (k) => (!form || k === "R" ? {} : { form: k.endsWith("2") ? 1 : 0 });
   const casts = abilities.filter((a) => castKeys.includes(a.key) && ranks[a.key] > 0 && !needs[a.key]?.never).flatMap((a) => {
@@ -162,7 +164,9 @@ export function prepare(side, data) {
     const less = conditions.reduce((m, c) => { const v = c.cdLess?.[a.key] && a.nums[c.cdLess[a.key]]; return v ? m * (1 - evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: ranks[a.key] }) / 100) : m; }, 1);
     return base >= 1 ? [{ key: a.key, cd: base * less, held: heldFor(a, HELD[champ.id], ranks[a.key]), ...(ammo && { charges: ammo.charges, ...(ammo.apart && { apart: true }), ...(ammo.gap && a.cd?.length && { gap: at(a.cd) }), ...(ammo.asHaste && { asHaste: ammo.asHaste }) }), ...formOf(a.key), ...(form && a.key === "R" && { swap: true, ...(has("R2") && { back: "R2" }) }) }] : [];
   });
-  const recasts = side.recasts ?? RECASTS[champ.id] ?? {};
+  // A condition's extra recasts (Kha'Zix's evolved R: twice instead of once), added after the usual ones.
+  const recasts = { ...(side.recasts ?? RECASTS[champ.id] ?? {}) };
+  for (const c of conditions) for (const [k, list] of Object.entries(c.recasts ?? {})) if (ranks[k] > 0) recasts[k] = [...(recasts[k] ?? []), ...list];
   const mark = side.mark ?? markOf(MARKS[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
   // Abilities cast just before the fight, for their stacks.
   const before = {};
@@ -280,7 +284,8 @@ export function countsAt(id, minute) {
  * the share read from that ability's text with the side's stats, plus a fixed share, healed from what those parts deal;
  * distance: { E: share } the opening cast's share of the way from minimum to maximum damage, over DISTANCE's (1: from full range);
  * set: ["W", "W"] traps set ago seconds before (one per entry): each goes off when the side's clock starts, taking no time, and the
- * ability starts on cooldown as with cast.
+ * ability starts on cooldown as with cast; recasts: { R: [spec] } RECASTS entries added after the usual ones (that ability
+ * learned); more: ["R", "AA"] steps added to the end of the combo with the ultimate.
  */
 export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Stacked before the fight: Q, W and E cast 2 s earlier (on cooldown at the start), so his first ability after the leap is empowered", cast: ["Q", "W", "E"], ago: 2, stacks: true, excludes: ["ready"] },
@@ -289,7 +294,8 @@ export const CONDITIONS = {
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
   Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
     { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
-  Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } }],
+  Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } },
+    { key: "evolvedr", label: "Evolved R", tip: "Evolved Void Assault: R can be recast twice instead of once, so he goes invisible three times and lands Unseen Threat (magic damage on his next attack) once more", need: "R", recasts: { R: [{ parts: [], rearm: true }] }, more: ["R", "AA"] }],
   Hecarim: [{ key: "charge", label: "Full charge", tip: "Runs in from afar: his opening E lands fully charged (double damage, up from halfway)", need: "E", distance: { E: 1 } }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } }],
   Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],

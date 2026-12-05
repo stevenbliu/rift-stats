@@ -12,11 +12,13 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings for the remaining metrics.** Jungle, CS at 10 and some damage tiles have no "#3 of 58" line, because the champion list leaves those metrics out. Add them if the larger summary rows stay cheap to read; write down the size before and after. (Branch: `todo/role-rankings`)
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **More arrive-with toggles** (Kha'Zix's evolved R; Lee Sin's Q2 mark); done when one more is on the page with a test.
+- [ ] **More arrive-with toggles** (Lee Sin's Q1 landed from range, Q2 ready at the start); done when one more is on the page with a test.
+- [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
+- [ ] **Kha'Zix's R stealth exit arms Sudden Impact** (not in `DASHES`); done when a test shows it armed after R.
 - [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
 - [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.
 - [ ] **Measure Shaco's Boxes set on live data** (`COND=boxes duel-gaps.mjs 0 Shaco`); done when the gap change is in DUELS.md.
-- [ ] **Why evolved-Q Kha'Zix beats Talon and Hecarim** (71% and 70% of fights vs 47% of games); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Kha'Zix beats Talon and Hecarim** (70% and 59% of fights vs 47-48% of games since Unseen Threat; 70/67% with evolved Q); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
 - [ ] **Measure Evelynn's Demon Shade on live data** (`COND=shade duel-gaps.mjs 0 Evelynn`); done when the gap change is in DUELS.md.

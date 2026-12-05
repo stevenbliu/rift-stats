@@ -675,6 +675,35 @@ describe("Kha'Zix's evolved Q (CONDITIONS)", () => {
   });
 });
 
+describe("Kha'Zix's Unseen Threat after R, and evolved R (CONDITIONS)", () => {
+  const at = (conditions: string[] = [], more: any = {}) => D.prepare({ champ: read("champions/Khazix"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions, ...more }, data);
+  // Unseen Threat hits: the passive's first-hit part, with their times, against a target that can't die (0 MR: 78 at level 9, no bonus AD).
+  const threats = (X: any) => {
+    const target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, mr: { ...X.me.mr, total: 0 }, kind: "champion" };
+    const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, recasts: X.recasts, opening: X.opening, fight: { seconds: 6, attack: true, casts: X.casts }, endless: true });
+    return r.hits.filter((h: any) => h.label === "P first hit").map((h: any) => [+h.t.toFixed(2), +h.dealt.toFixed(2)]);
+  };
+
+  it("lands 78 magic on the first attack after R and after its recast (combo R E Q AA W AA R AA Q)", () => {
+    expect(at().recasts.R).toEqual([{ parts: [], rearm: true }]);
+    expect(threats(at())).toEqual([[0.75, 78], [3.28, 78]]); // R, E, Q take 0.25 s each, then the attack
+  });
+
+  it("never before 6: no R, no Unseen Threat (arriving unseen isn't counted); none with the ultimate down", () => {
+    expect(threats(at([], { level: 3, ranks: { Q: 2, W: 1, E: 0, R: 0 } }))).toEqual([]);
+    expect(threats(at([], { ult: false }))).toEqual([]);
+  });
+
+  it("evolved R: a second recast and one more attack in the combo, so a third Unseen Threat; not before R is learned", () => {
+    const X = at(["evolvedr"]);
+    expect(X.recasts.R).toHaveLength(2);
+    expect(X.opening.slice(-3)).toEqual(["Q", "R", "A"]);
+    expect(threats(X).map(([, d]: any) => d)).toEqual([78, 78, 78]);
+    expect(at(["evolvedr"], { ult: false }).recasts.R).toHaveLength(1);
+    expect(at(["evolvedr"], { level: 3, ranks: { Q: 2, W: 1, E: 0, R: 0 } }).opening).not.toContain("R");
+  });
+});
+
 describe("Shaco's boxes set (CONDITIONS)", () => {
   const shaco = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Shaco"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

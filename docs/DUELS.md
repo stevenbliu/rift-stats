@@ -682,3 +682,17 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   (55), Naafiri 33 to 43 (44), but Talon 53 to 71 (47) and Hecarim 49 to 70 (47); RMS gap 10.9 to 12.4 (equal levels),
   17.2 to 12.2 (time-weighted). Left out: the evolved Q's range, the other evolutions (W's 3 spikes rarely all hit one
   champion; E's reset needs a takedown; R's longer stealth), and that he evolves Q only at his first R point.
+- Kha'Zix's Unseen Threat and evolved R (2026-12-04, `SET_UP` and `RECASTS` in labels.js, `recasts` and `more` in a
+  condition; engine `on: "first"` parts with `attack` and `start: false`, recast `rearm`). Bug found: his passive's
+  magic hit was a cast part of P, which is never cast, so Unseen Threat never landed in any duel. Now it lands on his
+  first attack after each R and after R's recast (invisible again), 22-155 by level + 50% bonus AD (level 9: 78), and
+  not at the start: arriving unseen from fog isn't counted (no R, no proc, so nothing before 6 or with the ultimate
+  down). R has one recast that deals nothing and re-arms it. Evolved R (toggle, needs R): a second recast, and "R AA"
+  added to the end of his combo with the ultimate, so three procs. Known answers (level 9, Q5 W1 E2 R1, no items, 0 MR,
+  combo R E Q AA W AA R AA Q): 78 at 0.75 s (R, E, Q at 0.25 s each) and 78 at 3.28 s; evolved, a third 78.
+  Live Master+ (`duel-gaps.mjs 0 Khazix`), fights won before to after vs games won: Jarvan 36 to 46 (54), Viego 37 to 49
+  (52), Lee 40 to 49 (52), Graves 49 to 54 (55), Naafiri 33 to 46 (45), Qiyana now 54 (47), but Talon 53 to 70 (47) and
+  Hecarim 49 to 59 (48); RMS gap 10.9 to 10.0 (equal levels). With evolved R (`COND=evolvedr`): 8.7 (Talon 64, Graves
+  47, Naafiri 39); evolved Q and R together: 11.2. Evolved R lowers some pairs because the combo's last Q, still on
+  cooldown, takes 0.25 s as if it were a recast before the third R (queued). Left out: the evolved stealth's length, R's
+  move speed, and Sudden Impact armed by leaving stealth.
