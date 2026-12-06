@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type TimelineDto, GOLD_MINUTES, RECALL_COUNT, firstClear, firstPath, goldTimes, levelTimes, recallTimes, startSide } from "../src/clear";
-import { type Cell, type Clears, addClears, addGold, addLevels, addRecalls, fastestClear } from "../src/stats";
+import { type TimelineDto, GOLD_MINUTES, RECALL_COUNT, firstClear, firstPath, goldTimes, levelTimes, rateWindows, recallTimes, startSide } from "../src/clear";
+import { type Cell, type Clears, addClears, addGold, addLevels, addRates, addRecalls, fastestClear } from "../src/stats";
 
 /** One jungler (participant 2, blue team): snapshots each minute plus events. */
 function timeline(o: {
@@ -247,5 +247,30 @@ describe("recallTimes", () => {
     addRecalls(cell, [[1, 215], [2, 471]]);
     addRecalls(cell, [[1, 205]]);
     expect(cell.d.rc).toEqual({ 1: [420, 2], 2: [471, 1] });
+  });
+});
+
+describe("rateWindows", () => {
+  const frame = (minute: number, gold: number, cs: number, dmg: number, cc: number) => ({
+    timestamp: minute * 60_000 + 20, events: [],
+    participantFrames: { 2: { participantId: 2, minionsKilled: cs, jungleMinionsKilled: 1, totalGold: gold, timeEnemySpentControlled: cc,
+      damageStats: { totalDamageDoneToChampions: dmg, totalDamageTaken: dmg * 2 } } },
+  });
+  const t = (frames: object[]): TimelineDto => ({ info: { participants: [{ participantId: 2, puuid: "me" }], frames: frames as any } });
+
+  it("takes what was gained in each whole 3-minute window, for windows the game finished", () => {
+    const frames = [0, 1, 2, 3, 4, 5, 6, 7].map((m) => frame(m, 500 + m * 100, m * 5, m * 50, m * 1000));
+    expect(rateWindows(t(frames), "me")).toEqual([
+      ["g|0", 300], ["c|0", 15], ["d|0", 150], ["t|0", 300], ["x|0", 3000],
+      ["g|3", 300], ["c|3", 15], ["d|3", 150], ["t|3", 300], ["x|3", 3000],
+    ]); // 6-9 not reached: the game ended at 7
+    expect(rateWindows(t(frames), "someone else")).toEqual([]);
+  });
+
+  it("adds up as [sum, games] per window", () => {
+    const cell: Cell = { g: 0, w: 0, d: {} };
+    addRates(cell, [["g|0", 300], ["g|3", 330]]);
+    addRates(cell, [["g|0", 280]]);
+    expect(cell.d.rt).toEqual({ "g|0": [580, 2], "g|3": [330, 1] });
   });
 });

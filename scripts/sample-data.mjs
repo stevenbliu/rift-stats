@@ -219,8 +219,20 @@ for (const patch of [latest, previous]) {
           km[`${k}|${name}`] = [Math.round(per * g * (name === "secs" ? 1 : name === "deaths" ? 2 - f : f)), g];
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km } };
-      summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15)];
+      // What timelines add per 3-minute window: a slow start, then faster, a little noisy. Fewer games reach late windows.
+      const rt = {};
+      const timed = Math.max(1, Math.round(games * 0.3)), gameMin = m.secs / 60 || 1;
+      for (let w = 0; w < 12; w++) {
+        const n = Math.round(timed * Math.min(1, Math.max(0, (40 - 3 * w) / 20)));
+        if (!n) continue;
+        const shape = Math.min(1.35, 0.35 + w * 0.13) * (0.9 + rand() * 0.2);
+        for (const [key, name] of [["g", "gold"], ["c", "cs"], ["d", "dmg"], ["t", "taken"], ["x", "cc"]]) {
+          const per = m[name] / gameMin * (key === "g" ? 1 : key === "c" ? 1.05 : shape) * (key === "g" ? Math.max(0.55, Math.min(1.3, 0.6 + w * 0.08)) : 1);
+          rt[`${key}|${w * 3}`] = [Math.round(per * 3 * n * (key === "x" ? 1000 : 1)), n];
+        }
+      }
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt } };
+      summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
     }
   }
  }

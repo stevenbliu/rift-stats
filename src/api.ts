@@ -7,7 +7,7 @@ import { groupsFor, tierParts } from "./players";
 import { PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost } from "./riot";
 import {
   type Cell, type ChampData, type CompactMatch, type MatchDto, type Clears, type TierTotals, addArrays, addClears, addTierTotals, compactMatch, emptyTotals, fastestClear,
-  mergeTotals, metricsFrom, parseSummary, tiersFor, topEntries, totalsOf,
+  mergeTotals, parseSummary, summaryMetrics, tiersFor, topEntries, totalsOf,
 } from "./stats";
 import { sampleProfile, sampleProgress } from "./sample";
 
@@ -124,7 +124,7 @@ const newestPatch = (p: string[]) => sortPatches(p)[0] ?? null;
 const STALL_MS = 2 * 60 * 60_000;
 
 /** What to compute. Plain data, so it can be sent to the Durable Object. */
-export interface StatsQuery { champ?: number; patches: string[]; tiers: string[]; tier: string; server: string; players: string }
+export interface StatsQuery { champ?: number; rates?: boolean; patches: string[]; tiers: string[]; tier: string; server: string; players: string }
 
 /** Shared query params: ?patch=15.22,15.21&tier=master_plus&server=kr&players=g25w. No patch means the latest. */
 async function scope(env: Env, url: URL): Promise<{ error: string } | { q: StatsQuery }> {
@@ -170,10 +170,13 @@ async function champion(env: Env, url: URL) {
   if (!Number.isInteger(id) || id <= 0) return fail(400, "Missing champion id");
   const s = await scope(env, url);
   if ("error" in s) return fail(400, s.error);
+  // ?rates=1: only what each role gained per 3-minute window, for the champion list's hover charts.
+  if (url.searchParams.get("rates") === "1") return stats(env, `rates1:${id}`, { ...s.q, champ: id, rates: true });
   return stats(env, `champ7:${id}`, { ...s.q, champ: id });
 }
 
 export async function computeStats(env: Env, q: StatsQuery): Promise<string> {
+  if (q.champ && q.rates) return JSON.stringify(await championRates(env.DB, q, q.champ));
   return JSON.stringify(q.champ ? await championData(env.DB, q, q.champ) : await championsData(env.DB, q));
 }
 
@@ -233,7 +236,7 @@ async function championsData(db: D1Database, q: StatsQuery) {
     clears: Object.fromEntries(Object.entries(clears).map(([champ, c]) => [champ, [c[0], fastestClear(c), c[2]]])),
     champions: [...cells].map(([key, [games, wins, ...m]]) => {
       const [champ, role] = key.split("|");
-      return { champ: Number(champ), role, games, wins, ...metricsFrom(m) };
+      return { champ: Number(champ), role, games, wins, ...summaryMetrics(m) };
     }),
   };
 }
@@ -280,6 +283,15 @@ async function championData(db: D1Database, q: StatsQuery, id: number) {
         path: topEntries(t.detail.path, 1000), cmp: topEntries(t.detail.cmp, 500), pg: topEntries(t.detail.pg, 400), st: topEntries(t.detail.st, 10),
       }))
       .sort((a, b) => b.games - a.games),
+  };
+}
+
+/** What one champion gained per 3-minute window in each role (rt, see rateWindows), with the whole-game totals. */
+async function championRates(db: D1Database, q: StatsQuery, id: number) {
+  const byRole = await loadChampion(db, q, id);
+  return {
+    patch: q.patches.join(", ") || null,
+    roles: [...byRole.entries()].map(([role, t]) => ({ role, games: t.games, secs: t.m.secs, cc: t.m.cc, rt: t.detail.rt })),
   };
 }
 

@@ -182,7 +182,12 @@ td .who, .who { display: flex; align-items: center; gap: 10px; }
 .who small { display: block; color: var(--muted); font-weight: 400; line-height: 1.2; }
 #tl table.main th, #tl table.main td { padding-left: 8px; padding-right: 8px; }
 #tl table.main th:first-child, #tl table.main td:first-child { padding-left: 16px; width: 1%; }
+/* The table scrolls inside the card, so its header row and champion column stay in view both ways. */
+#tl .scroll { max-height: calc(100vh - 130px); overflow: auto; overscroll-behavior: contain; }
+#tl table.main thead th { position: sticky; top: 0; z-index: 3; }
 #tl table.main .stick { position: sticky; left: 0; background: var(--panel); z-index: 2; }
+#tl table.main thead th.stick { z-index: 4; }
+#tl table.main td.rate { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 #tl table.main tr:hover .stick { background: var(--panel-2); }
 .ci { color: var(--muted); font-size: 11px; margin-left: 4px; }
 .low td { color: var(--muted); }
@@ -553,6 +558,17 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
   position: fixed; z-index: 50; pointer-events: none; max-width: 280px; padding: 8px 11px; border-radius: 8px; font-size: 12px; line-height: 1.4;
   background: var(--text); color: var(--bg); box-shadow: var(--shadow); white-space: pre-line;
 }
+
+#tip.chart { max-width: 290px; background: var(--panel); color: var(--text); border: 1px solid var(--line); white-space: normal; padding: 10px 12px; }
+#tip.chart .muted { color: var(--muted); }
+#tip.chart .small { font-size: 11px; margin-top: 4px; }
+.ratechart { display: block; margin: 6px 0 4px; overflow: visible; }
+.ratechart rect { fill: var(--bar); }
+.ratechart rect.few { opacity: 0.35; }
+.ratechart line { stroke: var(--line); }
+.ratechart text { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.ratenums { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
+.ratenums b { color: var(--text); font-weight: 600; }
 
 /* Crawler progress */
 .crawler h1 { margin: 24px 0 8px; font: 700 32px/1.1 var(--display); }

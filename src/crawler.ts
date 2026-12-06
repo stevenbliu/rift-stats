@@ -7,7 +7,7 @@
 
 import type { Env } from "./env";
 import { type ItemInfo, buildOf, itemInfo } from "./build";
-import { type TimelineDto, firstClear, firstPath, goldTimes, levelTimes, recallTimes } from "./clear";
+import { type TimelineDto, firstClear, firstPath, goldTimes, levelTimes, rateWindows, recallTimes } from "./clear";
 import { Converter, savePacked } from "./convert";
 import { getMeta, setMeta } from "./db";
 import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked, unzip, zip } from "./pack";
@@ -16,7 +16,7 @@ import {
   PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost,
 } from "./riot";
 import {
-  type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addGold, addLevels, addPath, addRecalls, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
+  type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addGold, addLevels, addPath, addRates, addRecalls, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
   extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
 } from "./stats";
 
@@ -541,6 +541,7 @@ export class CrawlEngine {
       event.builds++;
       for (const k of [p.champ, ...(p.experienced ? [`x${p.champ}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }
+    for (const p of parts) addRates(cellFor(p), rateWindows(timeline, p.puuid));
     for (const p of parts) {
       if (p.role !== "JUNGLE") continue;
       const path = firstPath(timeline, p.puuid, p.team);

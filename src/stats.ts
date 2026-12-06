@@ -65,7 +65,7 @@ export const METRICS = [
   "games10", "cs10", "jg10", "diff10_games", "cs10_diff", "own_jg", "enemy_jg", "scuttles",
 ] as const;
 /** How many of METRICS the champion list needs. The rest stay out of summaries to keep them small to read. */
-const SUMMARY_METRICS = 15;
+export const SUMMARY_METRICS = 15;
 export type Metrics = Record<(typeof METRICS)[number], number>;
 export const emptyMetrics = () => Object.fromEntries(METRICS.map((k) => [k, 0])) as Metrics;
 
@@ -238,9 +238,10 @@ export type Pair = [games: number, wins: number];
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
  *  lm when a jungler reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
  *  gm a jungler's gold earned by each whole minute, as minute: [sum of gold, games], see goldTimes in clear.ts.
- *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts. */
+ *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts.
+ *  rt what a player gained in each 3-minute window, as "key|start minute": [sum, games], see rateWindows in clear.ts. */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc", "rt"] as const;
 /**
  * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
  * rank keeps its own, and games from before it was recorded simply aren't in it.
@@ -328,8 +329,15 @@ export const totalsOf = (c: Cell): Totals => ({
   detail: Object.fromEntries(DETAIL_KEYS.map((k) => [k, c.d[k] ?? {}])) as Detail,
 });
 
-/** One line of a summary: [games, wins, first SUMMARY_METRICS of METRICS...]. Older ones stop after wins. */
-export const cellOf = (t: Totals): number[] => [t.games, t.wins, ...METRICS.slice(0, SUMMARY_METRICS).map((k) => t.m[k])];
+/**
+ * One line of a summary: [games, wins, first SUMMARY_METRICS of METRICS..., cc, secs again]. Older ones stop after wins
+ * or after the metrics. cc comes with its own seconds, so crowd control per minute only counts games that recorded it.
+ */
+export const cellOf = (t: Totals): number[] => [t.games, t.wins, ...METRICS.slice(0, SUMMARY_METRICS).map((k) => t.m[k]), t.m.cc, t.m.secs];
+/** A summary line's numbers after wins: the metrics it carries, and crowd control with its own seconds. */
+export function summaryMetrics(m: number[]) {
+  return { ...metricsFrom(m.slice(0, SUMMARY_METRICS)), cc: m[SUMMARY_METRICS] ?? 0, cc_secs: m[SUMMARY_METRICS + 1] ?? 0 };
+}
 
 export interface TierTotals { matches: number; banMatches: number; bans: Record<string, number> }
 export interface Summary {
@@ -381,7 +389,7 @@ export function addPath(cell: Cell, path: string, win: boolean) {
 }
 
 /** Add [key, value] pairs to a detail as key: [sum, games]. */
-function addSums(cell: Cell, name: "lm" | "gm" | "rc", pairs: [number, number][]) {
+function addSums(cell: Cell, name: "lm" | "gm" | "rc" | "rt", pairs: [number | string, number][]) {
   const into = (cell.d[name] ??= {});
   for (const [key, value] of pairs) {
     const cur = (into[key] ??= [0, 0]);
@@ -396,6 +404,8 @@ export const addLevels = (cell: Cell, times: [number, number][]) => addSums(cell
 export const addGold = (cell: Cell, golds: [number, number][]) => addSums(cell, "gm", golds);
 /** Add when a jungler went back to shop: rc[nth shop] = [sum of seconds, games]. */
 export const addRecalls = (cell: Cell, times: [number, number][]) => addSums(cell, "rc", times);
+/** Add what a player gained in each 3-minute window: rt["key|start minute"] = [sum, games]. */
+export const addRates = (cell: Cell, windows: [string, number][]) => addSums(cell, "rt", windows);
 
 /** Count one clear for a champion in both saved forms. */
 export function addClear(cell: Cell, summary: Summary, champ: number, tier: string, team: number, win: boolean, c: Clear) {

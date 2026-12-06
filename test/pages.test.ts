@@ -45,6 +45,9 @@ const full = (games: number, clears: boolean, per = 7) => ({
     pg: { "8001-8011-8021-8031|8111-8121": pair(40), "8102-8111-8121-8131|8011-8021": pair(5) },
     rn: { 8001: pair(games), 8011: pair(50), 8111: pair(40), 8121: pair(40) }, sh: { "0:5008": pair(games), "1:5008": pair(50), "2:5011": pair(50) },
     st: { "1055-2003": pair(40) },
+    // Gold, CS, damage, taken and crowd control (ms) gained per 3-minute window; the last window has only 4 games.
+    rt: Object.fromEntries([0, 3, 6, 9].flatMap((w) => [["g", 900 + w * 100], ["c", 18 + w], ["d", 600 + w * 200], ["t", 900], ["x", 3000]]
+      .map(([k, v]) => [`${k}|${w}`, [Number(v) * (w === 9 ? 4 : 40), w === 9 ? 4 : 40] as Pair]))),
     km: Object.fromEntries(["secs:1800", "dmg:20000", "taken:25000", "mitigated:9000", "gold:12000", "cs:200", "kills:5", "deaths:4", "assists:6", "ally_heal:1500"]
       .map((x) => x.split(":")).flatMap(([k, v]) => [[`8001|${k}`, [Number(v) * 40, 40] as Pair], [`8102|${k}`, [Number(v) * 5, 5] as Pair]])), mx: { QWE: pair(30), QEW: pair(9) }, lv: { "1Q": pair(30), "1E": pair(9), "2W": pair(39) },
     path: { "8001|3006": pair(30), "8001|3006>3031": pair(20), "8001|3006>3031>3072": pair(9), "8102|3031": pair(8) },
@@ -63,7 +66,8 @@ async function store(db: DatabaseSync, data: Stored, platform = "kr") {
   for (const [id, champ] of Object.entries(data)) {
     db.prepare("INSERT INTO champ_packed VALUES (?, ?, ?)").run(PATCH, Number(id), await encodePacked(addToPacked(emptyPacked(), platform, champ)));
     for (const [key, c] of Object.entries(champ)) {
-      cells[`${id}|${key}`] = [c.g, c.w, ...(c.m ?? []).slice(0, SUMMARY_METRICS)];
+      const mm = c.m ?? [];
+      cells[`${id}|${key}`] = [c.g, c.w, ...mm.slice(0, SUMMARY_METRICS), ...(mm.length ? [mm[METRICS.indexOf("cc")], mm[METRICS.indexOf("secs")]] : [])];
       if (c.d.clr) clears[`${id}|${key.split("|")[1]}`] = [43, 172, 43 * 180];
     }
   }
@@ -174,6 +178,41 @@ describe("home", () => {
     ok(page);
     expect(page.querySelectorAll("#tl tbody tr").length).toBe(before + 1);
     expect(text(page)).toContain("Aatrox");
+  });
+
+  it("pins the header row, has no grades or damage per gold, and shows damage taken and crowd control", async () => {
+    const page = await open("");
+    const heads = page.querySelectorAll("#tl thead th").map((th) => th.textContent.replace(/ [↓↑]$/, ""));
+    expect(heads).not.toContain("Grade");
+    expect(heads).not.toContain("Dmg/gold");
+    expect(heads).toEqual(expect.arrayContaining(["Taken/m", "CC/m"]));
+    expect(page.querySelectorAll("#tl .grade").length).toBe(0);
+    expect(readFileSync("public/style.css", "utf8")).toMatch(/#tl table\.main thead th \{ position: sticky; top: 0;/);
+    // Lee Sin: 7 crowd control a game over 1,800 s is 0.23 s a minute.
+    expect($(page, '#tl [data-rate="64|JUNGLE|x"]').textContent).toBe("0.23s");
+    ok(page);
+  });
+
+  it("charts a per-minute number in 3-minute windows on hover", async () => {
+    const page = await open("");
+    const cell = $(page, '#tl [data-rate="64|JUNGLE|g"]');
+    cell.fire("pointermove", { clientX: 50, clientY: 50 });
+    await page.settle();
+    const tip = $(page, "#tip");
+    expect(tip.hidden).toBe(false);
+    expect(tip.querySelectorAll(".ratechart rect").length).toBe(4); // 0-3, 3-6, 6-9, 9-12
+    expect(tip.querySelectorAll(".ratechart rect.few").length).toBe(1); // 4 games
+    // 900 gold in the first 3 minutes is 300 a minute; 1,800 in 9-12 is 600.
+    expect(tip.textContent).toMatch(/0–3 min 300.*9–12 min 600/);
+    expect(tip.textContent).not.toContain("peak"); // the peak is the last window
+    // Crowd control is scaled to the whole-game number: every window 0.23 s a minute here.
+    $(page, '#tl [data-rate="64|JUNGLE|x"]').fire("pointermove", { clientX: 50, clientY: 50 });
+    await page.settle();
+    expect(tip.textContent).toMatch(/0–3 min 0\.23/);
+    // No timelines: says so.
+    $(page, '#tl [data-rate="222|BOTTOM|g"]').fire("pointermove", { clientX: 50, clientY: 50 });
+    await page.settle();
+    expect(tip.textContent).toContain("No timelines recorded");
   });
 
   it("shows clear times only for junglers", async () => {

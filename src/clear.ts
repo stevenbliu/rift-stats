@@ -16,7 +16,8 @@ export interface TimelineDto {
         position?: { x: number; y: number };
         xp?: number;
         totalGold?: number;
-        damageStats?: { totalDamageDoneToChampions?: number };
+        timeEnemySpentControlled?: number;
+        damageStats?: { totalDamageDoneToChampions?: number; totalDamageTaken?: number };
       }>;
       events: {
         type: string;
@@ -159,6 +160,42 @@ export function firstPath(t: TimelineDto, puuid: string, team: number): `${PathS
   }
   ends.sort((a, b) => a[0] - b[0]);
   return `${start}|${ends[0]?.[1] ?? "other"}`;
+}
+
+/** Window length and how many windows rateWindows records: 0-3, 3-6, ... 33-36 minutes. */
+export const RATE_MINUTES = 3;
+export const RATE_WINDOWS = 12;
+/** What rateWindows records, by key: gold, CS, damage to champions, damage taken, enemy time controlled (raw). */
+const RATES: Record<string, (f: TimelineDto["info"]["frames"][number]["participantFrames"][string]) => number | undefined> = {
+  g: (f) => f.totalGold,
+  c: (f) => f.minionsKilled + f.jungleMinionsKilled,
+  d: (f) => f.damageStats?.totalDamageDoneToChampions,
+  t: (f) => f.damageStats?.totalDamageTaken,
+  x: (f) => f.timeEnemySpentControlled,
+};
+
+/**
+ * How much of each RATES value a player gained in each 3-minute window of the game: ["key|start minute", gained].
+ * A window counts only when the game reached its end (a frame at that minute). Empty when the player isn't in it.
+ */
+export function rateWindows(t: TimelineDto, puuid: string): [string, number][] {
+  const id = t.info.participants?.find((p) => p.puuid === puuid)?.participantId;
+  if (!id) return [];
+  const at = new Map<number, TimelineDto["info"]["frames"][number]["participantFrames"][string]>();
+  for (const f of t.info.frames) {
+    const minute = Math.round(f.timestamp / 60_000), me = f.participantFrames[String(id)];
+    if (me && !at.has(minute)) at.set(minute, me);
+  }
+  const out: [string, number][] = [];
+  for (let w = 0; w < RATE_WINDOWS; w++) {
+    const from = at.get(w * RATE_MINUTES), to = at.get((w + 1) * RATE_MINUTES);
+    if (!from || !to) continue;
+    for (const [key, get] of Object.entries(RATES)) {
+      const a = get(from), b = get(to);
+      if (a !== undefined && b !== undefined) out.push([`${key}|${w * RATE_MINUTES}`, b - a]);
+    }
+  }
+  return out;
 }
 
 /** The last whole minute goldTimes records. */

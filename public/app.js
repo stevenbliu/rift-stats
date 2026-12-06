@@ -31,7 +31,7 @@ const state = {
   patches: [], // none = latest
   platform: store.get("platform") || "",
   role: "ALL",
-  sort: { key: "score", dir: -1 },
+  sort: { key: "wr", dir: -1 },
   showRare: false,
   layout: store.get("layout") === "map" ? "map" : "table",
 };
@@ -261,6 +261,7 @@ async function viewTierList() {
       cfast: c.role === "JUNGLE" ? data.clears[c.champ]?.[1] ?? null : null,
       cavg: c.role === "JUNGLE" && data.clears[c.champ] ? avgClear(data.clears[c.champ][0], data.clears[c.champ][2]) : null,
       cn: data.clears[c.champ]?.[0] ?? 0,
+      ccm: ratio(c.cc, c.cc_secs / 60), // crowd control has its own seconds: games from before it was in the list don't count
     })), total);
     drawPicks();
     draw();
@@ -268,7 +269,7 @@ async function viewTierList() {
   const drawPicks = () => {
     const best = ROLES.slice(1).map(([role, label]) => [label, all.filter((r) => r.role === role && r.grade).sort((a, b) => b.score - a.score)[0]]);
     $("#picks").innerHTML = best.some(([, r]) => r) ? `<div class="picks">${best.filter(([, r]) => r).map(([label, r]) => `
-      <a class="poster" href="${champLink(r.champ, r.role)}">${poster(r.champ)}${gradeBadge(r.grade)}
+      <a class="poster" href="${champLink(r.champ, r.role)}">${poster(r.champ)}
         <div class="cap"><small>Best ${label.toLowerCase()} pick</small><b>${esc(r.name)}</b>
           <div class="nums"><span><strong>${pct(r.wr)}</strong> win</span><span><strong>${pct(r.pr)}</strong> pick</span></div></div></a>`).join("")}</div>` : "";
   };
@@ -280,14 +281,14 @@ async function viewTierList() {
     }
     let rows = state.role === "ALL" ? [...all] : all.filter((r) => r.role === state.role);
     const jungle = state.role === "JUNGLE";
-    if (!jungle && ["cfast", "cavg"].includes(state.sort.key)) state.sort = { key: "score", dir: -1 }; // column not shown
+    if ((!jungle && ["cfast", "cavg"].includes(state.sort.key)) || ["score", "dpg"].includes(state.sort.key)) state.sort = { key: "wr", dir: -1 }; // column not shown
     const rare = rows.filter((r) => r.pr < MIN_PICK).length;
     if (!state.showRare || state.layout !== "table") rows = rows.filter((r) => r.pr >= MIN_PICK);
     const body = { table: drawTable, map: drawMap }[state.layout](rows, jungle);
     el.innerHTML = `${body}
       <p class="muted note">
         ${state.players === "all" ? `${num(data.totalMatches)} matches` : `${num(Math.round(data.totalMatches * 10))} games`} · patch ${esc(data.patch)}.${freshness()}${playersNote()}
-        Grades rank champions inside their role by win rate (top 10% S, next 20% A, middle 40% B, next 20% C, rest D); small samples count for less.
+        Hover a per-minute number to see it in 3-minute steps through the game.
         ${state.layout === "table" ? `± is the 95% margin of error. ${rare ? `<a href="#" id="rare" class="link">${state.showRare ? "Hide" : `Show ${rare}`} rare picks (under 0.5%)</a>` : ""}` : ""}
       </p>`;
   };
@@ -302,10 +303,11 @@ async function viewTierList() {
       `<th data-sort="${k}" title="${title}" class="${cls} ${key === k ? "sorted" : ""}">${label}${key === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`;
     return `
       <div class="scroll"><table class="main">
-        <thead><tr>${th("score", "Grade", "l")}${th("name", "Champion", "l stick")}${th("wr", "Win rate")}${th("pr", "Pick rate")}${th("br", "Ban rate", "", "Share of matches the champion is banned in, any role")}${jungle ? th("cfast", "Fastest clear", "", "Fastest clean first clear: level 4 with 24+ jungle CS, no fights before it") + th("cavg", "Avg clear", "", "Average clean first clear") : ""}${th("kda", "KDA", "", "(Kills + assists) / deaths")}${th("kp", "KP", "", "Kill participation")}${th("csm", "CS/m", "", "CS per minute")}${th("gpm", "Gold/m", "", "Gold per minute")}${th("dpm", "Dmg/m", "", "Damage to champions per minute")}${th("dpg", "Dmg/gold", "", "Damage to champions per gold earned")}${th("share", "Dmg %", "", "Share of team damage to champions")}${th("gd", "Gold diff", "", "Average end-of-game gold compared with lane opponent")}${th("vpm", "Vis/m", "", "Vision score per minute")}${th("games", "Games")}</tr></thead>
-        <tbody>${rows.map((r) => `
+        <thead><tr>${th("name", "Champion", "l stick")}${th("wr", "Win rate")}${th("pr", "Pick rate")}${th("br", "Ban rate", "", "Share of matches the champion is banned in, any role")}${jungle ? th("cfast", "Fastest clear", "", "Fastest clean first clear: level 4 with 24+ jungle CS, no fights before it") + th("cavg", "Avg clear", "", "Average clean first clear") : ""}${th("kda", "KDA", "", "(Kills + assists) / deaths")}${th("kp", "KP", "", "Kill participation")}${th("csm", "CS/m", "", "CS per minute")}${th("gpm", "Gold/m", "", "Gold per minute")}${th("dpm", "Dmg/m", "", "Damage to champions per minute")}${th("tpm", "Taken/m", "", "Damage taken per minute")}${th("ccm", "CC/m", "", "Seconds of crowd control on enemies per minute")}${th("share", "Dmg %", "", "Share of team damage to champions")}${th("gd", "Gold diff", "", "Average end-of-game gold compared with lane opponent")}${th("vpm", "Vis/m", "", "Vision score per minute")}${th("games", "Games")}</tr></thead>
+        <tbody>${rows.map((r) => {
+          const rate = (k) => `data-rate="${r.champ}|${r.role}|${k}" tabindex="0"`;
+          return `
           <tr class="${r.games < 200 ? "low" : ""}">
-            <td class="l">${gradeBadge(r.grade)}</td>
             <td class="l stick"><a class="who" href="${champLink(r.champ, r.role)}">${champImg(r.champ)}<span><b>${esc(r.name)}</b><small>${ROLE_NAME[r.role] || r.role}</small></span></a></td>
             <td>${wrFull(r.wins, r.games)}</td>
             <td>${shareBar(r.pr, maxPr, pct(r.pr))}</td>
@@ -313,15 +315,17 @@ async function viewTierList() {
             ${jungle ? `<td title="${num(r.cn)} clears measured">${clock(r.cfast)}</td><td class="${r.cn < 30 ? "muted" : ""}" title="${num(r.cn)} clears measured">${clock(r.cavg)}</td>` : ""}
             <td>${fix(r.kda, 2)}</td>
             <td>${perc(r.kp, 0)}</td>
-            <td>${fix(r.csm)}</td>
-            <td>${int(r.gpm)}</td>
-            <td>${int(r.dpm)}</td>
-            <td>${fix(r.dpg, 2)}</td>
+            <td class="rate" ${rate("c")}>${fix(r.csm)}</td>
+            <td class="rate" ${rate("g")}>${int(r.gpm)}</td>
+            <td class="rate" ${rate("d")}>${int(r.dpm)}</td>
+            <td class="rate" ${rate("t")}>${int(r.tpm)}</td>
+            <td class="rate" ${rate("x")}>${Number.isFinite(r.ccm) ? `${fix(r.ccm, 2)}s` : "–"}</td>
             <td>${perc(r.share)}</td>
             <td>${signed(r.gd)}</td>
             <td>${fix(r.vpm, 2)}</td>
             <td class="muted">${num(r.games)}</td>
-          </tr>`).join("")}
+          </tr>`;
+        }).join("")}
         </tbody>
       </table></div>`;
   };
@@ -343,7 +347,7 @@ async function viewTierList() {
       <text x="${L}" y="${T - 8}">Win rate</text><text x="${W - R}" y="${H - 6}" text-anchor="end">Pick rate →</text>
       ${[...rows].sort((a, b) => a.pr - b.pr).map((r) => {
         const x = X(r.pr) - size / 2, y = Y(r.wr) - size / 2;
-        return `<a href="${champLink(r.champ, r.role)}" class="dot" data-tip="${esc(r.name)}, ${ROLE_NAME[r.role]}${r.grade ? ` (${r.grade})` : ""}\n${pct(r.wr)} win · ${pct(r.pr)} pick\n${num(r.games)} games">
+        return `<a href="${champLink(r.champ, r.role)}" class="dot" data-tip="${esc(r.name)}, ${ROLE_NAME[r.role]}\n${pct(r.wr)} win · ${pct(r.pr)} pick\n${num(r.games)} games">
           <rect x="${x - 2}" y="${y - 2}" width="${size + 4}" height="${size + 4}" rx="8" fill="var(--panel)"/>
           <image href="${DD}/cdn/${dd.v}/img/champion/${champ(r.champ).id}.png" x="${x}" y="${y}" width="${size}" height="${size}" style="clip-path: inset(0 round 6px)"/></a>`;
       }).join("")}</svg></div>`;
@@ -1164,20 +1168,99 @@ const tip = document.createElement("div");
 tip.id = "tip";
 tip.hidden = true;
 document.body.append(tip);
+// ---------- 3-minute charts for per-minute numbers ----------
+
+/** What each data-rate key charts: name, unit, how to show a value, and the list row's whole-game number. */
+const RATE_KINDS = {
+  g: ["Gold", "per minute", (v) => int(v)],
+  c: ["CS", "per minute", (v) => fix(v)],
+  d: ["Damage to champions", "per minute", (v) => int(v)],
+  t: ["Damage taken", "per minute", (v) => int(v)],
+  x: ["Crowd control", "seconds per minute", (v) => fix(v, 2)],
+};
+const RATE_STEP = 3, RATE_WINDOWS = 12, RATE_MIN_GAMES = 10;
+const rateData = new Map(); // champion list scope + champion -> promise of /api/champion?rates=1
+
+function ratesFor(champ) {
+  const q = `tier=${state.tier}&patch=${patchParam()}&server=${state.server}&players=${state.players}`;
+  const key = `${q}|${champ}`;
+  if (!rateData.has(key)) rateData.set(key, api(`/api/champion?id=${champ}&rates=1&${q}`).catch(() => null));
+  return rateData.get(key);
+}
+
+/**
+ * Per-minute rate in each 3-minute window from a role's rt ("key|start": [sum gained, games]). Crowd control comes from
+ * timelines in another unit and measure, so its windows are scaled to match the whole-game number the table shows.
+ */
+function rateWindows(role, key) {
+  const rt = role?.rt ?? {};
+  const win = Array.from({ length: RATE_WINDOWS }, (_, i) => {
+    const [sum, n] = rt[`${key}|${i * RATE_STEP}`] ?? [0, 0];
+    return { from: i * RATE_STEP, n, v: n ? sum / n / RATE_STEP : null };
+  });
+  if (key === "x") {
+    const raw = win.reduce((a, w) => a + (w.v ?? 0) * w.n, 0) / Math.max(1, win.reduce((a, w) => a + (w.v === null ? 0 : w.n), 0));
+    const whole = role?.secs ? role.cc / (role.secs / 60) : null;
+    const k = raw > 0 && whole ? whole / raw : null;
+    for (const w of win) w.v = w.v === null || k === null ? null : w.v * k;
+  }
+  return win;
+}
+
+/** A small bar chart of the windows: one bar per 3 minutes, faded under RATE_MIN_GAMES games. */
+function rateChart(win, key, title) {
+  const [name, unit, show] = RATE_KINDS[key];
+  const shown = win.filter((w) => w.v !== null && w.n > 0);
+  if (!shown.length) return `<b>${esc(title)}</b><br><span class="muted">No timelines recorded for this yet.</span>`;
+  const W = 252, H = 96, left = 6, base = H - 16, bw = (W - left * 2) / RATE_WINDOWS;
+  const max = Math.max(...shown.map((w) => w.v)) || 1;
+  const bars = win.map((w, i) => {
+    if (w.v === null || !w.n) return "";
+    const h = Math.max(2, (w.v / max) * (base - 14)), x = left + i * bw + 2;
+    return `<rect class="${w.n < RATE_MIN_GAMES ? "few" : ""}" x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`;
+  }).join("");
+  const ticks = [0, 4, 8, 12].map((i) => `<text x="${(left + i * bw).toFixed(1)}" y="${H - 3}" text-anchor="${i === 0 ? "start" : i === 12 ? "end" : "middle"}">${i * RATE_STEP}</text>`).join("");
+  const peak = shown.reduce((a, b) => (b.v > a.v ? b : a));
+  const first = shown[0], last = shown.at(-1);
+  return `<b>${esc(title)}</b><div class="muted">${name}, ${unit}, every 3 minutes</div>
+    <svg class="ratechart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${name} ${unit} by 3-minute window">
+      <line x1="${left}" x2="${W - left}" y1="${base}" y2="${base}"/>${bars}
+      <text x="${W - left}" y="10" text-anchor="end">${show(max)}</text>${ticks}</svg>
+    <div class="ratenums"><span>${first.from}–${first.from + RATE_STEP} min <b>${show(first.v)}</b></span>${peak !== first && peak !== last ? `<span>peak ${peak.from}–${peak.from + RATE_STEP} <b>${show(peak.v)}</b></span>` : ""}${last !== first ? `<span>${last.from}–${last.from + RATE_STEP} min <b>${show(last.v)}</b></span>` : ""}</div>
+    <div class="muted small">${num(first.n)} games with timelines${shown.some((w) => w.n < RATE_MIN_GAMES) ? "; faded: under 10" : ""}. Minutes on the axis.</div>`;
+}
+
+let tipFor = null; // the element the tip shows, so a late answer doesn't land on another one
 function showTip(el, x, y) {
-  tip.textContent = el.dataset.tip;
+  if (el === tipFor && el.dataset.rate && !tip.hidden) return place(x, y); // already drawn or loading: just follow
+  tipFor = el;
+  tip.className = el.dataset.rate ? "chart" : "";
+  if (el.dataset.rate) {
+    const [champId, role, key] = el.dataset.rate.split("|");
+    const title = `${champ(champId).name}, ${ROLE_NAME[role] || role}`;
+    tip.innerHTML = `<b>${esc(title)}</b><br><span class="muted">Loading…</span>`;
+    ratesFor(champId).then((d) => {
+      if (tipFor !== el || tip.hidden) return;
+      tip.innerHTML = rateChart(rateWindows(d?.roles?.find((r) => r.role === role), key), key, title);
+      place(x, y);
+    });
+  } else tip.textContent = el.dataset.tip;
   tip.hidden = false;
+  place(x, y);
+}
+function place(x, y) {
   const { width, height } = tip.getBoundingClientRect();
   tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, x - width / 2))}px`;
   tip.style.top = `${y - height - 14 < 8 ? y + 20 : y - height - 14}px`;
 }
 document.addEventListener("pointermove", (e) => {
-  const el = e.target.closest?.("[data-tip]");
+  const el = e.target.closest?.("[data-tip]") ?? e.target.closest?.("[data-rate]");
   if (el) showTip(el, e.clientX, e.clientY); else tip.hidden = true;
 });
 document.addEventListener("focusin", (e) => {
-  const el = e.target.closest?.("[data-tip]");
-  if (!el || !el.matches(":focus-visible")) { tip.hidden = true; return; }
+  const el = e.target.closest?.("[data-tip]") ?? e.target.closest?.("[data-rate]");
+  // Charts also open on a tap, which focuses the cell without :focus-visible.
+  if (!el || (!el.matches(":focus-visible") && !el.dataset.rate)) { tip.hidden = true; return; }
   const b = el.getBoundingClientRect();
   showTip(el, b.left + b.width / 2, b.top);
 });
