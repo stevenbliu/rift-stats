@@ -687,6 +687,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   8 pairs) RMS gap 18.2 with the edge (time-weighted 14.9), 24.5 (22.5) in the middle; she already wins too few fights
   (Lee Sin 16% vs 53% of games, Talon 36 vs 57). Known answers (level 3, Q1, no items, vs Lee Sin 804.3 health, 42.6375
   armor): edge (40 + 4% x 804.3) x 100/142.6375 = 50.60, middle 25.30; Sundering Slam (50 + 4%) = 57.61 either way.
+- Sylas' Petricite charged (2026-12-05, `stored` in a condition, engine `charges`): each ability cast stores a charge
+  (max `passivecharges` 3) and each attack spends one to whirl for 130% AD + 30% AP magic damage instead of a plain
+  hit. Duels counted none at the start; the toggle starts him with 3, as straight off a camp he cleared with spells.
+  The charges' lifetime (a few seconds out of combat) isn't in the text and isn't modeled. Known answers (level 3, no
+  items, vs Lee Sin 42.6375 armor, 35.02 magic resist): whirl 1.3 x 65.425 x 100/135.02 = 62.99, plain 45.87; his combo
+  (E Q W) whirls attacks 1-4 off and 1-5 on, as E's first charge lands on a full store. Off by default; not yet
+  measured on live data (queued).
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a

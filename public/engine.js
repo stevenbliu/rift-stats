@@ -462,6 +462,7 @@ export function plainTarget(t, hpPct = 100) {
  *   set: ["W"] abilities set before the fight (traps): each is cast at 0 for its effects, taking no time (CONDITIONS in duel.js).
  *   cooling: { P: 12 } seconds left at the start on parts with their own cooldown (cool: Umbra Blades), 0 (ready) when left out.
  *   primed: { everyP0: 3 } attacks already counted at the start toward parts with every (Master Yi's Double Strike from a camp).
+ *   charges: { P0: 3 } charges of next-attack parts (after) stored at the start (Sylas' Petricite Burst from a camp).
  *   ramped: { Q: { n, ago } } ramps stacks at the start, the last hit ago seconds before: n stacks until the ramp's seconds - ago.
  *   planted: ["E"] those of set that hit no one (Jarvan IV's standard): no damage, heals or shields, their timed effects still start.
  *   open: ["Q"] abilities whose recast is open at the start (their first cast landed before the fight, in set and before):
@@ -557,7 +558,7 @@ export function simulate(s) {
   for (const k of ["armor", "mr"]) { sim.cut[k].hand = s.reduce?.[k] ?? 0; sim.flatCut[k].hand = s.reduce?.[`${k}Flat`] ?? 0; }
 
   // Parts that count on one attack only (once), or on the attacks after a cast (after: how many, max: saved up at most).
-  const charges = new Map(), charged = new Map();
+  const charges = new Map(Object.entries(s.charges ?? {})), charged = new Map(); // charges: stored before the fight (Sylas from a camp)
   const partKey = (slot, p) => `${slot}${s.parts[slot].indexOf(p)}`;
   // cool: the slot's parts with a cooldown that attacks shorten (Umbra Blades) go off together when it's ready, which
   // starts it again; every attack that isn't theirs takes less seconds off. s.cooling: { P: seconds left at the start }.

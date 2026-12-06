@@ -2789,3 +2789,21 @@ describe("Aatrox's Q edges hit (CONDITIONS, CC_IF)", () => {
     expect(qs(aatrox(["edges"], { Q: 0, W: 1, E: 1, R: 0 }))).toEqual([]);
   });
 });
+
+describe("Sylas' Petricite Burst charges from a camp (stored, CONDITIONS)", () => {
+  const sylas = (conditions: string[] = []) => D.prepare({ champ: read("champions/Sylas"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+
+  it("3 charges of the passive's next-attack part with the toggle (its max), none without", () => {
+    expect(sylas().charges).toEqual({});
+    expect(sylas(["charged"]).charges).toEqual({ P0: 3 });
+  });
+
+  it("vs Lee Sin level 3: whirls (1.3 x 65.425 AD x 100/135.02 = 62.99 magic) replace attacks 1-4 off and 1-5 on; plain attacks 65.425 x 100/142.64 = 45.87", () => {
+    const Y = lee(), attacks = (X: any) => D.duel(X, Y, data, { seconds: 8 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "A").map((e: any) => Math.round(e.amount * 100) / 100);
+    expect(sylas().me.ad.total).toBeCloseTo(65.425, 6);
+    expect(Y.me.mr.total).toBeCloseTo(35.02375, 6);
+    expect(attacks(sylas())).toEqual([62.99, 62.99, 62.99, 62.99, 45.87, 45.87]);
+    expect(attacks(sylas(["charged"]))).toEqual([62.99, 62.99, 62.99, 62.99, 62.99, 45.87]);
+  });
+});
