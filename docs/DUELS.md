@@ -680,6 +680,13 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   on. Live Master+ (`duel-gaps.mjs 0 Aatrox`, 8 pairs): RMS gap 10.5 before, 6.7 with edge-only knock-ups (off), 22.5 on
   (Graves 83% of fights vs 52% of games, Qiyana 79 vs 48): off by default. Not modeled: edge hits cutting his passive's
   cooldown by 4 s (2 s for other hits; no passive cooldown is cut by hits except Umbra Blades), queued.
+- Ambessa's Sweep middle (2026-12-05, `parts` in a condition with the new part label `ratio`, needs Q): Cunning Sweep
+  deals full damage at its edge and the text's 50% (`calc_damage_1_min_ratio`) to everyone else; duels always counted
+  the edge. `ratio` (engine.js partsOf) scales a part's terms by a plain number of the ability's. The toggle is the
+  downside, the reverse of Aatrox's, because the edge fits the data better: live Master+ (`duel-gaps.mjs 0 Ambessa`,
+  8 pairs) RMS gap 18.2 with the edge (time-weighted 14.9), 24.5 (22.5) in the middle; she already wins too few fights
+  (Lee Sin 16% vs 53% of games, Talon 36 vs 57). Known answers (level 3, Q1, no items, vs Lee Sin 804.3 health, 42.6375
+  armor): edge (40 + 4% x 804.3) x 100/142.6375 = 50.60, middle 25.30; Sundering Slam (50 + 4%) = 57.61 either way.
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a

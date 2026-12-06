@@ -2738,6 +2738,33 @@ describe("Skarner's Impale in the open (CONDITIONS noCc)", () => {
   });
 });
 
+describe("Ambessa's Sweep middle (CONDITIONS, ratio)", () => {
+  const ambessa = (conditions: string[] = [], Q = 1) => D.prepare({ champ: read("champions/Ambessa"), level: 3, items: [], runes: [], shards: [], ranks: { Q, W: 1, E: 1, R: 0 }, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.kind === "hit" && e.key === "Q");
+
+  it("on halves the sweep's terms only (the text's 50%); off keeps them whole, and Q unlearned ignores it", () => {
+    const scales = (X: any, i: number) => X.parts.Q[i].terms.map((t: any) => t.scale);
+    const on = ambessa(["middle"]), off = ambessa();
+    expect(scales(on, 0)).toEqual(scales(off, 0).map((v: number) => v * 0.5));
+    expect(scales(on, 1)).toEqual(scales(off, 1));
+    expect(scales(ambessa(["middle"], 0), 0)).toEqual(scales(ambessa([], 0), 0));
+  });
+
+  // Level 3, Q rank 1, no items: Lee Sin has 804.3 health and 42.6375 armor (100 / 142.6375 kept).
+  // Sweep edge: 40 + 4% x 804.3 = 72.172 -> 50.60; off the edge 50% -> 25.30. Sundering Slam: 50 + 32.172 = 82.172 -> 57.61 both ways.
+  it("vs Lee Sin level 3: the sweep hits for 50.60 on its edge (off) and 25.30 in its middle (on); the slam for 57.61 either way", () => {
+    const L = lee(), kept = 100 / (100 + L.me.armor.total), hp = L.me.hp.total;
+    expect(hp).toBeCloseTo(804.3, 1);
+    const on = qs(ambessa(["middle"])), off = qs(ambessa());
+    expect(off[0].amount).toBeCloseTo((40 + 0.04 * hp) * kept, 6);
+    expect(on[0].amount).toBeCloseTo(0.5 * (40 + 0.04 * hp) * kept, 6);
+    expect(off[0].amount).toBeCloseTo(50.60, 2);
+    expect(off[1].amount).toBeCloseTo((50 + 0.04 * hp) * kept, 6);
+    expect(on[1].amount).toBeCloseTo(off[1].amount, 9);
+  });
+});
+
 describe("Aatrox's Q edges hit (CONDITIONS, CC_IF)", () => {
   // Level 3, ranks Q1 W1 E1, no items: AD 60 + 5 x 2 x 0.7375 = 67.375; Q 10 + 0.6 x 67.375 = 50.425, its recasts
   // 1.25x and 1.5625x (63.03125, 78.7890625); the edge 1.75x each. Lee Sin's armor at 3: 42.6375.

@@ -251,12 +251,15 @@ export function partsOf(ability, labels = {}) {
   // count: the part comes that many times over, from one of the ability's numbers (Naafiri's Packmates by level).
   // cool: the part has its own cooldown that attacks shorten (Nocturne's Umbra Blades); see due in simulate.
   // grow: the part grows with the target's missing health, by that fraction more at none left (1: to double).
+  // ratio: the part's damage times that plain number of the ability's (Ambessa's Q off its edge: "take 50% damage").
   return parts.map((p, i) => {
-    const { count, grow, cool, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
+    const { count, grow, cool, ratio, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
     // cool: { every, less } from the ability's numbers (plain ones only): its own cooldown, and the seconds each other attack takes off.
     if (cool) l.cool = { every: ability.nums[cool.every]?.e ?? 0, less: ability.nums[cool.less]?.e ?? 0 };
     let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
     if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
+    const r = ratio && ability.nums[ratio]?.e;
+    if (typeof r === "number") terms = terms.map((t) => ({ ...t, scale: t.scale * r }));
     return { ...p, ...l, terms, ...(n !== undefined && n !== null && { many: n }) }; // many: the count, for extra ones (pack in BUFFS)
   });
 }
