@@ -31,6 +31,7 @@ export const RECASTS = {
   Briar: { W: [{ parts: [1, 2], moved: true }] }, // Snack Attack
   Ambessa: { Q: [{ parts: [1], moved: true }] }, // Sundering Slam
   Zaahen: { Q: [{ parts: [2], moved: true }] }, // the second attack, with the knock-up
+  Naafiri: { Q: [{ parts: [2, 3, 4], moved: true }] }, // the recast: missing-health damage and the heal (the bleed comes with the first cast)
   Khazix: { R: [{ parts: [], rearm: true }] }, // invisible again: Unseen Threat on his next attack (evolved: one more, CONDITIONS)
 };
 

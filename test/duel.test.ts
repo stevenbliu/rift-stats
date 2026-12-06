@@ -1426,6 +1426,34 @@ describe("Qiyana's enchanted Q from range (CONDITIONS)", () => {
   });
 });
 
+describe("Naafiri's Q recast (RECASTS) and Q from range (CONDITIONS)", () => {
+  const naafiri = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Naafiri"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
+  const qs = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "Q").map((e: any) => [e.kind, +e.t.toFixed(2), +e.amount.toFixed(2)]);
+  // Lee level 3: 42.6375 armor, 804.3 health; Naafiri 57.95 AD, no bonus AD until W (22% of total AD).
+  const f = 100 / 142.6375, first = 35 * f, recast = (30 + 0.4 * 0.22 * 57.95) * (1 + (2 * first) / 804.3) * f;
+
+  it("off: the first Q hits 35 and bleeds 35, the combo's second Q (after W) is the recast, 30 + 0.4 bonus AD grown by missing health, healing 55", () => {
+    expect(naafiri()).toMatchObject({ set: [], open: [], combo: "Q W Q E AA AA AA" });
+    const q = qs(naafiri());
+    expect(q.slice(0, 2)).toEqual([["hit", 0, +first.toFixed(2)], ["hit", 0, +first.toFixed(2)]]); // no recast damage or heal on the first cast
+    expect(q[2][0]).toBe("hit");
+    expect(q[2][1]).toBe(0.5); // Q 0.25 s, W 0.25 s, then the recast, not 9 s later
+    expect(q.filter((e: any) => e[0] === "heal").map((e: any) => e[1])).toEqual([0.5, 9.25]); // once per recast
+    expect(q.find((e: any) => e[0] === "heal" && e[1] === 9.25)[2]).toBe(55);
+  });
+
+  it("on: the first cast and bleed land at 0 (cast 1 s before), the recast stays after W: 26.11 by hand; Q unlearned: nothing", () => {
+    expect(naafiri(["qrange"])).toMatchObject({ set: ["Q"], before: { Q: 1 }, open: ["Q"], opening: ["W", "Q", "E", "A", "A", "A"], combo: "W Q E AA AA AA" });
+    expect(naafiri(["qrange"], { Q: 3, W: 1, E: 1, R: 1 }).combo).toBe("R AA E Q AA W AA AA AA"); // "R Q AA E Q AA W AA AA AA"
+    expect(naafiri(["qrange"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], open: [] });
+    const q = qs(naafiri(["qrange"]));
+    expect(recast).toBeCloseTo(26.109, 3);
+    expect(q.slice(0, 3)).toEqual([["hit", 0, +first.toFixed(2)], ["hit", 0, +first.toFixed(2)], ["hit", 0.25, +recast.toFixed(2)]]);
+    expect(q[3][1]).toBe(8); // Q back 9 s after its cast 1 s before the fight
+  });
+});
+
 describe("Talon's Q in melee range (SET_UP)", () => {
   it("vs Lee Sin level 3: rank 1 crits for 97.5 (65 x 1.5) x 100/142.64, not the leap's 65; no heal without a kill", () => {
     const X = D.prepare({ champ: read("champions/Talon"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

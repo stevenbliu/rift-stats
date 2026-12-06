@@ -180,6 +180,7 @@ export function prepare(side, data) {
   let empower = side.empower ?? empowerOf(EMPOWER[champ.id], abilities, { level, me, target: {}, melee: me.melee });
   const set = []; // traps set before the fight (Shaco's boxes): they go off at the start, their cooldown running since ago
   const landed = []; // first casts landed before the fight (Lee Sin's Q1): like set, and their recast is open at the start
+  const kept = []; // of those, the ones whose recast stays where the combo has it (Naafiri's Q: a longer window, and its heal wants damage taken)
   const thrown = []; // casts landed before the fight with no recast (Talon's Rake): like set, and the combo's first cast of it is gone
   const planted = []; // of those, the ones that hit no one (Jarvan IV's standard): only their effects on the caster
   const ramped = {}; // ramp stacks at the start, the last hit ago seconds before (Hecarim's Rampage from clearing)
@@ -188,7 +189,7 @@ export function prepare(side, data) {
     const cast = (c.cast ?? []).filter((k) => ranks[k] > 0);
     for (const k of cast) before[k] = c.ago;
     for (const k of (c.set ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; }
-    for (const k of (c.landed ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; landed.push(k); }
+    for (const k of (c.landed ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; landed.push(k); if (c.keep) kept.push(k); }
     for (const k of (c.thrown ?? []).filter((k) => ranks[k] > 0)) { set.push(k); before[k] = c.ago; thrown.push(k); }
     for (const k of (c.planted ?? []).filter((k) => ranks[k] > 0)) planted.push(k);
     for (const [k, n] of Object.entries(c.ramped ?? {}).filter(([k]) => ranks[k] > 0)) { ramped[k] = { n, ago: c.ago }; before[k] = c.ago; }
@@ -209,8 +210,9 @@ export function prepare(side, data) {
     if (shown) shown = drop(shown.split(" "), k).join(" ");
   }
   for (const k of landed) {
-    lead(opening, k);
-    if (shown) shown = lead(shown.split(" "), k).join(" ");
+    const move = kept.includes(k) ? drop : lead;
+    move(opening, k);
+    if (shown) shown = move(shown.split(" "), k).join(" ");
   }
   // An ability readied out of sight (Viego's W, charged while walking in): its first cast moves to the front, and its
   // crowd control takes the named longer length (charged) on that first cast only.
@@ -381,6 +383,7 @@ export function countsAt(id, minute) {
  * unlocked: ["P"] parts with their own cooldown (cool in LABELS: Umbra Blades) ready at the start, not just used;
  * ramped: { Q: 3 } RAMPS stacks at the start, its last hit (and cast) ago seconds before: they last their seconds minus ago; opens: ["W"] its first cast moved to the front of the combo (and kept first when orders are tried);
  * charged: { W: "maxstuntt" } that first cast's crowd control lasts the named number in its text instead (or this many seconds);
+ * keep: true with landed: the recast stays where the combo has it instead of going first (Naafiri's Q);
  * channeled: ["R"] that first cast's held-before channel (HELD before) was done out of sight: it goes off at once;
  * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
@@ -431,6 +434,7 @@ export const CONDITIONS = {
   Karthus: [{ key: "requiem", label: "Requiem from afar", tip: "Channels Requiem out of sight (3 s, from fog or before walking in) and opens with it: it lands as the fight starts; off, he channels it mid-fight, standing still for 3 s", need: "R", opens: ["R"], channeled: ["R"] }],
   Taliyah: [{ key: "worked", label: "Worked Ground", tip: "Fights where her Q already hit, at the camp she was clearing: her first Q hurls the boulder (1.8x one rock, 50% less cooldown) and her Qs go on alternating; off, her first Q throws all 5 rocks (2.6x one rock on one target) and leaves Worked Ground for the boulder", need: "Q", full: true }],
   Sylas: [{ key: "charged", label: "Petricite charged", tip: "Comes straight from a camp with 3 Petricite Burst charges (one per ability cast there, they last a few seconds): his first attacks whirl his chains for 130% AD + 30% AP magic damage, with the attack speed on; off, he starts from none and each ability cast stores one", stored: { P: 3 } }],
+  Naafiri: [{ key: "qrange", label: "Q from range", tip: "Opens with Darkin Daggers from its 900 range: the first cast and its bleed hit as the fight starts (cast 1 s before, cooldown running) and her combo's second Q is the recast (missing-health damage and the heal)", need: "Q", landed: ["Q"], ago: 1, keep: true }],
   Kindred: [{ key: "marks", label: "4 Marks", tip: "Four Marks taken: Q's attack speed, W's current-health bites and E's missing-health pounce all grow (0 Marks when off)", counts: { "{64290302}": 4 } }],
 };
 

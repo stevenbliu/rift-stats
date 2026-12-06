@@ -694,6 +694,19 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   items, vs Lee Sin 42.6375 armor, 35.02 magic resist): whirl 1.3 x 65.425 x 100/135.02 = 62.99, plain 45.87; his combo
   (E Q W) whirls attacks 1-4 off and 1-5 on, as E's first charge lands on a full store. Off by default; not yet
   measured on live data (queued).
+- Naafiri's Q recast and Q from range (2026-12-05, `RECASTS` Naafiri, `keep` in a condition). Darkin Daggers had no
+  recast entry, so every Q dealt the first cast, the bleed and the recast's missing-health damage and heal at once, and
+  the combo's second Q waited out the 9-7 s cooldown. Now the first cast deals 35-55 + 20% bonus AD and the bleed (still
+  all at the cast, as before), and the recast (the combo's next Q while Q cools) deals 30-80 + 40% bonus AD grown to
+  double by missing health and heals 55-115 + 45% bonus AD. The recast's "remaining bleed" isn't added again
+  (simplification: the whole bleed came with the first cast) and its window isn't checked (queued: recast windows).
+  The toggle "Q from range" lands the first cast and bleed at the start (cast 1 s before, from 900 range) with the
+  recast open; `keep` leaves the recast where her combo has it instead of first as Lee's Q2, since a recast at the start
+  heals nothing at full health. Known answers (level 3, Q1, no items, vs Lee Sin 804.3 health, 42.6375 armor): first
+  cast 35 x 100/142.6375 = 24.54 twice (hit and bleed); on, the recast after W (22% of 57.95 AD as bonus) =
+  (30 + 0.4 x 12.749) x (1 + 49.08/804.3) x 100/142.6375 = 26.11 at 0.25 s; off, it comes at 0.5 s, Q again at 9 s
+  (8 s on). Best orders, no items, even start, Lee/Jarvan/Viego/Graves/Kha'Zix/Talon at levels 3 and 6: on is never
+  worse; it flips Jarvan at 6 and Viego at 3 to Naafiri. Off by default; not measured on live data (queued).
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a

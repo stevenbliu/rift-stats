@@ -118,3 +118,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: Ambessa's "Sweep middle" toggle (Cunning Sweep at the text's 50% off its edge; new part label `ratio`), with tests; her RMS gap 18.2 with the edge (default), 24.5 with it on.
 - 2026-12-05: InvadeOrNot: Sylas' "Petricite charged" toggle (3 passive charges from a camp; engine `charges`, condition `stored`), with tests.
 - 2026-12-05: InvadeOrNot: an opening's distance damage (Hecarim's charge, Nidalee's javelin) lands only after its own ability's first cast (`arm`), not on a plain Q; with a test.
+- 2026-12-05: InvadeOrNot: Naafiri's Q recast (RECASTS: first cast and bleed, then the missing-health recast and heal; was all at once with the recast 9 s later) and a "Q from range" toggle (condition `keep`: recast stays in place), with tests.
