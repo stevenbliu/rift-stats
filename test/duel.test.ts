@@ -2231,6 +2231,12 @@ describe("damage that grows with distance", () => {
     expect(D.withDistance(H.parts.E.slice(0, -1), 0)).toEqual(H.parts.E.slice(0, -1));
   });
 
+  it("the charge's distance lands only with E: a plain Q with E learned deals no E damage", () => {
+    const H = D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, E: 1 }, guards: {}, ramps: {} }, data);
+    const r = E.simulate({ build: H.build, data, target: dummy(), ranks: H.ranks, parts: H.parts, onHit: H.onHit, actions: ["Q"] } as any);
+    expect(r.hits.filter((h: any) => h.slot === "E")).toEqual([]);
+  });
+
   it("Full charge (CONDITIONS): Hecarim's opening E deals its maximum, 60 at rank 1; unlearned E, no toggle", () => {
     const at = (conditions: string[], ranks: any = { E: 1 }) => D.prepare({ champ: read("champions/Hecarim"), level: 1, items: [], runes: [], shards: [], ranks, guards: {}, ramps: {}, conditions }, data);
     const e = (r: any) => r.hits.filter((h: any) => h.slot === "E").reduce((n: number, h: any) => n + h.dealt, 0);

@@ -89,13 +89,14 @@ const isolated = (id, key) => ({ ...LABELS[id], [key]: { ...LABELS[id]?.[key], .
 
 /**
  * An ability's parts with the opening cast's extra damage from distance: share of the way from its minimum (the first
- * part dealt per cast) to its maximum (the first alternative of the same type), dealt once with the side's first damage.
+ * part dealt per cast) to its maximum (the first alternative of the same type), dealt once with the first damage after
+ * that ability's first cast (arm), so it never rides another ability's hit.
  */
-export function withDistance(parts, share) {
+export function withDistance(parts, share, slot) {
   if (!share) return parts;
   const min = parts.find((p) => p.times > 0 && !p.alternative), max = min && parts.find((p) => p.alternative && p.type === min.type);
   if (!max) return parts;
-  return [...parts, { type: min.type, terms: [...max.terms, ...min.terms.map((t) => ({ ...t, scale: -t.scale }))], on: "first", times: share, dot: 0, text: "distance" }];
+  return [...parts, { type: min.type, terms: [...max.terms, ...min.terms.map((t) => ({ ...t, scale: -t.scale }))], on: "first", times: share, dot: 0, text: "distance", ...(slot ? { arm: slot } : {}) }];
 }
 
 /**
@@ -120,7 +121,7 @@ export function prepare(side, data) {
   };
   // How far the opening cast flies (DISTANCE), unless a condition sets it (Hecarim arriving at full charge).
   const reach = Object.assign({ ...(side.distance ?? DISTANCE[champ.id]) }, ...conditions.map((c) => c.distance ?? {}));
-  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, relabel(a.key)), reach[a.key])]));
+  const parts = Object.fromEntries(abilities.map((a) => [a.key, withDistance(partsOf(a, relabel(a.key)), reach[a.key], a.key)]));
   const onHit = Object.fromEntries(abilities.map((a) => [a.key, ONHIT[champ.id]?.[a.key] ?? appliesOnHit(a)]));
   const build = { champ, level, items: side.items ?? [], runes: side.runes ?? [], shards: side.shards ?? [], opt: {}, minute: side.minute ?? 10, hpPct: 100 };
   const dashes = side.dashes ?? DASHES[champ.id] ?? {};

@@ -39,7 +39,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
 - [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.
 - [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
-- [ ] **Hecarim E's first-hit part lands on a plain Q** (`on: "first"` without E cast, seen with actions `["Q"]`); done when a failing test confirms it and it is fixed or justified.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
 - [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.

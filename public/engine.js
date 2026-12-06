@@ -619,8 +619,9 @@ export function simulate(s) {
   };
   /** Parts dealt with the first damaging attack or ability (on: "first"), then not until a cast of their reset slot. */
   // attack: only an attack lands them (Kha'Zix's Unseen Threat); start: false, not ready until the first cast of reset.
-  const spent = new Set();
-  for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && p.start === false) spent.add(partKey(slot, p));
+  // arm: ready only from the first cast of that slot, once (the opening's distance: Hecarim's charge never rides a plain Q).
+  const spent = new Set(), armed = new Set();
+  for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && (p.start === false || p.arm)) spent.add(partKey(slot, p));
   const firsts = (attack = false) => {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       const key = partKey(slot, p);
@@ -630,7 +631,11 @@ export function simulate(s) {
     }
   };
   const rearm = (from) => {
-    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) if (p.on === "first" && p.reset === from) spent.delete(partKey(slot, p));
+    for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
+      const key = partKey(slot, p);
+      if (p.on === "first" && p.reset === from) spent.delete(key);
+      if (p.on === "first" && p.arm === from && !armed.has(key)) { armed.add(key); spent.delete(key); }
+    }
   };
   /**
    * pile: seconds the target stays marked; each hit while marked counts one more time than the last, a hit refreshing the
