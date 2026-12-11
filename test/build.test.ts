@@ -9,13 +9,15 @@ const items = itemInfo({
   9: { gold: { total: 2900, purchasable: false }, maps: { 11: true } }, 10: item(3000, { maps: { 11: false } }),
   20: item(3000, { from: ["21", "22"] }), 21: item(1200, { from: ["23", "23", "24"], into: ["20"] }), 22: item(850, { into: ["20"] }),
   23: item(400, { into: ["21"] }), 24: item(300, { into: ["21"] }), 25: item(2600, { from: ["22", "23"] }),
+  // The support item: bought for 400, upgraded by a quest into 31, which is chosen for 0 more.
+  30: { gold: { total: 400, purchasable: false }, maps: { 11: true }, into: ["31"] }, 31: item(400, { from: ["30"] }),
 });
 const buy = (itemId: number, timestamp = 600_000) => ({ type: "ITEM_PURCHASED", participantId: 1, itemId, timestamp });
 const build = (events: any[]) => buildOf({ info: { frames: [{ timestamp: 0, participantFrames: {}, events }] } }, 1, items);
 
 describe("itemInfo", () => {
   it("keeps finished items that can be bought on Summoner's Rift", () => {
-    expect([...items.done]).toEqual([1, 2, 3, 20, 25]); // 3 only turns into something you can't buy
+    expect([...items.done]).toEqual([1, 2, 3, 20, 25, 31]); // 3 only turns into something you can't buy; 31 is a quest's last step
     expect([...items.boots]).toEqual([6, 8]);
     expect([...items.basic]).toEqual([7]);
   });

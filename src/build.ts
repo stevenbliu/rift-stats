@@ -8,6 +8,9 @@ interface DDItem { gold?: { total: number; purchasable: boolean }; into?: string
 
 export function itemInfo(data: Record<string, DDItem>): ItemInfo {
   const buyable = (it: DDItem | undefined) => !!it?.gold?.purchasable && it.maps?.["11"] !== false && it.inStore !== false;
+  // An item made only from ones the shop doesn't sell is a quest's reward, like the support item's last step
+  // (Bounty of Worlds into Celestial Opposition and the others): finished, though it shows a 400 gold total.
+  const upgrade = (it: DDItem) => !!it.from?.length && it.from.every((x) => data[x] && !buyable(data[x]));
   const done = new Set<number>(), boots = new Set<number>(), basic = new Set<number>(), from = new Map<number, number[]>();
   for (const [id, it] of Object.entries(data)) {
     if (it.from?.length) from.set(Number(id), it.from.map(Number));
@@ -16,7 +19,7 @@ export function itemInfo(data: Record<string, DDItem>): ItemInfo {
     if (!buyable(it)) continue;
     if (it.tags?.includes("Boots")) {
       if (it.gold!.total >= 900) boots.add(Number(id));
-    } else if (it.gold!.total >= 2000 && !it.into?.some((x) => buyable(data[x]))) {
+    } else if ((it.gold!.total >= 2000 || upgrade(it)) && !it.into?.some((x) => buyable(data[x]))) {
       done.add(Number(id));
     }
   }

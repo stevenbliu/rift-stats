@@ -120,3 +120,4 @@ One line per finished queue item, newest first.
 - 2026-12-05: InvadeOrNot: an opening's distance damage (Hecarim's charge, Nidalee's javelin) lands only after its own ability's first cast (`arm`), not on a plain Q; with a test.
 - 2026-12-05: InvadeOrNot: Naafiri's Q recast (RECASTS: first cast and bleed, then the missing-health recast and heal; was all at once with the recast 9 s later) and a "Q from range" toggle (condition `keep`: recast stays in place), with tests.
 - 2026-12-06: Stat board: header row and champion column pinned, Grade and Dmg/gold removed, Taken/m and CC/m added, hover charts of CS, gold, damage, taken and crowd control in 3-minute windows (timelines, `rt`).
+- 2026-12-11: Builds: the support item's last step (Celestial Opposition, Dream Maker, Zaz'Zak's Realmspike, Solstice Sleigh, Bloodsong) counts as a finished item, so it shows in item orders.

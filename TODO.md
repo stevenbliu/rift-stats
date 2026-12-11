@@ -3,6 +3,7 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
+- [ ] **Check support items after the next deploy.** Upgrades (Celestial Opposition, Bloodsong...) should appear in item orders; World Atlas is missing from every support's starting items (the timeline seems not to log its purchase). Done when both are confirmed or explained in README.
 - [x] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
 - [ ] **Merge the finished scheduled work.** `todo/role-rankings` holds three finished items stacked on each other: game counts in builds (34b39f6), the full matchup list (4c9ff68) and role rankings (8ea696e). None of it is on `main` or `todo/text-colors` yet. Merge it, run the checks, look at it in the preview, then tick the three items below.
 - [ ] **Show sample sizes in builds.** Win rates from under 20 games are already outlined and grey; also show game counts without hovering on item tree branches, tree pairs and skill orders. (Branch: `todo/build-samples`)
