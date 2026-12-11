@@ -461,6 +461,9 @@ function bootsCard(r, combo) {
 }
 const withKeystone = (ks) => `<span class="muted with">with ${runeImg(ks, "icon sm")} ${esc(dd.runes[ks]?.name || ks)}</span>`;
 
+/** Jungle pets, in every version Data Dragon lists. */
+const PET_ITEMS = new Set([1101, 1102, 1103, 1105, 1106, 1107]);
+
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
 /** A game count in little space: 840, 1.2k, 12k. */
 const gameCount = (n) => `<span class="sr-only">, </span>${n < 1000 ? num(n) : n < 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : `${Math.round(n / 1000)}k`}<span class="sr-only"> games</span>`;
@@ -546,11 +549,16 @@ function comboRows(r, pick) {
     const best = ids.map((id) => [id, r.sh?.[`${slot}:${id}`]?.[0] || 0]).sort((a, b) => b[1] - a[1])[0];
     return best[1] ? `<span class="shard" data-tip="${esc(SHARDS[best[0]][0])}\n${label} shard, most common for this role">${shardImg(best[0])}</span>` : "";
   }).join("");
+  // Junglers' pet is bought at the start, so it's in the starting items, not the item order: lead with the most common one.
+  const petGames = {}, starts = sumGames(r.st) || 1;
+  for (const [k, [g]] of Object.entries(r.st || {})) for (const id of new Set(k.split("-").map(Number))) if (PET_ITEMS.has(id)) petGames[id] = (petGames[id] || 0) + g;
+  const [petId, petN] = Object.entries(petGames).sort((a, b) => b[1] - a[1])[0] || [];
+  const pet = petId && petN / starts >= 0.1 ? `<span class="step" data-tip="${esc(dd.items[petId]?.name || petId)}\nBought at the start in ${share(petN, starts)} of games">${itemImg(petId)}<span class="t">start</span></span>` : "";
   const items = (x) => {
     const steps = mainPath(r.path, x.keystone), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="Plain boots in ${share(boots.plain.g, boots.n)} of games, at ${avgMin(boots.plain)} on average">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
     let nth = 0;
-    return `${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
+    return `${steps.length ? pet : ""}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
       const isBoots = dd.items[s.id]?.boots;
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
