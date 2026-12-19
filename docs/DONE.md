@@ -122,3 +122,4 @@ One line per finished queue item, newest first.
 - 2026-12-06: Stat board: header row and champion column pinned, Grade and Dmg/gold removed, Taken/m and CC/m added, hover charts of CS, gold, damage, taken and crowd control in 3-minute windows (timelines, `rt`).
 - 2026-12-11: Builds: the support item's last step (Celestial Opposition, Dream Maker, Zaz'Zak's Realmspike, Solstice Sleigh, Bloodsong) counts as a finished item, so it shows in item orders.
 - 2026-12-11: Builds: junglers' rows start with their most common pet (from starting items), marked "start".
+- 2026-12-19: Builds: support rows start with the support item's last step from end-of-game items, marked "quest" (timelines don't log it or World Atlas).

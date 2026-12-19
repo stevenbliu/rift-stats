@@ -463,6 +463,8 @@ const withKeystone = (ks) => `<span class="muted with">with ${runeImg(ks, "icon 
 
 /** Jungle pets, in every version Data Dragon lists. */
 const PET_ITEMS = new Set([1101, 1102, 1103, 1105, 1106, 1107]);
+/** The support item's last step (Bounty of Worlds' choices). Match timelines don't log it, so it comes from end-of-game items. */
+const SUPPORT_ITEMS = new Set([3869, 3870, 3871, 3876, 3877]);
 
 /** Nested item tree from path prefixes, for one keystone or all (0): each column is the next finished item. */
 /** A game count in little space: 840, 1.2k, 12k. */
@@ -549,13 +551,19 @@ function comboRows(r, pick) {
     const best = ids.map((id) => [id, r.sh?.[`${slot}:${id}`]?.[0] || 0]).sort((a, b) => b[1] - a[1])[0];
     return best[1] ? `<span class="shard" data-tip="${esc(SHARDS[best[0]][0])}\n${label} shard, most common for this role">${shardImg(best[0])}</span>` : "";
   }).join("");
-  // Junglers' pet is bought at the start, so it's in the starting items, not the item order: lead with the most common one.
-  const petGames = {}, starts = sumGames(r.st) || 1;
-  for (const [k, [g]] of Object.entries(r.st || {})) for (const id of new Set(k.split("-").map(Number))) if (PET_ITEMS.has(id)) petGames[id] = (petGames[id] || 0) + g;
-  const [petId, petN] = Object.entries(petGames).sort((a, b) => b[1] - a[1])[0] || [];
-  const pet = petId && petN / starts >= 0.1 ? `<span class="step" data-tip="${esc(dd.items[petId]?.name || petId)}\nBought at the start in ${share(petN, starts)} of games">${itemImg(petId)}<span class="t">start</span></span>` : "";
+  // Neither of these is in the item order, so the row opens with the most common one:
+  // junglers' pet is bought at the start (starting items); the support item's upgrade isn't logged (end-of-game items).
+  const lead = (counts, total, ids, note, label) => {
+    const games = {};
+    for (const [k, [g]] of Object.entries(counts || {})) for (const id of new Set(k.split("-").map(Number))) if (ids.has(id)) games[id] = (games[id] || 0) + g;
+    const common = Object.entries(games).filter(([, n]) => n / total >= 0.1).sort((a, b) => b[1] - a[1]), id = common[0]?.[0];
+    const tip = common.map(([x, n]) => `${dd.items[x]?.name || x}: ${share(n, total)}`).join("\n");
+    return id ? `<span class="step" data-tip="${esc(`${note}, share of games:\n${tip}`)}">${itemImg(id)}<span class="t">${label}</span></span>` : "";
+  };
+  const pet = lead(r.st, sumGames(r.st) || 1, PET_ITEMS, "Pet bought at the start", "start")
+    + lead(r.it, r.games || 1, SUPPORT_ITEMS, "Support item finished by the end", "quest");
   const items = (x) => {
-    const steps = mainPath(r.path, x.keystone), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
+    const steps = mainPath(r.path, x.keystone).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="Plain boots in ${share(boots.plain.g, boots.n)} of games, at ${avgMin(boots.plain)} on average">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
     let nth = 0;
     return `${steps.length ? pet : ""}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
