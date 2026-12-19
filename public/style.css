@@ -345,6 +345,25 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .rune.hot .icon { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .with { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
 .grid-build { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+/* Build tab: runes beside boots, then item order, skills and starting items in one row on wide screens. */
+main:has(#cbody) { max-width: 1720px; }
+.bgrid { display: grid; gap: 16px; margin-bottom: 16px; align-items: start;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "runes runes" "items skill" "boots side"; }
+.b-runes { grid-area: runes; } .b-boots { grid-area: boots; } .b-items { grid-area: items; } .b-skill { grid-area: skill; } .b-side { grid-area: side; }
+/* The item order needs about 720px and the skill grid 530px before they scroll sideways. */
+@media (min-width: 1680px) {
+  .bgrid { grid-template-columns: minmax(720px, 1.4fr) minmax(530px, 1fr) minmax(300px, 0.7fr); grid-template-areas: "runes runes boots" "items skill side"; }
+}
+/* Matchups: every lane opponent in a scrolling list, game length and sides beside it. */
+.grid-vs { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-bottom: 12px; align-items: start; }
+.cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-right: 12px; }
+.cardhead > h2 { margin: 0; padding: 14px 16px 4px; font: 600 18px/1.2 var(--display); }
+.cardhead > h2 .muted { font: 400 13px/1.2 system-ui, sans-serif; }
+.vstools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.vstools input { flex: 0 1 200px; min-width: 120px; height: 36px; padding: 0 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+.vslist { max-height: min(640px, calc(100vh - 220px)); overflow: auto; }
+.hrow.low { color: var(--muted); }
+.hrow.low img, .hrow.low .dv { opacity: 0.5; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; align-items: start; }
 .grid3 .stack { align-content: start; }
 
@@ -567,6 +586,8 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .ratechart rect.few { opacity: 0.35; }
 .ratechart line { stroke: var(--line); }
 .ratechart text { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.rategrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; padding: 8px 16px 4px; }
+.ratecell .ratechart { width: 100%; height: auto; }
 .ratenums { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
 .ratenums b { color: var(--text); font-weight: 600; }
 
@@ -618,6 +639,8 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
   .picks { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
   .poster { flex: 0 0 170px; scroll-snap-align: start; }
   .grid-build, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .grid-vs { grid-template-columns: minmax(0, 1fr); }
+  .bgrid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "runes" "items" "skill" "boots" "side"; }
   .combo { grid-template-columns: minmax(0, 1fr) 44px 52px; }
   .combo .kstats { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); }
   .combo .kstats.few { display: none; }

@@ -778,6 +778,8 @@ async function viewChampion(slug, params) {
   let role = params.get("role");
   let tab = params.get("tab") || "build";
   let pick = {}; // chosen tree pair and keystone
+  let vsSort = "games", vsFind = ""; // how lane matchups are sorted, and the name searched for
+  let drawVs = () => {}; // redraws the matchup list after a new sort, set by draw
   const remember = () => history.replaceState(null, "", `#/champion/${c.id}?role=${role}${tab === "build" ? "" : `&tab=${tab}`}`);
   const showTab = () => {
     for (const x of $("#sections").children) x.setAttribute("aria-pressed", x.dataset.tab === tab);
@@ -845,9 +847,7 @@ async function viewChampion(slug, params) {
     const metrics = (title, rows) => `<div class="card"><h2>${title}</h2><div class="mlist">${rows.join("")}</div></div>`;
 
     const minVs = Math.max(5, Math.round(r.games * 0.01));
-    const vs = Object.entries(r.vs).map(([cid, [g, w]]) => ({ cid, g, w, wr: w / g })).filter((x) => x.g >= minVs);
-    const best = [...vs].sort((a, b) => b.wr - a.wr).slice(0, 8);
-    const worst = [...vs].sort((a, b) => a.wr - b.wr).slice(0, 8);
+    const vs = Object.entries(r.vs).map(([cid, [g, w]]) => ({ cid, g, w, wr: w / g })).filter((x) => x.g > 0);
     pick = {};
     const clears = [
       ["All clears", clearStats(r.clr)],
@@ -863,9 +863,18 @@ async function viewChampion(slug, params) {
       ? `<div class="hlist"><div class="hrow irow colhead ${wide ? "wide" : ""}">${wide ? "" : "<span></span>"}<span>${label}</span><span></span><span>Pick</span><span>Win</span></div>${common(list, games).map((x) => `<div class="hrow irow ${wide ? "wide" : ""}" data-tip="${num(x.g)} games">${cell(x.k)}
           <span class="track"><i style="width:${(x.g / games) * 100}%"></i></span><b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>`
       : `<p class="empty">Not enough games yet.</p>`;
-    const matchups = (list) => list.length
-      ? `<div class="hlist">${list.map((x) => `<a class="hrow" href="${champLink(x.cid, role)}">${champImg(x.cid)}<span class="n">${esc(champ(x.cid).name)}<small>${num(x.g)} games</small></span>${wrBar(x.w, x.g)}<span class="val">${pct(x.wr)}</span></a>`).join("")}</div>`
-      : `<p class="empty">Not enough games yet.</p>`;
+    /** Every lane opponent seen, most played first or by win rate; the ones under minVs games are dimmed and go last when sorting by win rate. */
+    const matchups = () => {
+      if (!vs.length) return `<p class="empty">No lane opponents recorded yet.</p>`;
+      const sure = (x) => x.g >= minVs;
+      const want = norm(vsFind);
+      const list = vs.filter((x) => norm(champ(x.cid).name).includes(want)).sort(vsSort === "games" ? (a, b) => b.g - a.g
+        : (a, b) => sure(b) - sure(a) || (vsSort === "best" ? b.wr - a.wr : a.wr - b.wr) || b.g - a.g);
+      if (!list.length) return `<p class="empty">No opponent by that name.</p>`;
+      return `<div class="hlist vslist">${list.map((x) => `<a class="hrow ${sure(x) ? "" : "low"}" href="${champLink(x.cid, role)}">${champImg(x.cid)}<span class="n">${esc(champ(x.cid).name)}<small>${num(x.g)} games</small></span>${wrBar(x.w, x.g)}<span class="val">${pct(x.wr)}</span></a>`).join("")}</div>`;
+    };
+    const vsTabs = () => [["games", "Most played"], ["best", "Best"], ["worst", "Worst"]]
+      .map(([k, l]) => `<button data-vs="${k}" aria-pressed="${k === vsSort}">${l}</button>`).join("");
     const sides = [["100", "Blue side"], ["200", "Red side"]].map(([k, label]) => {
       const [g, w] = r.side[k] || [0, 0];
       return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
@@ -876,26 +885,23 @@ async function viewChampion(slug, params) {
       <div data-panel="build">
         ${legend()}
         <div class="card gap"><h2>Builds</h2><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
-        ${cards.runes ? `<div class="card gap" id="runes">${cards.runes}</div>` : ""}
-        <div class="grid-build">
-          <div class="card" id="items">${cards.items}</div>
-          <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>
-        </div>
-        <div class="grid3">
-          <div class="card" id="boots">${cards.boots}</div>
-          <div class="card"><h2>Starting items</h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, "Items", (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
-          <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
+        <div class="bgrid">
+          ${cards.runes ? `<div class="card b-runes" id="runes">${cards.runes}</div>` : ""}
+          <div class="card b-boots" id="boots">${cards.boots}</div>
+          <div class="card b-items" id="items">${cards.items}</div>
+          <div class="card b-skill"><h2>Skill order</h2>${skillGrid(r)}</div>
+          <div class="stack b-side"><div class="card"><h2>Starting items</h2>${pickRows(byGames(r.st).slice(0, 5), sumGames(r.st) || 1, "Items", (k) => `<span class="icons">${k.split("-").map((x) => itemImg(x)).join("")}</span>`, true)}</div>
+          <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div></div>
         </div>
       </div>
 
       <div data-panel="matchups">
-        <div class="grid3">
-          <div class="card"><h2>Best lane matchups</h2>${matchups(best)}</div>
-          <div class="card"><h2>Worst lane matchups</h2>${matchups(worst)}</div>
+        <div class="grid-vs">
+          <div class="card"><div class="cardhead"><h2>Lane matchups <span class="muted">${num(vs.length)} opponents</span></h2><div class="vstools"><input id="vsfind" type="search" placeholder="Search opponents" aria-label="Search opponents" autocomplete="off" spellcheck="false" value="${esc(vsFind)}"><div class="tabs" id="vssort" aria-label="Sort matchups">${vsTabs()}</div></div></div><div id="vs">${matchups()}</div></div>
           <div class="stack"><div class="card"><h2>Win rate by game length <span class="muted">minutes</span></h2>${lengthChart(r.len)}</div>
             <div class="card"><h2>Win rate by side</h2><div class="hlist">${sides}</div></div></div>
         </div>
-        <p class="muted note">Matchups need at least ${minVs} games. ± is the 95% margin of error.</p>
+        <p class="muted note">Dimmed matchups have under ${minVs} games, too few to trust their win rate. ± is the 95% margin of error.</p>
       </div>
 
       ${role === "JUNGLE" ? `<div data-panel="jungle">
@@ -915,6 +921,9 @@ async function viewChampion(slug, params) {
       </div>` : ""}
 
       <div data-panel="stats">
+        <div class="card gap"><h2>Over the game <span class="muted">what ${esc(c.name)} gains each minute, in 3-minute steps</span></h2>
+          <div class="rategrid">${Object.keys(RATE_KINDS).map((k) => `<div class="ratecell">${rateChart(rateWindows({ rt: r.rt, cc: r.m.cc, secs: r.m.secs }, k), k, RATE_KINDS[k][0], true)}</div>`).join("")}</div>
+          <p class="muted note">Minutes on the axis. From ${num(rateWindows(r, "g")[0].n)} games with timelines; faded bars have under ${RATE_MIN_GAMES}. Late bars count only the games still going.</p></div>
         <div class="grid3">
           ${metrics("Fighting", [
             metric("KDA", fix(d.kda, 2), "kda", `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`),
@@ -944,10 +953,26 @@ async function viewChampion(slug, params) {
         </div>
         ${self ? `<p class="muted note">Each line runs from the lowest to the highest ${roleName.toLowerCase()} pick; the dot is ${esc(c.name)}. #1 is the highest number, which isn't always best.${freshness()}</p>` : ""}
       </div>`;
+    drawVs = () => {
+      $("#vs").innerHTML = matchups();
+      $("#vssort").innerHTML = vsTabs();
+    };
     showTab();
   };
 
+  $("#cbody").addEventListener("input", (e) => {
+    if (e.target.id !== "vsfind") return;
+    vsFind = e.target.value;
+    drawVs(); // the list and sort buttons only, so the search box keeps focus
+  });
   $("#cbody").addEventListener("click", (e) => {
+    const sort = e.target.closest("button[data-vs]");
+    if (sort) {
+      vsSort = sort.dataset.vs;
+      drawVs();
+      $(`button[data-vs="${vsSort}"]`)?.focus();
+      return;
+    }
     const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
@@ -1223,8 +1248,8 @@ function rateWindows(role, key) {
   return win;
 }
 
-/** A small bar chart of the windows: one bar per 3 minutes, faded under RATE_MIN_GAMES games. */
-function rateChart(win, key, title) {
+/** A small bar chart of the windows: one bar per 3 minutes, faded under RATE_MIN_GAMES games. plain leaves out the lines that say what it shows, for a card that says it once. */
+function rateChart(win, key, title, plain = false) {
   const [name, unit, show] = RATE_KINDS[key];
   const shown = win.filter((w) => w.v !== null && w.n > 0);
   if (!shown.length) return `<b>${esc(title)}</b><br><span class="muted">No timelines recorded for this yet.</span>`;
@@ -1238,12 +1263,12 @@ function rateChart(win, key, title) {
   const ticks = [0, 4, 8, 12].map((i) => `<text x="${(left + i * bw).toFixed(1)}" y="${H - 3}" text-anchor="${i === 0 ? "start" : i === 12 ? "end" : "middle"}">${i * RATE_STEP}</text>`).join("");
   const peak = shown.reduce((a, b) => (b.v > a.v ? b : a));
   const first = shown[0], last = shown.at(-1);
-  return `<b>${esc(title)}</b><div class="muted">${name}, ${unit}, every 3 minutes</div>
+  return `<b>${esc(title)}</b>${plain ? ` <span class="muted">${unit}</span>` : `<div class="muted">${name}, ${unit}, every 3 minutes</div>`}
     <svg class="ratechart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${name} ${unit} by 3-minute window">
       <line x1="${left}" x2="${W - left}" y1="${base}" y2="${base}"/>${bars}
       <text x="${W - left}" y="10" text-anchor="end">${show(max)}</text>${ticks}</svg>
     <div class="ratenums"><span>${first.from}–${first.from + RATE_STEP} min <b>${show(first.v)}</b></span>${peak !== first && peak !== last ? `<span>peak ${peak.from}–${peak.from + RATE_STEP} <b>${show(peak.v)}</b></span>` : ""}${last !== first ? `<span>${last.from}–${last.from + RATE_STEP} min <b>${show(last.v)}</b></span>` : ""}</div>
-    <div class="muted small">${num(first.n)} games with timelines${shown.some((w) => w.n < RATE_MIN_GAMES) ? "; faded: under 10" : ""}. Minutes on the axis.</div>`;
+    ${plain ? "" : `<div class="muted small">${num(first.n)} games with timelines${shown.some((w) => w.n < RATE_MIN_GAMES) ? "; faded: under 10" : ""}. Minutes on the axis.</div>`}`;
 }
 
 let tipFor = null; // the element the tip shows, so a late answer doesn't land on another one
