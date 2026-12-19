@@ -6,7 +6,7 @@ const ROLES = [
 ];
 const ROLE_NAME = Object.fromEntries(ROLES);
 const TIER_GROUPS = [
-  ["master_plus", "Master+"], ["grandmaster_plus", "Grandmaster+"], ["challenger", "Challenger"],
+  ["diamond_plus", "Diamond+"], ["master_plus", "Master+"], ["grandmaster_plus", "Grandmaster+"], ["challenger", "Challenger"], ["diamond", "Diamond"],
 ];
 const PLAYERS = [
   ["all", "All players"], ["g10", "10+ games on champion"], ["g25", "25+ games"], ["g50", "50+ games"],

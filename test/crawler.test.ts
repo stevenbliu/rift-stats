@@ -103,6 +103,14 @@ describe("crawler", () => {
     expect(q("SELECT matches FROM summaries")).toEqual([{ matches: 3 }]);
   });
 
+  it("gives every 4th ladder visit to a Diamond I player", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (url.includes("/DIAMOND/I?page=1") ? (calls.push(url), new Response(JSON.stringify([{ puuid: "d1", leaguePoints: 80 }]))) : fakeRiot(url)));
+    await new CrawlEngine(env).tick(T);
+    expect(visited()).toEqual(["c1", "c2", "g1", "d1", "m1"]);
+    expect(calls.filter((c) => c.includes("/DIAMOND/"))).toHaveLength(1); // a short page is the last one
+    expect(state().ladder.at(-1)).toEqual(["d1", -1, 80, T]);
+  });
+
   it("says what it's doing, without player ids", async () => {
     const engine = new CrawlEngine(env);
     expect(engine.progress(T)).toMatchObject({ state: "starting", servers: [], events: [] });

@@ -1,7 +1,7 @@
 // The crawler's progress, live: what each server has queued and the matches coming in. Polls /api/crawler while visible.
 
 const POLL_MS = 10_000;
-const TIERS = { CHALLENGER: "Challenger", GRANDMASTER: "Grandmaster", MASTER: "Master" };
+const TIERS = { CHALLENGER: "Challenger", GRANDMASTER: "Grandmaster", MASTER: "Master", DIAMOND: "Diamond" };
 
 /** Draws the page into view and returns what stops it. */
 export async function viewCrawler({ view, esc, api, champImg, champName, platforms }) {

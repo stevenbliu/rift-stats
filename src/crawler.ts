@@ -25,6 +25,7 @@ const CALLS_PER_TICK = 43; // the free plan allows 50 outgoing requests per invo
 const CALLS_PER_REGION_TICK = 15; // Riot allows 20 per second per region
 const RATE_WINDOW_MS = 120_000;
 const RECRAWL_MS = [12, 4, 2].map((h) => h * 3_600_000); // Master, Grandmaster, Challenger
+const DIAMOND_RECRAWL_MS = 24 * 3_600_000;
 const LADDER_TTL_MS = 12 * 3_600_000;
 const MATCH_WINDOW_MS = 3 * 86_400_000; // only queue games from the last 3 days
 const SEEN_DAYS = 5; // remember counted matches a little longer than that
@@ -45,6 +46,14 @@ const DDRAGON = "https://ddragon.leagueoflegends.com";
 const READ_CHAMPS = 60; // champions read at once when saving
 const APEX = ["MASTER", "GRANDMASTER", "CHALLENGER"] as const; // index = tier rank
 const LEAGUES = ["masterleagues", "grandmasterleagues", "challengerleagues"];
+// Diamond is tier rank -1, so it sorts and queues below Master. Only Diamond I is fetched, a page (205 players) at a time.
+const DIAMOND = -1;
+const DIAMOND_PAGES = 10;
+// Master+ ladders have more players due than the crawler can visit, so Diamond would never get a turn by rank:
+// every DIAMOND_EVERY-th visit goes to a Diamond player instead (decided 2026-12-19).
+const DIAMOND_EVERY = 4;
+const tierName = (rank: number) => (rank === DIAMOND ? "DIAMOND" : APEX[rank]);
+const recrawlMs = (rank: number) => (rank === DIAMOND ? DIAMOND_RECRAWL_MS : RECRAWL_MS[rank]);
 const DAY = 86_400_000;
 
 /** One ladder player; an array to keep the saved JSON small. */
@@ -64,6 +73,7 @@ interface Saved {
   ladder: Ranked[];
   apexAt: number; // Challenger and Grandmaster last fetched
   masterAt: number;
+  diamondAt?: number;
   queue: Queued[];
   seen: Record<string, string[]>; // day number -> ids of matches already handled
   clears: PerChamp; // clear times measured
@@ -81,6 +91,7 @@ interface Server extends Saved {
   lastMatchAt: number | null;
   dirty: boolean;
   retryAt: number;
+  visits: number; // ladder visits since start, to give Diamond its turns
   buffer: Map<string, { champs: Map<number, ChampData>; summary: Summary }>; // by patch
 }
 
@@ -158,7 +169,7 @@ export class CrawlEngine {
       servers: this.servers.map((s) => ({
         platform: s.platform,
         ladder: s.ladder.length,
-        due: s.ladder.filter((p) => now - p[3] >= RECRAWL_MS[p[1]]).length,
+        due: s.ladder.filter((p) => now - p[3] >= recrawlMs(p[1])).length,
         queued: s.queue.length,
         waiting: s.waiting.length,
         unsaved: [...s.buffer.values()].reduce((n, b) => n + Object.values(b.summary.totals).reduce((m, t) => m + (t.matches ?? 0), 0), 0),
@@ -260,6 +271,7 @@ export class CrawlEngine {
     return {
       ...saved, platform, region: PLATFORMS[platform].match,
       seenSet: new Set(Object.values(saved.seen).flat()),
+      visits: 0,
       records: records ? await unzip<Records>(records.data) : {},
       savedAt: row?.saved_at ?? 0, lastMatchAt: row?.last_match_at ?? null,
       waiting: [], dirty: false, retryAt: 0, buffer: new Map(),
@@ -444,7 +456,7 @@ export class CrawlEngine {
 
     const { patch, rows, bans } = extracted;
     this.latestPatch = patch;
-    const tier = APEX[item.rank];
+    const tier = tierName(item.rank);
     const buf = bufferOf(s, patch);
     // Everyone is graded on their record before this game, so the record is only updated afterwards.
     const ladder = new Set(s.ladder.map((p) => p[0]));
@@ -583,14 +595,20 @@ export class CrawlEngine {
       await this.refreshLadder(get, s, [2, 1]);
       s.apexAt = now;
     }
-    const due = () => s.ladder.find((p) => now - p[3] >= RECRAWL_MS[p[1]]);
-    let player = due();
+    const due = (diamond: boolean) => s.ladder.find((p) => (p[1] === DIAMOND) === diamond && now - p[3] >= recrawlMs(p[1]));
+    const diamondTurn = ++s.visits % DIAMOND_EVERY === 0;
+    if (diamondTurn && now - (s.diamondAt ?? 0) >= LADDER_TTL_MS) {
+      await this.refreshLadder(get, s, [DIAMOND]);
+      s.diamondAt = now;
+    }
+    let player = diamondTurn ? due(true) ?? due(false) : due(false);
     // Master is thousands of players, so it's only fetched once everyone above it has been visited.
-    if ((!player || player[1] === 0) && now - s.masterAt >= LADDER_TTL_MS) {
+    if ((!player || player[1] <= 0) && now - s.masterAt >= LADDER_TTL_MS) {
       await this.refreshLadder(get, s, [0]);
       s.masterAt = now;
-      player = due();
+      player = diamondTurn ? due(true) ?? due(false) : due(false);
     }
+    player ??= due(true);
     if (!player) return "idle";
 
     const [puuid, rank, lp, last] = player;
@@ -605,7 +623,7 @@ export class CrawlEngine {
       // Player ids are encrypted per Riot app, so after switching to another app's key every old one returns 400.
       // Fetch the ladder again for new ids. This player counts as visited so one bad id can't block the server.
       if (!(e instanceof RiotApiError && e.status === 400)) throw e;
-      s.apexAt = s.masterAt = 0;
+      s.apexAt = s.masterAt = s.diamondAt = 0;
       s.ladder = s.ladder.filter((p) => p[1] > 0);
       ids = null;
     }
@@ -619,7 +637,7 @@ export class CrawlEngine {
       result.queued++;
       queued++;
     }
-    this.note({ at: now, kind: "visit", platform: s.platform, tier: APEX[rank], queued });
+    this.note({ at: now, kind: "visit", platform: s.platform, tier: tierName(rank), queued });
     return "worked";
   }
 
@@ -628,10 +646,22 @@ export class CrawlEngine {
     const seen = new Map(s.ladder.map((p) => [p[0], p[3]]));
     const fresh: Ranked[] = [];
     for (const rank of ranks) {
-      const league = await get<{ entries?: { puuid?: string; leaguePoints?: number }[] }>(
-        `${platformHost(s.platform)}/lol/league/v4/${LEAGUES[rank]}/by-queue/RANKED_SOLO_5x5`,
-      );
-      const entries = (league?.entries ?? [])
+      let list: { puuid?: string; leaguePoints?: number }[] = [];
+      if (rank === DIAMOND) {
+        for (let page = 1; page <= DIAMOND_PAGES; page++) {
+          const got = await get<{ puuid?: string; leaguePoints?: number }[]>(
+            `${platformHost(s.platform)}/lol/league/v4/entries/RANKED_SOLO_5x5/DIAMOND/I?page=${page}`,
+          );
+          list.push(...(got ?? []));
+          if ((got?.length ?? 0) < 205) break; // the last page
+        }
+      } else {
+        const league = await get<{ entries?: { puuid?: string; leaguePoints?: number }[] }>(
+          `${platformHost(s.platform)}/lol/league/v4/${LEAGUES[rank]}/by-queue/RANKED_SOLO_5x5`,
+        );
+        list = league?.entries ?? [];
+      }
+      const entries = list
         .flatMap((e): Ranked[] => (e.puuid ? [[e.puuid, rank, e.leaguePoints ?? 0, seen.get(e.puuid) ?? 0]] : []))
         .sort((a, b) => b[2] - a[2]);
       fresh.push(...(rank === 0 ? entries.slice(0, MAX_MASTERS) : entries));
@@ -660,9 +690,9 @@ const bufferOf = (s: Server, patch: string) =>
  */
 export function stateText(s: Saved, limit = MAX_STATE_BYTES): string {
   for (;;) {
-    const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
+    const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, diamondAt: s.diamondAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
     const text = JSON.stringify(saved);
-    const masters = s.ladder.filter((p) => p[1] === 0).length;
+    const masters = s.ladder.filter((p) => p[1] <= 0).length; // Diamonds sort last, so they go first
     if (text.length <= limit || !masters) return text;
     const over = Math.ceil((text.length - limit) / 90) + 50; // ladder entries are about 100 bytes
     s.ladder = s.ladder.slice(0, s.ladder.length - Math.min(masters, over));
