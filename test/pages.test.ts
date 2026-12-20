@@ -278,7 +278,7 @@ describe("champion page", () => {
     expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order", "First clear times", "Fighting", "Damage"]));
     expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
-    for (const sel of ["button.combo .rn", "button.combo .shardgrid .sh.on", "button.combo .step.start", ".skills td.on", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
+    for (const sel of ["button.combo .rn", "button.combo .shardgrid .sh.on", "button.combo .step.start", ".sk .skc", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
     expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
     for (const sel of [".stat .v", ".mrow .v"]) expect(page.querySelectorAll(sel).map((v) => v.textContent)).not.toContain("–");
   });
@@ -354,12 +354,12 @@ describe("champion page", () => {
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
-    expect(page.querySelectorAll("button.combo").length).toBe(5);
+    expect(page.querySelectorAll("button.combo").length).toBe(3); // so the Build tab fits one screen
     $(page, "button[data-more]").click();
     ok(page);
     expect(page.querySelectorAll("button.combo").length).toBe(6);
     $(page, "button[data-more]").click();
-    expect(page.querySelectorAll("button.combo").length).toBe(5);
+    expect(page.querySelectorAll("button.combo").length).toBe(3);
   });
 
   it("shows each row's item order with components and boots", async () => {
@@ -575,11 +575,11 @@ describe("abilities", () => {
     for (const k of ["P", "W", "E", "R"]) {
       button(k).click();
       ok(page);
-      expect($(page, "#abilities .atext").textContent).not.toMatch(/@|\?\s|[<>]/);
+      expect($(page, "#acard .atext").textContent).not.toMatch(/@|\?\s|[<>]/);
     }
-    expect($(page, "#abilities .atext").textContent).toMatch(/% AP/);
+    expect($(page, "#acard .atext").textContent).toMatch(/% AP/);
     button("R").click();
-    expect(page.querySelector("#abilities .atext")).toBe(null);
+    expect(page.querySelector("#acard .atext")).toBe(null);
   });
 
   it("links the most common build to the calculator", async () => {

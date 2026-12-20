@@ -352,7 +352,25 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 /* Build tab: runes, starting items and item orders live in the Builds rows; skill order and spells sit under them. */
 main:has(#cbody) { max-width: 1720px; }
 main#view { container-type: inline-size; }
-.bgrid { display: grid; gap: 16px; margin-bottom: 16px; align-items: start; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
+/* Build tab on one screen: Builds, with skill order and spells in a column beside it. */
+.buildgrid { display: grid; gap: 16px; margin-bottom: 12px; align-items: start; grid-template-columns: minmax(0, 1fr) 330px; }
+.buildgrid[hidden] { display: none; }
+.buildgrid .cardhead { padding-right: 16px; }
+.buildgrid .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
+.b-side { align-content: start; }
+.b-side .card > h2 { font-size: 16px; padding-top: 12px; }
+.qmark { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 3px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; color: var(--muted); cursor: help; }
+/* Compact skill order: the most common skill per level, ultimate levels outlined in the brand color. */
+.sk { display: grid; gap: 4px; padding: 8px 16px 4px; }
+.skrow { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.skc { display: grid; justify-items: center; padding: 3px 0 4px; border-radius: 7px; background: var(--panel-2); line-height: 1.1; }
+.skc i { font-style: normal; font-size: 9px; color: var(--muted); }
+.skc b { font: 700 16px/1.1 var(--display); }
+.skc small { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.skc.kR { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.skc.none { opacity: 0.4; }
+.b-side .maxes { padding-bottom: 6px; }
+.b-side .maxes > div { grid-template-columns: 92px minmax(30px, 1fr) 40px 48px; gap: 10px; }
 /* A rune with its share of the row's games under it, and the role's shards: all three choices, the most common ringed. */
 .page .rn { display: grid; justify-items: center; gap: 1px; }
 .page .rn small { font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -465,6 +483,9 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
 /* ---------- abilities ---------- */
 .navlink { font-weight: 600; }
 .abar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.splash .abar { margin-top: 10px; }
+.splash .abar button { width: 38px; height: 38px; background: rgba(8, 10, 16, 0.5); border-color: rgba(255, 255, 255, 0.3); }
+.splash .abar .link { margin-left: 8px; }
 .abar button, .adds button { position: relative; padding: 0; width: 44px; height: 44px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; overflow: hidden; color: var(--text); }
 .abar button[aria-pressed="true"] { border-color: var(--accent); }
 .abar button .icon, .adds button .icon { width: 100%; height: 100%; border: 0; border-radius: 0; }
@@ -650,7 +671,7 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
   .poster { flex: 0 0 170px; scroll-snap-align: start; }
   .grid-build, .grid3 { grid-template-columns: minmax(0, 1fr); }
   .grid-vs { grid-template-columns: minmax(0, 1fr); }
-  .bgrid { grid-template-columns: minmax(0, 1fr); }
+  .buildgrid { grid-template-columns: minmax(0, 1fr); }
   .combo { grid-template-columns: minmax(0, 1fr) 44px 52px; }
   .combo .kstats { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); }
   .combo .kstats.few { display: none; }
@@ -824,4 +845,21 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
   #tl { flex: 1 1 auto; min-height: 220px; display: flex; flex-direction: column; margin-bottom: 0; overflow: auto; }
   #tl > .scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
   .vslist { max-height: calc(var(--app-h, 100vh) - 300px); }
+}
+
+/* ---------- Build tab on one screen (wide) ----------
+   Rows keep their item order on one line: smaller steps and per-game stats, the header slimmer. */
+@media (min-width: 901px) {
+  .splash.slim .in { min-height: 0; padding: 14px 24px 12px; }
+  .splash.slim h1 { font-size: clamp(34px, 3.4vw, 50px); }
+  .buildgrid .combo { grid-template-columns: 226px 40px 48px minmax(0, 1fr) auto; gap: 10px; padding: 5px 8px; }
+  .buildgrid .steps { gap: 4px 8px; flex-wrap: wrap; }
+  .buildgrid .step { min-width: 44px; font-size: 12px; }
+  .buildgrid .step .icon { width: 30px; height: 30px; }
+  .buildgrid .step .icon.xs { width: 16px; height: 16px; }
+  .buildgrid .kstats { grid-template-columns: repeat(6, 42px); gap: 0 4px; padding-left: 10px; font-size: 12px; }
+  .buildgrid .kstats.few { width: 272px; }
+  .b-side .maxes .seq { gap: 2px; }
+  .b-side .maxes .key { min-width: 0; padding: 0 5px; }
+  .b-side .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 38px 46px; gap: 8px; }
 }
