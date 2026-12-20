@@ -11,7 +11,7 @@ import { type TimelineDto, firstClear, firstPath, goldTimes, levelTimes, rateWin
 import { Converter, savePacked } from "./convert";
 import { getMeta, setMeta } from "./db";
 import { addToPacked, decodePacked, emptyPacked, encodePacked, trimPacked, unzip, zip } from "./pack";
-import { type Records, addGame, forget, groupOf, tierKey } from "./players";
+import { type Records, addGame, forget, groupOf, isExperienced, tierKey } from "./players";
 import {
   PLATFORMS, RateLimitedError, RiotApiError, RiotClient, RiotNetworkError, platformHost, regionHost,
 } from "./riot";
@@ -519,7 +519,7 @@ export class CrawlEngine {
       id: match.metadata.matchId, patch,
       parts: match.info.participants.map((p) => ({
         puuid: p.puuid, champ: p.championId, team: p.teamId, role: p.teamPosition, win: p.win, keystone: keystoneOf(p),
-        tier: tierKey(tier, groups.get(p.puuid) ?? 0), experienced: (groups.get(p.puuid) ?? 0) > 0,
+        tier: tierKey(tier, groups.get(p.puuid) ?? 0), experienced: isExperienced(groups.get(p.puuid) ?? 0),
       })),
     };
     if (!need(s, waiting)) return;

@@ -187,11 +187,13 @@ describe("crawler", () => {
     for (let i = 0; i < 3; i++) await e.tick(T + i * TICK);
     await e.tick(T + 31 * MIN);
     const games = async (champ: number, tier: string) => (await saved(champ, "na1", tier)).TOP?.g ?? 0;
-    expect([await games(100, "CHALLENGER"), await games(100, "CHALLENGER:2")]).toEqual([10, 2]); // the first ten had no record
-    expect(await saved(106, "na1", "CHALLENGER:2")).toEqual({}); // not on the ladder, so no record
+    // The first five had no record, the next five 5+ games at 60%+ (group 13), the last two 10+ games at 60%+ (17).
+    expect([await games(100, "CHALLENGER"), await games(100, "CHALLENGER:13"), await games(100, "CHALLENGER:17")]).toEqual([5, 5, 2]);
+    expect(await saved(106, "na1", "CHALLENGER:17")).toEqual({}); // not on the ladder, so no record
     const get = async (p: string) => (await handleApi(new Request(`http://x/api/${p}`), env)).json() as any;
     expect((await get("champion?id=100")).roles[0].games).toBe(12);
     expect((await get("champion?id=100&players=g10w")).roles[0].games).toBe(2);
+    expect((await get("champion?id=100&players=g5w60")).roles[0].games).toBe(7);
     expect((await get("champion?id=100&players=g25")).roles).toEqual([]);
     expect(await get("champions?players=g10")).toMatchObject({ totalMatches: 0.2, banMatches: 12, champions: [{ champ: 100, games: 2 }] });
     expect((await get("champions?players=nope")).error).toMatch(/player/);
@@ -200,8 +202,8 @@ describe("crawler", () => {
     const again = new CrawlEngine(env);
     await again.tick(T + 3 * HOUR);
     await again.tick(T + 4 * HOUR);
-    expect(await games(100, "CHALLENGER:2")).toBeGreaterThan(2);
-    expect(await games(100, "CHALLENGER")).toBe(10);
+    expect(await games(100, "CHALLENGER:17")).toBeGreaterThan(2);
+    expect(await games(100, "CHALLENGER")).toBe(5);
   });
 
   it("batches many matches into few writes", async () => {

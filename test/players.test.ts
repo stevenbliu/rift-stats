@@ -13,15 +13,22 @@ const group = (games: number, wins: number) => {
 
 describe("player groups", () => {
   it("follow games and wins on the champion", () => {
-    expect([0, 9, 10, 24, 25, 49, 50, 300].map((n) => group(n, 0))).toEqual([0, 0, 1, 1, 3, 3, 5, 5]);
-    expect([group(9, 9), group(10, 5), group(10, 6), group(20, 11), group(25, 13), group(25, 14), group(100, 55)]).toEqual([0, 1, 2, 2, 3, 4, 6]);
+    // 10 + 4 * (step of 5, 10, 25, 50, 100 reached - 1) + how many of 50%, 55%, 60% wins reached
+    expect([0, 4, 5, 9, 10, 24, 25, 49, 50, 99, 100, 300].map((n) => group(n, 0))).toEqual([0, 0, 10, 10, 14, 14, 18, 18, 22, 22, 26, 26]);
+    expect([group(4, 4), group(9, 9), group(10, 5), group(20, 11), group(10, 6), group(100, 55)]).toEqual([0, 13, 15, 16, 17, 28]);
     expect(groupOf({}, "nobody", 1)).toBe(0);
   });
   it("are chosen by the page's filter", () => {
-    expect(groupsFor("all")).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect([groupsFor("g10"), groupsFor("g25"), groupsFor("g50")]).toEqual([[1, 2, 3, 4, 5, 6], [3, 4, 5, 6], [5, 6]]);
-    expect([groupsFor("g10w"), groupsFor("g25w"), groupsFor("g50w")]).toEqual([[2, 4, 6], [4, 6], [6]]);
-    expect([groupsFor("g11"), groupsFor("x"), groupsFor("")]).toEqual([null, null, null]);
+    expect(groupsFor("all")!.length).toBe(27);
+    // The older groups (1 to 6) count wherever all their players qualify, so the old filters lose nothing.
+    expect(groupsFor("g25")!.filter((g) => g < 10)).toEqual([3, 4, 5, 6]);
+    expect(groupsFor("g10w")).toEqual(groupsFor("g10w55"));
+    expect(groupsFor("g10w55")!.filter((g) => g < 10)).toEqual([2, 4, 6]);
+    expect(groupsFor("g100")!.filter((g) => g < 10)).toEqual([]);
+    expect(groupsFor("g5w60")!.filter((g) => g < 10)).toEqual([]);
+    // 25+ games at 50%+: steps 25, 50, 100, bands 50%, 55%, 60%.
+    expect(groupsFor("g25w50")).toEqual([4, 6, 19, 20, 21, 23, 24, 25, 27, 28, 29]);
+    expect([groupsFor("g11"), groupsFor("g10w70"), groupsFor("x"), groupsFor("")]).toEqual([null, null, null, null]);
   });
   it("are kept with the rank", () => {
     expect([tierKey("MASTER", 0), tierKey("MASTER", 4)]).toEqual(["MASTER", "MASTER:4"]);

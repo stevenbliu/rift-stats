@@ -8,10 +8,20 @@ const ROLE_NAME = Object.fromEntries(ROLES);
 const TIER_GROUPS = [
   ["diamond_plus", "Diamond+"], ["master_plus", "Master+"], ["grandmaster_plus", "Grandmaster+"], ["challenger", "Challenger"], ["diamond", "Diamond"],
 ];
-const PLAYERS = [
-  ["all", "All players"], ["g10", "10+ games on champion"], ["g25", "25+ games"], ["g50", "50+ games"],
-  ["g10w", "10+ games, 55%+ wins"], ["g25w", "25+ games, 55%+ wins"], ["g50w", "50+ games, 55%+ wins"],
-];
+/** The players filter, as two menus: games on the champion before the game, and win rate over them (src/players.ts). */
+const PLAYER_GAMES = [0, 5, 10, 25, 50, 100], PLAYER_WINS = [0, 50, 55, 60];
+/** "all", "g25" or "g25w60" into [games, win %]; older saved values like "g25w" are 55%. Unknown ones are all players. */
+function playersParts(v) {
+  const m = /^g(\d+)(?:w(\d*))?$/.exec(v || "");
+  const games = m ? Number(m[1]) : 0, wins = !m || m[2] === undefined ? 0 : m[2] === "" ? 55 : Number(m[2]);
+  return PLAYER_GAMES.includes(games) && PLAYER_WINS.includes(wins) ? [games, wins] : [0, 0];
+}
+/** Win rate needs games to go on, so a win rate with "any games" means 5+. */
+const playersValue = (games, wins) => (!games && !wins ? "all" : `g${games || 5}${wins ? `w${wins}` : ""}`);
+const playersLabel = (v) => {
+  const [games, wins] = playersParts(v);
+  return v === "all" ? "All players" : `${games}+ games${wins ? `, ${wins}%+ wins` : ""}`;
+};
 const QUEUES = { 420: "Ranked Solo", 440: "Ranked Flex", 400: "Normal Draft", 430: "Normal Blind", 490: "Quickplay", 450: "ARAM", 1700: "Arena", 1900: "URF" };
 
 const MAX_PATCHES = 6;
@@ -44,7 +54,7 @@ const store = {
 const state = {
   tier: TIER_GROUPS.some(([k]) => k === store.get("tier")) ? store.get("tier") : "master_plus",
   server: store.get("server") || "all",
-  players: PLAYERS.some(([k]) => k === store.get("players")) ? store.get("players") : "all",
+  players: playersValue(...playersParts(store.get("players"))),
   patches: [], // none = latest
   platform: store.get("platform") || "",
   role: "ALL",
@@ -220,7 +230,11 @@ function controls({ roles = true } = {}) {
     ${roles ? `<div class="tabs" id="roles">${ROLES.map(([k, l]) => `<button data-role="${k}" aria-pressed="${state.role === k}">${l}</button>`).join("")}</div>` : ""}
     <select id="server" aria-label="Server for stats"><option value="all">All servers</option>${status.servers.map((p) => `<option value="${p}" ${p === state.server ? "selected" : ""}>${esc(status.platforms[p] || p)}</option>`).join("")}</select>
     <select id="tier" aria-label="Rank">${TIER_GROUPS.map(([k, l]) => `<option value="${k}" ${k === state.tier ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <select id="players" aria-label="Players" title="Their games and win rate on the champion before the game">${PLAYERS.map(([k, l]) => `<option value="${k}" ${k === state.players ? "selected" : ""}>${l}</option>`).join("")}</select>
+    ${(() => {
+      const [games, wins] = playersParts(state.players);
+      return `<select id="pgames" aria-label="Players' games on the champion" title="Players' games on the champion before the game">${PLAYER_GAMES.map((n) => `<option value="${n}" ${n === games ? "selected" : ""}>${n ? `${n}+ games` : "Any games"}</option>`).join("")}</select>
+    <select id="pwins" aria-label="Players' win rate on the champion" title="Players' win rate on the champion before the game">${PLAYER_WINS.map((n) => `<option value="${n}" ${n === wins ? "selected" : ""}>${n ? `${n}%+ wins` : "Any win rate"}</option>`).join("")}</select>`;
+    })()}
     <details id="patch" class="multi"><summary>${patchLabel()}</summary><div>${status.patches.map((p, i) => `
       <label><input type="checkbox" value="${p}" ${(state.patches.length ? state.patches.includes(p) : i === 0) ? "checked" : ""}> ${p}${i === 0 ? " (latest)" : ""}</label>`).join("")}
     </div></details>`;
@@ -228,7 +242,14 @@ function controls({ roles = true } = {}) {
 
 function bindControls(onChange) {
   $("#tier")?.addEventListener("change", (e) => { state.tier = e.target.value; store.set("tier", state.tier); onChange("tier"); });
-  $("#players")?.addEventListener("change", (e) => { state.players = e.target.value; store.set("players", state.players); onChange("players"); });
+  const setPlayers = () => {
+    state.players = playersValue(Number($("#pgames").value), Number($("#pwins").value));
+    $("#pgames").value = String(playersParts(state.players)[0]); // a win rate with any games shows as 5+
+    store.set("players", state.players);
+    onChange("players");
+  };
+  $("#pgames")?.addEventListener("change", setPlayers);
+  $("#pwins")?.addEventListener("change", setPlayers);
   $("#server")?.addEventListener("change", (e) => { state.server = e.target.value; store.set("server", state.server); onChange("server"); });
   $("#patch")?.addEventListener("change", (e) => {
     const boxes = [...$("#patch").querySelectorAll("input")];
@@ -606,7 +627,7 @@ function comboRows(r, pick) {
     // Other popular builds with this keystone, by their first three items; the one the main order starts with is left out.
     const core = steps.filter((st) => !dd.items[st.id]?.boots).slice(0, 3).map((st) => st.id).join(">");
     const { games: built, list } = topBuilds(r.path, x.keystone, 4);
-    const alts = list.filter((b) => b.ids.join(">") !== core && b.g >= 2).slice(0, 3);
+    const alts = list.filter((b) => b.ids.join(">") !== core && b.g >= 2).slice(0, 2); // two, so a row keeps to one "Also" line
     const altLine = alts.length ? `<span class="alts"><span class="t">Also</span>${alts.map((b) => `<span class="alt" data-tip="${esc(b.ids.map((id) => dd.items[id]?.name || id).join(" › "))}\n${share(b.g, built)} of ${num(built)} games with three items, ${num(b.g)} games">${b.ids.map((id) => itemImg(id, "icon xs")).join("")}<b>${share(b.g, built)}</b>${wrPill(b.w, b.g)}</span>`).join("")}</span>` : "";
     return `${steps.length ? pet : ""}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
       const isBoots = dd.items[s.id]?.boots;
@@ -840,7 +861,7 @@ async function viewChampion(slug, params) {
     $("#croles").innerHTML = roles
       .map((x) => `<button data-r="${x.role}" aria-pressed="${x.role === role}">${ROLE_NAME[x.role] || x.role} <span class="muted">${pct(x.games / all, 0)}</span></button>`)
       .join("");
-    $("#sub").textContent = `${roleName} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]} · ${state.server === "all" ? "All servers" : status.platforms[state.server] || state.server}${state.players === "all" ? "" : ` · ${PLAYERS.find(([k]) => k === state.players)[1]}`}`;
+    $("#sub").textContent = `${roleName} · Patch ${data.patch} · ${TIER_GROUPS.find(([k]) => k === state.tier)?.[1]} · ${state.server === "all" ? "All servers" : status.platforms[state.server] || state.server}${state.players === "all" ? "" : ` · ${playersLabel(state.players)}`}`;
 
     const total = data.totalMatches || 1;
     const d = derive(r.m);

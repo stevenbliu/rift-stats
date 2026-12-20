@@ -353,7 +353,7 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 main:has(#cbody) { max-width: 1720px; }
 main#view { container-type: inline-size; }
 /* Build tab on one screen: Builds, with skill order and spells in a column beside it. */
-.buildgrid { display: grid; gap: 16px; margin-bottom: 12px; align-items: start; grid-template-columns: minmax(0, 1fr) 330px; }
+.buildgrid { display: grid; gap: 16px; margin-bottom: 4px; align-items: start; grid-template-columns: minmax(0, 1fr) 330px; }
 .buildgrid[hidden] { display: none; }
 .buildgrid .cardhead { padding-right: 16px; }
 .buildgrid .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
@@ -891,3 +891,7 @@ button.combo { transition: background 0.12s ease, box-shadow 0.12s ease; }
 button.combo:hover { box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
 button.combo:hover .wrp { transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { button.combo:hover .wrp { transform: none; } }
+@media (min-width: 901px) {
+  .buildgrid .alts { flex-wrap: nowrap; gap: 4px 10px; }
+  .buildgrid .alt { white-space: nowrap; }
+}

@@ -3,7 +3,7 @@
 // one server, rank and player group (players.ts). So pages can still be filtered by either, and no key is stored 18 times.
 // Only imports that run without a build, so scripts/sample-data.mjs can run this file as it is.
 
-import { tierParts } from "./players.ts";
+import { isExperienced, isWinning, tierParts } from "./players.ts";
 import type { Cell, ChampData, Detail, Pair } from "./stats";
 
 /** [cell, games, wins, cell, games, wins, ...] */
@@ -93,7 +93,7 @@ export function trimPacked(p: Packed): Packed {
   const lists: string[] = [];
   const listsOf = p.cells.map((name) => {
     const [platform, tier] = name.split("|"), [rank, group] = tierParts(tier);
-    return [`${platform}|${rank}`, ...(group ? ["experienced"] : []), ...(group && group % 2 === 0 ? ["winning"] : [])].map((x) => {
+    return [`${platform}|${rank}`, ...(isExperienced(group) ? ["experienced"] : []), ...(isWinning(group) ? ["winning"] : [])].map((x) => {
       const i = lists.indexOf(x);
       return i >= 0 ? i : lists.push(x) - 1;
     });

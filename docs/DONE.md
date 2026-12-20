@@ -132,3 +132,4 @@ One line per finished queue item, newest first.
 - 2026-12-20: Crawler keeps each server's ladder in its own `crawl_ladder` row (migration 0005), so Diamond I players are no longer trimmed from every save.
 - 2026-12-20: Build tab fits one screen on wide windows: page scales by width or height, ability icons in the header with text on click, compact skill order beside Builds with spells, top 3 build rows.
 - 2026-12-20: Numbers with more character: condensed figures, win rate pills that fill more the further from 50%, pick share bars, small-caps column heads, brand tick on card titles.
+- 2026-12-20: Players filter is two menus: 5/10/25/50/100+ games and 50/55/60%+ wins (finer stored groups, older groups still used where they fit). Build rows keep "Also" to two builds so the tab fits one screen.
