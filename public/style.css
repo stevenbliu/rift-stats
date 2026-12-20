@@ -295,7 +295,7 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .colhead { font-size: 12px; color: var(--muted); }
 .colhead > span:nth-last-child(-n+2) { text-align: center; }
 .combos { padding: 4px 8px 0; }
-.combo { display: grid; grid-template-columns: 190px 44px 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
+.combo { display: grid; grid-template-columns: 236px 44px 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
 button.combo { cursor: pointer; border-top-color: var(--line); border-radius: 0; }
 button.combo:hover { background: var(--panel-2); }
 button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); border-radius: 10px; }
@@ -349,16 +349,18 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .rune.hot .icon { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .with { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
 .grid-build { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
-/* Build tab: runes beside boots, then item order, skills and starting items in one row on wide screens. */
+/* Build tab: runes, starting items and item orders live in the Builds rows; skill order and spells sit under them. */
 main:has(#cbody) { max-width: 1720px; }
-.bgrid { display: grid; gap: 16px; margin-bottom: 16px; align-items: start;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "runes runes" "items skill" "boots side"; }
-.b-runes { grid-area: runes; } .b-boots { grid-area: boots; } .b-items { grid-area: items; } .b-skill { grid-area: skill; } .b-side { grid-area: side; }
-/* The item order needs about 720px and the skill grid 530px before they scroll sideways. */
 main#view { container-type: inline-size; }
-@container (min-width: 1680px) {
-  .bgrid { grid-template-columns: minmax(720px, 1.4fr) minmax(530px, 1fr) minmax(300px, 0.7fr); grid-template-areas: "runes runes boots" "items skill side"; }
-}
+.bgrid { display: grid; gap: 16px; margin-bottom: 16px; align-items: start; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
+/* A rune with its share of the row's games under it, and the role's shards: all three choices, the most common ringed. */
+.page .rn { display: grid; justify-items: center; gap: 1px; }
+.page .rn small { font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.page .rest > span { gap: 4px; }
+.shardgrid { display: grid; grid-template-columns: repeat(3, 18px); gap: 4px; flex: none; }
+.shardgrid .sh .icon { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--panel-2); opacity: 0.45; }
+.shardgrid .sh.on .icon { opacity: 1; box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--accent); }
+.step.start .made { min-height: 34px; align-items: center; }
 /* Matchups: every lane opponent in a scrolling list, game length and sides beside it. */
 .grid-vs { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-bottom: 12px; align-items: start; }
 .cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-right: 12px; }
@@ -645,7 +647,7 @@ main#view { container-type: inline-size; }
   .poster { flex: 0 0 170px; scroll-snap-align: start; }
   .grid-build, .grid3 { grid-template-columns: minmax(0, 1fr); }
   .grid-vs { grid-template-columns: minmax(0, 1fr); }
-  .bgrid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "runes" "items" "skill" "boots" "side"; }
+  .bgrid { grid-template-columns: minmax(0, 1fr); }
   .combo { grid-template-columns: minmax(0, 1fr) 44px 52px; }
   .combo .kstats { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); }
   .combo .kstats.few { display: none; }

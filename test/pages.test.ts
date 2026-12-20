@@ -278,7 +278,7 @@ describe("champion page", () => {
     expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order", "First clear times", "Fighting", "Damage"]));
     expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
-    for (const sel of [".runegrid .rune", "#items .tree .node", ".skills td.on", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
+    for (const sel of ["button.combo .rn", "button.combo .shardgrid .sh.on", "button.combo .step.start", ".skills td.on", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
     expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
     for (const sel of [".stat .v", ".mrow .v"]) expect(page.querySelectorAll(sel).map((v) => v.textContent)).not.toContain("–");
   });
@@ -314,25 +314,24 @@ describe("champion page", () => {
     expect(shown()).toEqual(["build"]);
   });
 
-  it("shows keystones with their secondary runes, and the details of the chosen one", async () => {
+  it("shows keystones with their secondary runes, each rune's share and the role's shards", async () => {
     const page = await open("#/champion/Ahri");
-    // Each icon is named on hover; shards are the role's most common.
-    const tips = (b: El) => b.querySelectorAll(".page [data-tip]").map((x) => x.dataset.tip.split("\n")[0]).join(", ");
+    // Each icon is named on hover; the most common shard of each row is ringed.
+    const tips = (b: El) => [...b.querySelectorAll(".rn"), ...b.querySelectorAll(".sh.on")].map((x) => x.dataset.tip.split("\n")[0]).join(", ");
     const rows = () => page.querySelectorAll("button.combo").map((b) => `${tips(b)} ${b.querySelector("b")!.textContent} ${b.querySelector(".wrp")!.textContent}`);
     const shards = "Adaptive force, Adaptive force, Health";
     expect(rows()).toEqual([
-      `Rune 8001, Rune 8011, Rune 8021, Rune 8031, Rune 8111, Rune 8121, ${shards} 89% 53%`,
-      `Rune 8102, Rune 8111, Rune 8121, Rune 8131, Rune 8011, Rune 8021, ${shards} 11% 60%`,
+      `Rune 8011, Rune 8021, Rune 8031, Rune 8111, Rune 8121, ${shards} 89% 53%`,
+      `Rune 8111, Rune 8121, Rune 8131, Rune 8011, Rune 8021, ${shards} 11% 60%`,
     ]); // 40 and 5 pages
-    const rune = (id: number) => page.querySelectorAll("#runes .rune").find((x) => x.querySelectorAll("img").some((i) => i.getAttribute("title") === `Rune ${id}`))?.textContent;
-    expect(rune(8011)).toBe("100%53%"); // of the 40, not of every game
-    expect(rune(8012)).toBe("0%–");
-    expect($(page, "#items h2").textContent).toContain("Rune 8001");
+    expect(page.querySelectorAll("button.combo")[0].querySelectorAll(".shardgrid .sh").length).toBe(9); // every choice, one ringed per row
+    const rune = (combo: string, id: number) => page.querySelectorAll(`button[data-combo="${combo}"] .rn`).find((x) => x.querySelector("img")!.getAttribute("title") === `Rune ${id}`)!;
+    expect(rune("8001-8100", 8011).querySelector("small")!.textContent).toBe("100%"); // of the 40, not of every game
+    expect(rune("8001-8100", 8011).dataset.tip).toMatch(/› Rune 8011: 100%, 53% win\nRune 8012: 0%/); // the slot's other choices
     $(page, 'button[data-combo="8102-8000"]').click();
     ok(page);
     expect($(page, 'button[data-combo="8102-8000"]').getAttribute("aria-pressed")).toBe("true");
-    expect(rune(8111)).toBe("100%60%");
-    expect($(page, "#items h2").textContent).toContain("Rune 8102");
+    expect(rune("8102-8000", 8111).querySelector("small")!.textContent).toBe("100%");
   });
 
   it("keeps the same keystone with other secondary runes apart", async () => {
@@ -369,9 +368,10 @@ describe("champion page", () => {
     expect($(page, 'button[data-combo="8001-8100"] .kstats').querySelectorAll("b").map((b) => b.textContent)).toEqual(["667", "833", "2.75", "400", "6.7", "30:00"]);
     expect($(page, 'button[data-combo="8102-8000"] .kstats').textContent).toBe("–");
     // Pick rate, games, win rate.
-    expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
-    expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%, 8 games50%"]);
-    expect($(page, "#boots").textContent.replace(/\s+/g, " ")).toMatch(/Plain boots4 min100%.*before the 1st item9 min25%.*after the 1st item15 min50%.*Never finished25%/);
+    // Every row opens with the role's most common starting items.
+    expect(steps("8001-8100")).toEqual(["1055 2003 start 100%", "1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
+    expect(steps("8102-8000")).toEqual(["1055 2003 start 100%", "3031 1038 1037 100%, 8 games50%"]);
+    expect($(page, 'button[data-combo="8001-8100"]').querySelectorAll(".step").find((x) => x.dataset.tip.startsWith("Boots"))!.dataset.tip).toMatch(/Plain boots at 4 min: 100%\nFinished before the 1st item, at 9 min: 25%.*\nFinished after the 1st item, at 15 min: 50%.*\nNever finished: 25%/);
   });
 
   it("shows Magical Footwear", async () => {
@@ -383,8 +383,7 @@ describe("champion page", () => {
     const page = await open("#/champion/Ahri");
     DDRAGON["runesReforged.json"] = RUNES;
     ok(page);
-    expect($(page, "button.combo .step").textContent).toContain("free 75%");
-    expect($(page, "#boots").textContent).toMatch(/Magical Footwear.*75%/);
+    expect(page.querySelectorAll("button.combo .step").map((x) => x.textContent).join(" ")).toContain("free 75%");
   });
 
   it("shows builds from before component orders and boots", async () => {
@@ -395,7 +394,6 @@ describe("champion page", () => {
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
     ok(page);
-    expect(text(page)).toContain("No boots recorded yet.");
     expect(page.querySelectorAll("button.combo .step").length).toBeGreaterThan(0);
   });
 
@@ -409,7 +407,7 @@ describe("champion page", () => {
 
   it("shows stat shards with icons", async () => {
     const page = await open("#/champion/Ahri");
-    const icons = page.querySelectorAll(".rune img").map((i) => i.getAttribute("src")!).filter((x) => x.includes("StatMods"));
+    const icons = page.querySelectorAll("button.combo")[0].querySelectorAll(".shardgrid img").map((i) => i.getAttribute("src")!);
     expect(icons.length).toBe(9);
     expect(icons).toContain("https://ddragon.leagueoflegends.com/cdn/img/perk-images/StatMods/StatModsAdaptiveForceIcon.png");
   });
@@ -427,7 +425,7 @@ describe("champion page", () => {
 
   it("escapes names from Data Dragon", async () => {
     const page = await open("#/champion/Ahri");
-    expect($(page, '#items').querySelectorAll(".node").some((x) => x.dataset.tip.includes('Edge & "Blade" <1>'))).toBe(true);
+    expect(page.querySelectorAll("button.combo .step").some((x) => x.dataset.tip.includes('Edge & "Blade" <1>'))).toBe(true);
     expect(page.querySelectorAll("img").some((i) => i.getAttribute("alt") === 'Edge & "Blade" <1>')).toBe(true);
   });
 
@@ -435,7 +433,6 @@ describe("champion page", () => {
     const page = await open(`#/champion/${hash}`);
     ok(page);
     expect(text(page)).toContain("No runes recorded yet.");
-    expect(text(page)).toContain("No item orders recorded yet.");
     expect(text(page)).toContain("No skill orders recorded yet.");
     expect(text(page)).toContain("No damage recorded yet.");
     expect(page.querySelectorAll(".card").find((c) => c.textContent.includes("Win rate by game length"))!.textContent).toContain("Not enough games yet.");
