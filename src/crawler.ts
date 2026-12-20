@@ -1,6 +1,6 @@
 // The background crawler. It runs inside one Durable Object (see index.ts) that ticks every few seconds:
 //   1. For each Riot region, spend that region's share of the rate limit: fetch queued matches (best player's
-//      first), or when none are queued, visit the highest-ranked ladder player due and queue their recent games.
+//      first), or when none are queued, visit the ladder player with the most games we don't have and queue them.
 //   2. Add fetched matches to totals in memory.
 //   3. Every FLUSH_MINUTES, save all servers' totals and progress to D1 in one transaction.
 // Saving in batches is what keeps thousands of matches an hour inside D1's free write limit.
@@ -17,16 +17,17 @@ import {
 } from "./riot";
 import {
   type Cell, type ChampData, type MatchDto, type Summary, addBuild, addClear, addGold, addLevels, addPath, addRates, addRecalls, addToSummary, applyRow, cellOf, comparePatch, emptyTotals,
-  extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
+  RANKED_SOLO, extractMatch, keystoneOf, mergeTotals, parseSummary, toCell, totalsOf,
 } from "./stats";
 
 export const TICK_MS = 8_000; // under 10s, so the Durable Object isn't put to sleep (which would clear its memory)
 const CALLS_PER_TICK = 43; // the free plan allows 50 outgoing requests per invocation; leaves room for Data Dragon
 const CALLS_PER_REGION_TICK = 15; // Riot allows 20 per second per region
 const RATE_WINDOW_MS = 120_000;
-const RECRAWL_MS = [12, 4, 2].map((h) => h * 3_600_000); // Master, Grandmaster, Challenger
-const DIAMOND_RECRAWL_MS = 24 * 3_600_000;
-const LADDER_TTL_MS = 12 * 3_600_000;
+// Ladders carry each player's ranked games played (wins + losses), so fetching them often is what tells who is worth
+// a visit: one call covers a whole apex league, one per 205 Diamond players.
+const LADDER_TTL_MS = 3_600_000;
+const NEW_GUESS = 3; // games assumed missing for a player never visited (their last 3 days are unknown)
 const MATCH_WINDOW_MS = 3 * 86_400_000; // only queue games from the last 3 days
 const SEEN_DAYS = 5; // remember counted matches a little longer than that
 const VISIT_OVERLAP_MS = 2 * 3_600_000; // a game in progress at the last visit started before it
@@ -49,15 +50,21 @@ const LEAGUES = ["masterleagues", "grandmasterleagues", "challengerleagues"];
 // Diamond is tier rank -1, so it sorts and queues below Master. Only Diamond I is fetched, a page (205 players) at a time.
 const DIAMOND = -1;
 const DIAMOND_PAGES = 10;
-// Master+ ladders have more players due than the crawler can visit, so Diamond would never get a turn by rank:
-// every DIAMOND_EVERY-th visit goes to a Diamond player instead (decided 2026-12-19).
-const DIAMOND_EVERY = 4;
 const tierName = (rank: number) => (rank === DIAMOND ? "DIAMOND" : APEX[rank]);
-const recrawlMs = (rank: number) => (rank === DIAMOND ? DIAMOND_RECRAWL_MS : RECRAWL_MS[rank]);
 const DAY = 86_400_000;
 
-/** One ladder player; an array to keep the saved JSON small. */
-type Ranked = [puuid: string, tierRank: number, lp: number, lastCrawled: number];
+/**
+ * One ladder player; an array to keep the saved JSON small. played is ranked solo wins + losses from the newest ladder;
+ * atVisit is played as the last visit saw it, and seen counts their games saved since then that ended after asOf
+ * (when that ladder was read). The last three are missing from rows saved before 2026-12-19.
+ */
+type Ranked = [puuid: string, tierRank: number, lp: number, asOf: number, played?: number, atVisit?: number, seen?: number];
+
+/** Games a player has probably played that we don't have: played since the last visit, less those saved since. */
+export function missingGames(p: Ranked): number {
+  const played = p[4] ?? 0;
+  return played - (p[5] ?? played - NEW_GUESS) - (p[6] ?? 0);
+}
 interface Queued { id: string; rank: number; prio: number; tries: number; after?: number }
 
 /** A counted match whose timeline hasn't been fetched. Kept in memory only: a restart just loses the chance. */
@@ -91,7 +98,7 @@ interface Server extends Saved {
   lastMatchAt: number | null;
   dirty: boolean;
   retryAt: number;
-  visits: number; // ladder visits since start, to give Diamond its turns
+  byPuuid?: { of: Ranked[]; map: Map<string, Ranked> }; // index of ladder, rebuilt when it's replaced
   buffer: Map<string, { champs: Map<number, ChampData>; summary: Summary }>; // by patch
 }
 
@@ -169,7 +176,7 @@ export class CrawlEngine {
       servers: this.servers.map((s) => ({
         platform: s.platform,
         ladder: s.ladder.length,
-        due: s.ladder.filter((p) => now - p[3] >= recrawlMs(p[1])).length,
+        due: s.ladder.filter((p) => missingGames(p) >= 1).length,
         queued: s.queue.length,
         waiting: s.waiting.length,
         unsaved: [...s.buffer.values()].reduce((n, b) => n + Object.values(b.summary.totals).reduce((m, t) => m + (t.matches ?? 0), 0), 0),
@@ -271,7 +278,6 @@ export class CrawlEngine {
     return {
       ...saved, platform, region: PLATFORMS[platform].match,
       seenSet: new Set(Object.values(saved.seen).flat()),
-      visits: 0,
       records: records ? await unzip<Records>(records.data) : {},
       savedAt: row?.saved_at ?? 0, lastMatchAt: row?.last_match_at ?? null,
       waiting: [], dirty: false, retryAt: 0, buffer: new Map(),
@@ -447,6 +453,7 @@ export class CrawlEngine {
     }
 
     markSeen(s, item.id, now);
+    if (match) countSeen(s, match);
     const extracted = match ? extractMatch(match) : { skip: "missing" };
     // Games from before the newest patch arrive for a few days after it; they'd only delay current ones.
     if ("skip" in extracted || (this.latestPatch && comparePatch(extracted.patch, this.latestPatch) < 0)) {
@@ -592,23 +599,24 @@ export class CrawlEngine {
   /** Queue recent games from the server's best player due a visit. */
   private async visitPlayer(get: Getter, s: Server, now: number, result: TickResult): Promise<Outcome> {
     if (now - s.apexAt >= LADDER_TTL_MS) {
-      await this.refreshLadder(get, s, [2, 1]);
+      await this.refreshLadder(get, s, [2, 1], now);
       s.apexAt = now;
     }
-    const due = (diamond: boolean) => s.ladder.find((p) => (p[1] === DIAMOND) === diamond && now - p[3] >= recrawlMs(p[1]));
-    const diamondTurn = ++s.visits % DIAMOND_EVERY === 0;
-    if (diamondTurn && now - (s.diamondAt ?? 0) >= LADDER_TTL_MS) {
-      await this.refreshLadder(get, s, [DIAMOND]);
+    if (now - s.masterAt >= LADDER_TTL_MS) {
+      await this.refreshLadder(get, s, [0], now);
+      s.masterAt = now;
+    }
+    if (now - (s.diamondAt ?? 0) >= LADDER_TTL_MS) {
+      await this.refreshLadder(get, s, [DIAMOND], now);
       s.diamondAt = now;
     }
-    let player = diamondTurn ? due(true) ?? due(false) : due(false);
-    // Master is thousands of players, so it's only fetched once everyone above it has been visited.
-    if ((!player || player[1] <= 0) && now - s.masterAt >= LADDER_TTL_MS) {
-      await this.refreshLadder(get, s, [0]);
-      s.masterAt = now;
-      player = diamondTurn ? due(true) ?? due(false) : due(false);
+    // Whoever has the most games we don't have, whatever their rank; the ladder is sorted best first, so ties go up.
+    // A player whose games all came in through others, or who hasn't played, isn't worth a call.
+    let player: Ranked | undefined, most = 0;
+    for (const p of s.ladder) {
+      const n = missingGames(p);
+      if (n >= 1 && n > most) [player, most] = [p, n];
     }
-    player ??= due(true);
     if (!player) return "idle";
 
     const [puuid, rank, lp, last] = player;
@@ -627,7 +635,10 @@ export class CrawlEngine {
       s.ladder = s.ladder.filter((p) => p[1] > 0);
       ids = null;
     }
-    player[3] = now;
+    // The games counted in played are now ours; ones ending after that ladder was read count as seen when saved.
+    player[3] = ladderTime(s, rank);
+    player[5] = player[4] ?? 0;
+    player[6] = 0;
     s.dirty = true;
     const waiting = new Set(s.queue.map((x) => x.id));
     let queued = 0;
@@ -641,28 +652,33 @@ export class CrawlEngine {
     return "worked";
   }
 
-  /** Replace the given tiers with Riot's current ladder, remembering when each player was last visited. */
-  private async refreshLadder(get: Getter, s: Server, ranks: number[]) {
-    const seen = new Map(s.ladder.map((p) => [p[0], p[3]]));
+  /** Replace the given tiers with Riot's current ladder, keeping what each player's last visit saw. */
+  private async refreshLadder(get: Getter, s: Server, ranks: number[], now: number) {
+    const old = ladderIndex(s);
     const fresh: Ranked[] = [];
     for (const rank of ranks) {
-      let list: { puuid?: string; leaguePoints?: number }[] = [];
+      type Entry = { puuid?: string; leaguePoints?: number; wins?: number; losses?: number };
+      let list: Entry[] = [];
       if (rank === DIAMOND) {
         for (let page = 1; page <= DIAMOND_PAGES; page++) {
-          const got = await get<{ puuid?: string; leaguePoints?: number }[]>(
+          const got = await get<Entry[]>(
             `${platformHost(s.platform)}/lol/league/v4/entries/RANKED_SOLO_5x5/DIAMOND/I?page=${page}`,
           );
           list.push(...(got ?? []));
           if ((got?.length ?? 0) < 205) break; // the last page
         }
       } else {
-        const league = await get<{ entries?: { puuid?: string; leaguePoints?: number }[] }>(
+        const league = await get<{ entries?: Entry[] }>(
           `${platformHost(s.platform)}/lol/league/v4/${LEAGUES[rank]}/by-queue/RANKED_SOLO_5x5`,
         );
         list = league?.entries ?? [];
       }
       const entries = list
-        .flatMap((e): Ranked[] => (e.puuid ? [[e.puuid, rank, e.leaguePoints ?? 0, seen.get(e.puuid) ?? 0]] : []))
+        .flatMap((e): Ranked[] => {
+          if (!e.puuid) return [];
+          const was = old.get(e.puuid), played = (e.wins ?? 0) + (e.losses ?? 0);
+          return [[e.puuid, rank, e.leaguePoints ?? 0, was?.[3] ?? 0, played, was?.[5] ?? played - NEW_GUESS, was?.[6] ?? 0]];
+        })
         .sort((a, b) => b[2] - a[2]);
       fresh.push(...(rank === 0 ? entries.slice(0, MAX_MASTERS) : entries));
     }
@@ -685,7 +701,7 @@ const bufferOf = (s: Server, patch: string) =>
   getOrAdd(s.buffer, patch, () => ({ champs: new Map<number, ChampData>(), summary: { cells: {}, totals: {} } as Summary }));
 
 /**
- * A server's progress as saved. If it would be too big for a row, the lowest Masters are let go (the ladder is sorted
+ * A server's progress as saved. If it would be too big for a row, Diamond players and then the lowest Masters are let go (the ladder is sorted
  * best first) until it fits: the next ladder refresh brings back as many as there's room for.
  */
 export function stateText(s: Saved, limit = MAX_STATE_BYTES): string {
@@ -713,6 +729,29 @@ function nextMatch(s: Server, now: number): Queued | undefined {
   let best: Queued | undefined;
   for (const x of s.queue) if ((x.after ?? 0) <= now && (!best || x.prio > best.prio)) best = x;
   return best;
+}
+
+/** The ladder by player id, built again only when the ladder was replaced. */
+function ladderIndex(s: Server): Map<string, Ranked> {
+  if (s.byPuuid?.of !== s.ladder) s.byPuuid = { of: s.ladder, map: new Map(s.ladder.map((p) => [p[0], p])) };
+  return s.byPuuid.map;
+}
+
+/** When the ladder a player of this rank came from was read. */
+function ladderTime(s: Server, rank: number): number {
+  return rank === DIAMOND ? s.diamondAt ?? 0 : rank === 0 ? s.masterAt : s.apexAt;
+}
+
+/** A ranked solo game just fetched: each ladder player in it whose game ended after their visit's ladder has one fewer missing. */
+function countSeen(s: Server, match: MatchDto) {
+  if (match.info?.queueId !== RANKED_SOLO) return;
+  const start = match.info.gameStartTimestamp ?? match.info.gameCreation ?? 0;
+  const end = start + (match.info.gameDuration ?? 0) * 1000;
+  const index = ladderIndex(s);
+  for (const id of match.metadata?.participants ?? []) {
+    const p = index.get(id);
+    if (p && end >= p[3]) p[6] = (p[6] ?? 0) + 1;
+  }
 }
 
 function markSeen(s: Server, id: string, now: number) {

@@ -3,7 +3,7 @@
 Scheduled sessions take the first unchecked item under **Queue**, one per run. Reorder or edit freely.
 
 ## Queue
-- [ ] **Check Diamond after deploy.** A day in: Diamond games per server, new games per Diamond vs Master visit, Master+ games per hour before and after, largest `champ_packed` row; tune `DIAMOND_EVERY` from that.
+- [ ] **Check the new visit rule after deploy.** A day in: share of visits that find nothing (was ~72%), games per hour per server, Diamond's share of games, largest `champ_packed` row; add a rank weight if Diamond crowds out Master+.
 - [x] **Prioritize timelines by need.** Spend them on matches whose champions have the least item-order data, and go above `TIMELINE_SHARE` when a region has calls left over. New matches still come first. (Branch: `todo/timeline-priority`)
 - [ ] **Merge the finished scheduled work.** `todo/role-rankings` holds three finished items stacked on each other: game counts in builds (34b39f6), the full matchup list (4c9ff68, superseded on 2026-12-19 by the matchup list on `todo/text-colors`: keep that one) and role rankings (8ea696e). None of it is on `main` or `todo/text-colors` yet. Merge it, run the checks, look at it in the preview, then tick the three items below.
 - [ ] **Show sample sizes in builds.** Win rates from under 20 games are already outlined and grey; also show game counts without hovering on item tree branches, tree pairs and skill orders. (Branch: `todo/build-samples`)

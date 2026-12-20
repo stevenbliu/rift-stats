@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CrawlEngine, stateText } from "../src/crawler";
+import { CrawlEngine, missingGames, stateText } from "../src/crawler";
 import { handleApi } from "../src/api";
 import { Converter } from "../src/convert";
 import type { Env } from "../src/env";
@@ -12,7 +12,7 @@ import { d1 } from "./d1";
 
 // ---- fake Riot data ----
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
-function match(id: string, opts: { queueId?: number; champOffset?: number } = {}): MatchDto {
+function match(id: string, opts: { queueId?: number; champOffset?: number; at?: number } = {}): MatchDto {
   const parts: ParticipantDto[] = Array.from({ length: 10 }, (_, i) => ({
     puuid: `x${i}`, championId: 100 + i + (opts.champOffset ?? 0), teamId: i < 5 ? 100 : 200,
     teamPosition: ROLES[i % 5], win: i < 5, kills: 1, deaths: 1, assists: 1, totalMinionsKilled: 100,
@@ -22,18 +22,20 @@ function match(id: string, opts: { queueId?: number; champOffset?: number } = {}
   }));
   return {
     metadata: { matchId: id, participants: parts.map((p) => p.puuid) },
-    info: { queueId: opts.queueId ?? 420, gameVersion: "16.22.1.1", gameDuration: 1700, participants: parts, teams: [{ teamId: 100, bans: [{ championId: 7 }] }] },
+    info: { queueId: opts.queueId ?? 420, gameVersion: "16.22.1.1", gameCreation: opts.at, gameDuration: 1700, participants: parts, teams: [{ teamId: 100, bans: [{ championId: 7 }] }] },
   };
 }
 
 let calls: string[] = [];
+let played: Record<string, number> = {}; // ranked games each ladder player has played, as the ladder says
+const entry = (puuid: string, leaguePoints: number) => ({ puuid, leaguePoints, wins: played[puuid] ?? 0, losses: 0 });
 function fakeRiot(url: string): Response {
   calls.push(url);
   const u = new URL(url);
   const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
-  if (u.pathname.includes("/challengerleagues/")) return json({ entries: [{ puuid: "c2", leaguePoints: 900 }, { puuid: "c1", leaguePoints: 1500 }] });
-  if (u.pathname.includes("/grandmasterleagues/")) return json({ entries: [{ puuid: "g1", leaguePoints: 700 }] });
-  if (u.pathname.includes("/masterleagues/")) return json({ entries: [{ puuid: "m1", leaguePoints: 50 }] });
+  if (u.pathname.includes("/challengerleagues/")) return json({ entries: [entry("c2", 900), entry("c1", 1500)] });
+  if (u.pathname.includes("/grandmasterleagues/")) return json({ entries: [entry("g1", 700)] });
+  if (u.pathname.includes("/masterleagues/")) return json({ entries: [entry("m1", 50)] });
   if (u.pathname.endsWith("/ids")) return json(["NA1_1", "NA1_2", "NA1_3", "NA1_0"]);
   const m = u.pathname.match(/\/matches\/(NA1_\w+)$/);
   if (m) return json(m[1] === "NA1_0" ? match(m[1], { queueId: 450 }) : match(m[1], { champOffset: Number(m[1].slice(4)) }));
@@ -51,6 +53,7 @@ beforeEach(() => {
     CRAWLER: {} as Env["CRAWLER"], FLUSH_MINUTES: "30",
   };
   calls = [];
+  played = {};
   vi.stubGlobal("fetch", async (url: string) => fakeRiot(url));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -103,12 +106,40 @@ describe("crawler", () => {
     expect(q("SELECT matches FROM summaries")).toEqual([{ matches: 3 }]);
   });
 
-  it("gives every 4th ladder visit to a Diamond I player", async () => {
-    vi.stubGlobal("fetch", async (url: string) => (url.includes("/DIAMOND/I?page=1") ? (calls.push(url), new Response(JSON.stringify([{ puuid: "d1", leaguePoints: 80 }]))) : fakeRiot(url)));
-    await new CrawlEngine(env).tick(T);
-    expect(visited()).toEqual(["c1", "c2", "g1", "d1", "m1"]);
+  it("visits whoever has played the most games we don't have, Diamond I players included", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (url.includes("/DIAMOND/I?page=1") ? (calls.push(url), new Response(JSON.stringify([entry("d1", 80)]))) : idle(url)));
+    const e = new CrawlEngine(env);
+    await e.tick(T);
+    expect(visited()).toEqual(["c1", "c2", "g1", "m1", "d1"]); // never visited: a few games each, ties by rank
     expect(calls.filter((c) => c.includes("/DIAMOND/"))).toHaveLength(1); // a short page is the last one
-    expect(state().ladder.at(-1)).toEqual(["d1", -1, 80, T]);
+    expect(state().ladder.at(-1)).toEqual(["d1", -1, 80, T, 0, 0, 0]); // asOf is when its ladder was read
+    expect((await e.tick(T + TICK)).calls).toBe(0); // nobody has played since: no calls
+    played = { d1: 5, c1: 1 };
+    await e.tick(T + 2 * HOUR); // the ladders are read again every hour
+    expect(visited().slice(5)).toEqual(["d1", "c1"]);
+    expect(missingGames(["x", 0, 0, 0, 10, 7, 1])).toBe(2); // 3 played since the visit, 1 already saved
+    expect(missingGames(["x", 0, 0, 0, 10])).toBe(3); // never visited: a guess
+  });
+
+  it("skips a player whose new games came in through someone else", async () => {
+    let n = 0, together = false;
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      const ladder = (p: string) => new Response(JSON.stringify({ entries: [entry(p, 500)] }));
+      if (url.includes("/challengerleagues/")) return ladder("x0");
+      if (url.includes("/grandmasterleagues/")) return ladder("x1");
+      if (url.includes("/ids")) return new Response(JSON.stringify(together && !n ? [`NA1_${++n}`] : []));
+      const m = url.match(/\/matches\/(NA1_\d+)$/);
+      return m ? new Response(JSON.stringify(match(m[1], { at: T + 90 * MIN }))) : new Response("", { status: 404 });
+    });
+    const e = new CrawlEngine(env);
+    await e.tick(T);
+    expect(visited()).toEqual(["x0", "x1"]);
+    played = { x0: 1, x1: 1 }; // the same game, played together
+    together = true;
+    await e.tick(T + 2 * HOUR);
+    expect(visited().slice(2)).toEqual(["x0"]); // x1's game came with x0's visit
+    expect(state().ladder.map((p: any) => missingGames(p))).toEqual([0, 0]);
   });
 
   it("says what it's doing, without player ids", async () => {
@@ -117,7 +148,6 @@ describe("crawler", () => {
     await engine.tick(T);
     const p = engine.progress(T + 1000);
     expect(p).toMatchObject({ state: "running", latestPatch: "16.22", nextSaveAt: null }); // just saved, nothing new
-    expect(engine.progress(T + 13 * 3_600_000).servers[0].due).toBe(4); // everyone, once Master is due again
     expect(p.servers).toEqual([{ platform: "na1", ladder: 4, due: 0, queued: 0, waiting: expect.any(Number), unsaved: 0, savedAt: T, lastMatchAt: T }]);
     expect(p.regions[0]).toMatchObject({ name: "americas", calls: expect.any(Number), perWindow: expect.any(Number) });
     const kinds = p.events.map((e) => e.kind);
@@ -144,7 +174,7 @@ describe("crawler", () => {
     // Riot's ladder is x0, who always plays the same champion and wins.
     let n = 0;
     const riot = (perVisit: number) => async (url: string) => {
-      if (url.includes("leagues/")) return new Response(JSON.stringify({ entries: url.includes("challenger") ? [{ puuid: "x0", leaguePoints: 900 }] : [] }));
+      if (url.includes("leagues/")) return new Response(JSON.stringify({ entries: url.includes("challenger") ? [{ puuid: "x0", leaguePoints: 900, wins: n, losses: 0 }] : [] }));
       if (url.includes("/ids")) return new Response(JSON.stringify(Array.from({ length: perVisit }, () => `NA1_${++n}`)));
       const m = url.match(/\/matches\/(NA1_\d+)$/);
       return m ? new Response(JSON.stringify(match(m[1]))) : fakeRiot(url);
@@ -219,16 +249,17 @@ describe("crawler", () => {
     for (let i = 0; i < 4; i++) expect((await e.tick(T + i * TICK)).calls).toBeLessThanOrEqual(48);
   });
 
-  it("returns to Challengers soonest and skips those not due", async () => {
+  it("visits only players who have played since, most games first", async () => {
     vi.stubGlobal("fetch", async (url: string) => idle(url));
     const e = new CrawlEngine(env);
     await e.tick(T);
     expect(visited()).toEqual(["c1", "c2", "g1", "m1"]);
-    expect((await e.tick(T + TICK)).calls).toBe(0); // nobody due, nothing refetched
+    played = { m1: 2, c2: 1 };
+    await e.tick(T + 30 * MIN); // the ladder isn't read again yet
+    expect(visited()).toHaveLength(4);
     await e.tick(T + 2 * HOUR);
-    expect(visited().slice(4)).toEqual(["c1", "c2"]);
-    await e.tick(T + 4 * HOUR);
-    expect(visited().slice(6)).toEqual(["c1", "c2", "g1"]);
+    expect(visited().slice(4)).toEqual(["m1", "c2"]);
+    expect(e.progress(T + 2 * HOUR).servers[0].due).toBe(0);
   });
 
   it("follows the top 6,000 Masters", async () => {
@@ -259,6 +290,7 @@ describe("crawler", () => {
     vi.stubGlobal("fetch", async (url: string) => idle(url));
     const e = new CrawlEngine(env);
     await e.tick(T);
+    played = { c1: 1 };
     await e.tick(T + 5 * HOUR);
     const starts = calls.filter((c) => c.includes("/by-puuid/c1/")).map((c) => Number(new URL(c).searchParams.get("startTime")));
     expect(starts).toEqual([(T - 72 * HOUR) / 1000, (T - 2 * HOUR) / 1000]);
@@ -268,7 +300,7 @@ describe("crawler", () => {
     const queue = [["NA1_1", 0, 50], ["NA1_2", 2, 201500], ["NA1_3", 1, 100700]].map(([id, rank, prio]) => ({ id, rank, prio, tries: 0 }));
     sqlite.prepare("INSERT INTO crawl_state (platform, data, saved_at) VALUES ('na1', ?, ?)").run(JSON.stringify({ queue, apexAt: T, masterAt: T }), T);
     await new CrawlEngine(env).tick(T);
-    expect(calls.map((c) => c.split("/").pop()).filter((c) => c !== "timeline")).toEqual(["NA1_2", "NA1_3", "NA1_1"]);
+    expect(calls.filter((c) => /matches\/NA1_\d+$/.test(c)).map((c) => c.split("/").pop())).toEqual(["NA1_2", "NA1_3", "NA1_1"]);
   });
 
   it("covers several servers and keeps their stats apart", async () => {
@@ -286,7 +318,8 @@ describe("crawler", () => {
   it("never counts a match twice, even after a restart", async () => {
     await new CrawlEngine(env).tick(T);
     const again = new CrawlEngine(env); // fresh memory, same database
-    const r = await again.tick(T + 3 * HOUR); // Challengers due again, same match ids come back
+    played = { c1: 1 };
+    const r = await again.tick(T + 3 * HOUR); // c1 played again, but the same match ids come back
     expect(visited().filter((p) => p === "c1")).toHaveLength(2);
     expect(r).toMatchObject({ queued: 0, ingested: 0 });
     expect(summary().totals.CHALLENGER.matches).toBe(3);

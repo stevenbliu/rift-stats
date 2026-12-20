@@ -124,4 +124,5 @@ One line per finished queue item, newest first.
 - 2026-12-11: Builds: junglers' rows start with their most common pet (from starting items), marked "start".
 - 2026-12-19: Builds: support rows start with the support item's last step from end-of-game items, marked "quest" (timelines don't log it or World Atlas).
 - 2026-12-19: Champion page: Matchups lists every lane opponent (search, Most played/Best/Worst); Stats tab charts five stats over the game in 3-minute windows; Build tab wider with runes beside boots and item order, skills and starting items in one row.
-- 2026-12-19: Crawler visits Diamond I players (every 4th ladder visit, top 10 pages per server); rank filter adds Diamond+ and Diamond.
+- 2026-12-19: Crawler follows Diamond I too (rank filter adds Diamond+ and Diamond) and visits whoever has the most games we don't have, from hourly ladder game counts, instead of top down on a timer.
+- 2026-12-19: Layout: pinned header and footer with only the page area scrolling, pinned champion bar, home board fills the window, page scales with window width.
