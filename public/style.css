@@ -863,3 +863,31 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
   .b-side .maxes .key { min-width: 0; padding: 0 5px; }
   .b-side .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 38px 46px; gap: 8px; }
 }
+
+/* ---------- numbers with some character ----------
+   Figures use the condensed display face with even-width digits; win rate pills fill more the further they are from
+   50%; pick rates carry a thin share bar; column heads are small caps; card titles get a brand tick. Colors stay to the
+   rules: blue and red for winning and losing, lime only as a highlight, text in text colors. */
+.combo > b, .step .pg b, .kstats b, .hrow .val, .irow .val, .mrow .v, .maxes b, .stat .v, .rn small, .skc small, .node .pg b {
+  font-family: var(--display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+}
+.combo > b { font-size: 17px; font-weight: 700; }
+.step .pg b { font-size: 13px; font-weight: 700; }
+.kstats b { font-size: 14px; }
+.wrp { font-family: var(--display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; transition: transform 0.12s ease; }
+.wrp.win.s1 { background: color-mix(in srgb, var(--win-fill) 16%, transparent); }
+.wrp.win.s2 { background: color-mix(in srgb, var(--win-fill) 30%, transparent); }
+.wrp.win.s3 { background: var(--win-fill); color: #fff; }
+.wrp.loss.s1 { background: color-mix(in srgb, var(--loss-fill) 15%, transparent); }
+.wrp.loss.s2 { background: color-mix(in srgb, var(--loss-fill) 28%, transparent); }
+.wrp.loss.s3 { background: var(--loss-fill); color: #fff; }
+.combo > b.pk { padding-bottom: 5px; background: linear-gradient(var(--bar), var(--bar)) left bottom / calc(var(--p) * 100%) 3px no-repeat,
+  linear-gradient(var(--track), var(--track)) left bottom / 100% 3px no-repeat; }
+.colhead, .combo.colhead, .kstats.khead, .tree-head, .maxes .colhead { text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+.card > h2::before, .cardhead > h2::before { content: ""; display: inline-block; width: 4px; height: 0.8em; margin-right: 8px; border-radius: 2px; background: var(--accent); vertical-align: -0.02em; }
+.splash .headline .h span { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.splash .headline .h b { letter-spacing: -0.01em; }
+button.combo { transition: background 0.12s ease, box-shadow 0.12s ease; }
+button.combo:hover { box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
+button.combo:hover .wrp { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { button.combo:hover .wrp { transform: none; } }

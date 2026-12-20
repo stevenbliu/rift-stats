@@ -405,12 +405,14 @@ const MANY = 20; // games needed before a win rate is colored
 const sumGames = (rec) => Object.values(rec || {}).reduce((n, [g]) => n + g, 0);
 const byGames = (rec) => Object.entries(rec || {}).map(([k, [g, w]]) => ({ k, g, w })).sort((a, b) => b.g - a.g);
 /** Win rate, always in a pill, so it can't be mistaken for a pick rate. */
-const wrPill = (w, g) => `<span class="wrp ${g < MANY ? "few" : w / g >= 0.52 ? "win" : w / g <= 0.48 ? "loss" : ""}">${g ? pct(w / g, 0) : "–"}</span>`;
+/** Further from 50% is a stronger fill: s1 from 2 points, s2 from 4, s3 from 7. */
+const wrStrength = (wr) => { const d = Math.abs(wr - 0.5); return d >= 0.07 ? "s3" : d >= 0.04 ? "s2" : "s1"; };
+const wrPill = (w, g) => `<span class="wrp ${g < MANY ? "few" : w / g >= 0.52 ? `win ${wrStrength(w / g)}` : w / g <= 0.48 ? `loss ${wrStrength(w / g)}` : ""}">${g ? pct(w / g, 0) : "–"}</span>`;
 /** A pick rate. Rare is not never. */
 const share = (g, games) => (g && g / games < 0.005 ? "&lt;1%" : pct(g / games, 0));
 const common = (list, games) => list.filter((x, i) => i < 2 || x.g / games >= 0.01);
 const legend = () => `<div class="key-legend" role="note" aria-label="Legend">
-  <span><b>48%</b> Pick rate</span><span><span class="wrp win">54%</span><span class="wrp">50%</span><span class="wrp loss">46%</span> Win rate: good, even, poor</span>
+  <span><b>48%</b> Pick rate</span><span><span class="wrp win s3">58%</span><span class="wrp win s1">53%</span><span class="wrp">50%</span><span class="wrp loss s1">47%</span><span class="wrp loss s3">42%</span> Win rate: stronger color, further from even</span>
   <span><span class="wrp few">60%</span> Win rate from under ${MANY} games</span><span><i class="ring"></i> Most picked</span></div>`;
 
 /** The most common path as steps with their games and wins: the biggest first item, then the biggest after it, and so on. */
@@ -645,7 +647,7 @@ Damage to champions: ${int(sum("dmg") / min)} a minute` : ""}
   return `<div class="combos"><div class="combo colhead"><span>Runes, share of the row's games, and shards</span><span>Pick</span><span>Win</span><span>Start, then the most common item order, with components of the first two, and other popular first three items</span>${statHead}</div>${shown.map((x) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-expanded="${x.k === pick.open}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
         <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span>${shards}</span>
-        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>
+        <b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>
       ${x.k === pick.open ? `<div class="ctree" id="tree"><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${runeName(x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}`).join("")}</div>
     <p class="muted note"><span data-tip="Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Shards and starting items are the role's, the most common shard ringed. Stats, item order and boots count every game with that keystone; hover boots for when they're bought.">${num(games)} games with full rune pages <span class="qmark">?</span></span> · Choose a row for every item order after its keystone.
       ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
