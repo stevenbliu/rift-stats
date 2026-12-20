@@ -493,6 +493,33 @@ const SUPPORT_ITEMS = new Set([3869, 3870, 3871, 3876, 3877]);
 /** A game count in little space: 840, 1.2k, 12k. */
 const gameCount = (n) => `<span class="sr-only">, </span>${n < 1000 ? num(n) : n < 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : `${Math.round(n / 1000)}k`}<span class="sr-only"> games</span>`;
 
+/** Nested item tree from path prefixes for one keystone: each column is the next finished item. Opens under a chosen build row. */
+function itemTree(path, keystone) {
+  const WIDTH = [3, 2, 1, 1, 1, 1]; // branches shown after each step
+  const merged = {};
+  for (const [full, [g, w]] of Object.entries(path || {})) {
+    const [ks, key] = full.split("|");
+    if (keystone && Number(ks) !== keystone) continue;
+    const p = (merged[key] ??= [0, 0]);
+    p[0] += g; p[1] += w;
+  }
+  const kids = {};
+  for (const [key, [g, w]] of Object.entries(merged)) {
+    const cut = key.lastIndexOf(">");
+    (kids[cut < 0 ? "" : key.slice(0, cut)] ??= []).push({ key, id: key.slice(cut + 1), g, w });
+  }
+  for (const list of Object.values(kids)) list.sort((a, b) => b.g - a.g);
+  const total = (kids[""] || []).reduce((n, x) => n + x.g, 0);
+  if (!total) return `<p class="empty">No item orders recorded yet.</p>`;
+  const branch = (parent, parentGames, depth, main) => { // main: still on the most common path
+    const list = (kids[parent] || []).slice(0, WIDTH[depth]).filter((x, i) => i === 0 || x.g >= 2);
+    return list.length ? `<ul>${list.map((x, i) => `<li><div class="node ${main && i === 0 ? "first" : ""}" data-tip="${esc(dd.items[x.id]?.name || x.id)}\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win">
+      ${itemImg(x.id)}<span><span class="pg"><b>${share(x.g, parentGames)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</span></div>${depth < 5 ? branch(x.key, x.g, depth + 1, main && i === 0) : ""}</li>`).join("")}</ul>` : "";
+  };
+  return `<div class="scroll"><div class="tree-head">${[1, 2, 3, 4, 5, 6].map((n) => `<span>Item ${n}</span>`).join("")}</div><div class="tree">${branch("", total, 0, true)}</div></div>
+    <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary runes" : ""}. Each item shows how often it follows the one before it, its games, and its win rate.</p>`;
+}
+
 /** Which skill is taken at each level: the share of games per skill, most common one filled in. */
 function skillGrid(r) {
   const n = sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1)));
@@ -611,10 +638,11 @@ Damage to champions: ${int(sum("dmg") / min)} a minute` : ""}
   };
   const statHead = `<span class="kstats khead" data-tip="Per game, everyone with the keystone. ▲▼: 5% above or below the champion's average in the role"><span class="kgroup">Stats per game</span>${STATS.map(([label, what]) => `<span data-tip="${what}">${label}</span>`).join("")}</span>`;
   return `<div class="combos"><div class="combo colhead"><span>Runes, share of the row's games, and shards</span><span>Pick</span><span>Win</span><span>Start, then the most common item order, with components of the first two, and other popular first three items</span>${statHead}</div>${shown.map((x) => `
-      <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
+      <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-expanded="${x.k === pick.open}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
         <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span>${shards}</span>
-        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>`).join("")}</div>
-    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Shards and starting items are the role's, the most common shard ringed. Stats, item order and boots count every game with that keystone; hover boots for when they're bought. Choosing a row sets the build sent to the calculator.
+        <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>
+      ${x.k === pick.open ? `<div class="ctree" id="tree"><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${runeName(x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}`).join("")}</div>
+    <p class="muted note">${num(games)} games with full rune pages. Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Shards and starting items are the role's, the most common shard ringed. Stats, item order and boots count every game with that keystone; hover boots for when they're bought. Choose a row to see every item order after its keystone, and to send its build to the calculator.
       ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
 }
 
@@ -956,7 +984,8 @@ async function viewChampion(slug, params) {
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
     const { combo, more } = b.dataset;
-    if (combo) pick.combo = combo; else pick.all = more === "1";
+    // Choosing a row opens its full item tree under it; choosing it again closes it.
+    if (combo) { pick.open = pick.open === combo ? null : combo; pick.combo = combo; } else pick.all = more === "1";
     $("#combos").innerHTML = comboRows(r, pick);
     for (const [k, html] of Object.entries(details(r))) if (combo && $(`#${k}`)) $(`#${k}`).innerHTML = html;
     $(combo ? `button[data-combo="${combo}"]` : "button[data-more]")?.focus(); // the clicked button was drawn again

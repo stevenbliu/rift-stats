@@ -397,6 +397,9 @@ main#view { container-type: inline-size; }
 .dtype .body { padding: 6px 0 0; }
 .dtype .seg { margin-bottom: 8px; }
 .tree, .tree-head { min-width: 704px; padding: 4px 16px; }
+.ctree { margin: 2px 0 8px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 10px 10px; background: var(--panel-2); }
+.ctree h3 { display: flex; gap: 6px; align-items: center; margin: 0; padding: 10px 16px 0; font-size: 14px; }
+button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
 .tree-head { display: flex; padding-top: 8px; padding-bottom: 2px; color: var(--muted); font-size: 12px; }
 .tree-head span { width: 112px; }
 .tree ul { list-style: none; margin: 0; padding: 0; }

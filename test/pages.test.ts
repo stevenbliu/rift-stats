@@ -332,6 +332,9 @@ describe("champion page", () => {
     ok(page);
     expect($(page, 'button[data-combo="8102-8000"]').getAttribute("aria-pressed")).toBe("true");
     expect(rune("8102-8000", 8111).querySelector("small")!.textContent).toBe("100%");
+    expect(page.querySelectorAll("#tree .tree .node").length).toBeGreaterThan(0); // the chosen row's full item tree opens under it
+    $(page, 'button[data-combo="8102-8000"]').click();
+    expect(page.querySelectorAll("#tree").length).toBe(0); // and closes on a second click
   });
 
   it("keeps the same keystone with other secondary runes apart", async () => {
