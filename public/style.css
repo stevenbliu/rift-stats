@@ -323,6 +323,10 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .kstats b.down::after { content: " ▼"; font-size: 9px; color: var(--muted); }
 .pg { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
 .pg small { font-size: 11px; color: var(--muted); }
+.alts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12px; }
+.alts > .t { color: var(--muted); }
+.alt { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.alt b { margin-left: 2px; font-weight: 600; }
 .steps { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-start; }
 .step { display: grid; justify-items: center; gap: 2px; min-width: 52px; font-size: 13px; line-height: 1.25; }
 .step .icon { width: 34px; height: 34px; border-radius: 8px; }
@@ -351,7 +355,8 @@ main:has(#cbody) { max-width: 1720px; }
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: "runes runes" "items skill" "boots side"; }
 .b-runes { grid-area: runes; } .b-boots { grid-area: boots; } .b-items { grid-area: items; } .b-skill { grid-area: skill; } .b-side { grid-area: side; }
 /* The item order needs about 720px and the skill grid 530px before they scroll sideways. */
-@media (min-width: 1680px) {
+main#view { container-type: inline-size; }
+@container (min-width: 1680px) {
   .bgrid { grid-template-columns: minmax(720px, 1.4fr) minmax(530px, 1fr) minmax(300px, 0.7fr); grid-template-areas: "runes runes boots" "items skill side"; }
 }
 /* Matchups: every lane opponent in a scrolling list, game length and sides beside it. */
@@ -790,3 +795,28 @@ main:has(#cbody) { max-width: 1720px; }
 @media (max-width: 600px) { .iv-trow { grid-template-columns: minmax(0, 1fr) 56px 56px 36px; gap: 4px; } }
 .iv-conds button { display: inline-flex; align-items: center; gap: 6px; }
 .iv-conds .icon { width: 20px; height: 20px; }
+
+/* ---------- app shell (wide screens) ----------
+   The header and footer stay put and only the page area scrolls, so nothing generic scrolls away. --app-h is the
+   window height in CSS pixels after the page zoom (set in app.js), since vh doesn't follow zoom everywhere. */
+@media (min-width: 901px) {
+  html, body { height: var(--app-h, 100vh); overflow: clip; } /* clip, not hidden: focus() can't scroll it either */
+  main#view .splash { margin: 12px 0 0; border-radius: 16px; } /* full-bleed by 50vw would overflow the scrolling area */
+  body { display: flex; flex-direction: column; }
+  .top { position: relative; flex: none; }
+  #banner { flex: none; }
+  main#view { flex: 1 1 auto; min-height: 0; max-width: none; width: 100%; overflow: auto; overscroll-behavior: contain;
+    padding: 0 max(24px, calc((100% - 1720px) / 2)) 24px; scrollbar-gutter: stable; }
+  main#view:not(:has(#cbody)) { padding-inline: max(24px, calc((100% - 1320px) / 2)); }
+  footer { flex: none; max-width: none; width: 100%; padding: 6px 24px; border-top: 1px solid var(--line); font-size: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  footer:hover { white-space: normal; }
+  /* Champion pages: the section, role and filter bar stays at the top of the page area. */
+  main#view > .bar { position: sticky; top: 0; z-index: 6; margin: 0; padding: 10px 0; background: var(--bg); }
+  /* Home: shorter posters, and the stat board takes the rest of the height with its own scroll. */
+  main#view:has(> #tl) { display: flex; flex-direction: column; overflow: hidden; }
+  .picks .poster { aspect-ratio: auto; height: clamp(120px, calc(var(--app-h, 100vh) * 0.24), 280px); }
+  #tl { flex: 1 1 auto; min-height: 220px; display: flex; flex-direction: column; margin-bottom: 0; overflow: auto; }
+  #tl > .scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .vslist { max-height: calc(var(--app-h, 100vh) - 300px); }
+}

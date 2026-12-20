@@ -18,6 +18,22 @@ const MAX_PATCHES = 6;
 const $ = (sel, el = document) => el.querySelector(sel);
 const view = $("#view");
 
+/**
+ * Scale the whole page with the window on wide screens (1600px wide = 100%, from 80% to 135%), so layouts sized for
+ * one screen fill others without scrolling. --app-h is the window height in zoomed pixels, for the fixed app shell.
+ */
+const ZOOM_AT = 1600, ZOOM_MIN = 0.8, ZOOM_MAX = 1.35;
+let zoom = 1;
+function fitWindow() {
+  const root = document.documentElement;
+  if (!root?.style) return; // the test page has no root element
+  zoom = innerWidth > 900 ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, innerWidth / ZOOM_AT)) : 1;
+  root.style.zoom = zoom === 1 ? "" : String(zoom);
+  root.style.setProperty("--app-h", `${innerHeight / zoom}px`);
+}
+fitWindow();
+window.addEventListener?.("resize", fitWindow);
+
 // localStorage is a convenience only; every access may throw (private mode, blocked storage).
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -415,6 +431,24 @@ function mainPath(path, keystone) {
   }
 }
 
+/**
+ * The most common builds for a keystone, told apart by their first three finished items that aren't boots, in order.
+ * A game counts once, at the path node where its third such item was finished. games: all games that got that far.
+ */
+function topBuilds(path, keystone, n) {
+  const builds = {};
+  let games = 0;
+  for (const [full, [g, w]] of Object.entries(path || {})) {
+    const [ks, key] = full.split("|");
+    if (keystone && Number(ks) !== keystone) continue;
+    const ids = key.split(">"), core = ids.filter((id) => !dd.items[id]?.boots && !SUPPORT_ITEMS.has(Number(id)));
+    if (core.length !== 3 || core[2] !== ids.at(-1)) continue;
+    const b = (builds[core.join(">")] ??= { ids: core, g: 0, w: 0 });
+    b.g += g; b.w += w; games += g;
+  }
+  return { games, list: Object.values(builds).sort((a, b) => b.g - a.g).slice(0, n) };
+}
+
 /** The most common component order of an item finished first (1), second (2) or third (3). */
 function mainParts(r, nth, item) {
   const list = byGames(Object.fromEntries(Object.entries(r.cmp || {}).filter(([k]) => k.startsWith(`${nth}|${item}|`))));
@@ -566,13 +600,18 @@ function comboRows(r, pick) {
     const steps = mainPath(r.path, x.keystone).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="Plain boots in ${share(boots.plain.g, boots.n)} of games, at ${avgMin(boots.plain)} on average">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
     let nth = 0;
+    // Other popular builds with this keystone, by their first three items; the one the main order starts with is left out.
+    const core = steps.filter((st) => !dd.items[st.id]?.boots).slice(0, 3).map((st) => st.id).join(">");
+    const { games: built, list } = topBuilds(r.path, x.keystone, 4);
+    const alts = list.filter((b) => b.ids.join(">") !== core && b.g >= 2).slice(0, 3);
+    const altLine = alts.length ? `<span class="alts"><span class="t">Also</span>${alts.map((b) => `<span class="alt" data-tip="${esc(b.ids.map((id) => dd.items[id]?.name || id).join(" › "))}\n${share(b.g, built)} of ${num(built)} games with three items, ${num(b.g)} games">${b.ids.map((id) => itemImg(id, "icon xs")).join("")}<b>${share(b.g, built)}</b>${wrPill(b.w, b.g)}</span>`).join("")}</span>` : "";
     return `${steps.length ? pet : ""}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
       const isBoots = dd.items[s.id]?.boots;
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
       return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots && boots.done.g ? `\nFinished at ${avgMin(boots.done)} on average` : ""}">${itemImg(s.id)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
-    }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
+    }).join("")}${altLine}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
   /** Per-game numbers of everyone with the keystone, a column each, next to the role's own. */
   const avg = derive(r.m), support = r.role === "UTILITY";
@@ -602,7 +641,7 @@ Damage to champions: ${int(sum("dmg") / min)} a minute` : ""}
     }).join("")}</span>`;
   };
   const statHead = `<span class="kstats khead" data-tip="Per game, everyone with the keystone. ▲▼: 5% above or below the champion's average in the role"><span class="kgroup">Stats per game</span>${STATS.map(([label, what]) => `<span data-tip="${what}">${label}</span>`).join("")}</span>`;
-  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two</span>${statHead}</div>${shown.map((x) => `
+  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span>Most common item order, with components of the first two, and other popular first three items</span>${statHead}</div>${shown.map((x) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
         <span class="page"><span data-tip="${runeName(x.keystone)}">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map(small).join("")}</span><span>${x.page[1].map(small).join("")}</span></span><span class="shards">${shards}</span></span>
         <b data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>`).join("")}</div>
@@ -1290,8 +1329,10 @@ function showTip(el, x, y) {
   place(x, y);
 }
 function place(x, y) {
-  const { width, height } = tip.getBoundingClientRect();
-  tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, x - width / 2))}px`;
+  // The tip is fixed inside the zoomed page, so its left and top are in zoomed pixels; the pointer and boxes aren't.
+  const r = tip.getBoundingClientRect(), width = r.width / zoom, height = r.height / zoom;
+  x /= zoom; y /= zoom;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth / zoom - width - 8, x - width / 2))}px`;
   tip.style.top = `${y - height - 14 < 8 ? y + 20 : y - height - 14}px`;
 }
 document.addEventListener("pointermove", (e) => {
@@ -1318,6 +1359,7 @@ async function route() {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   document.title = "Rift Stats";
   window.scrollTo(0, 0);
+  view.scrollTop = 0; // on wide screens the page area scrolls, not the window
   tip.hidden = true;
   try {
     if (!parts.length) return await viewTierList();
