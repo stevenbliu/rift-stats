@@ -129,3 +129,4 @@ One line per finished queue item, newest first.
 - 2026-12-19: Builds: each rune row lists up to 3 other popular builds by their first three items.
 - 2026-12-20: Build tab: runes with their shares and slot choices, all shards with the chosen ringed, starting items and boots timing moved into the Builds rows; Runes, Item order, Boots and Starting items cards removed.
 - 2026-12-20: Builds: choosing a row opens its full item tree under it (click again to close).
+- 2026-12-20: Crawler keeps each server's ladder in its own `crawl_ladder` row (migration 0005), so Diamond I players are no longer trimmed from every save.

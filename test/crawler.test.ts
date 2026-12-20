@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CrawlEngine, missingGames, stateText } from "../src/crawler";
+import { CrawlEngine, ladderText, missingGames } from "../src/crawler";
 import { handleApi } from "../src/api";
 import { Converter } from "../src/convert";
 import type { Env } from "../src/env";
@@ -64,7 +64,10 @@ const TICK = 8_000;
 const HOUR = 60 * MIN;
 const q = (sql: string) => sqlite.prepare(sql).all() as any[];
 const meta = (key: string) => q(`SELECT value FROM meta WHERE key = '${key}'`)[0]?.value;
-const state = (p = "na1") => JSON.parse(q(`SELECT data FROM crawl_state WHERE platform = '${p}'`)[0].data);
+const state = (p = "na1") => ({
+  ...JSON.parse(q(`SELECT data FROM crawl_state WHERE platform = '${p}'`)[0].data),
+  ladder: JSON.parse(q(`SELECT data FROM crawl_ladder WHERE platform = '${p}'`)[0]?.data ?? "[]"),
+});
 const summary = (p = "na1") => JSON.parse(q(`SELECT data FROM summaries WHERE platform = '${p}'`)[0].data);
 /** One champion's saved numbers by role, for one server and rank. */
 const saved = async (champ: number, platform: string, tier: string, patch = "16.22") => {
@@ -271,19 +274,42 @@ describe("crawler", () => {
     expect(masters[0][2]).toBe(6499);
   });
 
-  it("lets the lowest Masters go when the saved state would be too big for a row", () => {
+  it("lets the lowest Masters go when the saved ladder would be too big for a row", () => {
     const puuid = (i: number) => `${i}`.padStart(78, "p");
     const ladder = [[puuid(0), 2, 900, 0], ...Array.from({ length: 2000 }, (_, i) => [puuid(i + 1), 0, 2000 - i, 0])] as any;
-    const s = { ladder, apexAt: 0, masterAt: 0, queue: [], seen: {}, clears: { patch: "", n: {} }, builds: { patch: "", n: {} } };
+    const s = { ladder };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const text = stateText(s, 100_000);
+    const text = ladderText(s, 100_000);
     expect(text.length).toBeLessThanOrEqual(100_000);
     expect(s.ladder.length).toBeGreaterThan(800); // only as many as needed went
-    expect(JSON.parse(text).ladder[0][1]).toBe(2); // the Challenger stays, the lowest Masters go
+    expect(JSON.parse(text)[0][1]).toBe(2); // the Challenger stays, the lowest Masters go
     expect(s.ladder.at(-1)[2]).toBe(2000 - (s.ladder.length - 2));
-    expect(stateText(s, 100_000)).toBe(text); // fits now: nothing more goes
-    expect(stateText({ ...s, ladder: [] }, 10)).toContain("ladder"); // nothing left to drop: saved as it is
+    expect(ladderText(s, 100_000)).toBe(text); // fits now: nothing more goes
+    expect(ladderText({ ladder: [] }, 1)).toBe("[]"); // nothing left to drop: saved as it is
     warn.mockRestore();
+  });
+
+  it("keeps a full ladder with Diamond I through a save and a restart", async () => {
+    // Real sizes: 78-character ids, game counts, about 9,000 players and a few days of match ids.
+    const puuid = (i: number) => `${i}`.padStart(78, "p");
+    const ladder = [
+      ...Array.from({ length: 1000 }, (_, i) => [puuid(i), 1, 900 - i, T, 400, 400, 0]),
+      ...Array.from({ length: 6000 }, (_, i) => [puuid(1000 + i), 0, 6000 - i, T, 300, 300, 0]),
+      ...Array.from({ length: 2050 }, (_, i) => [puuid(7000 + i), -1, 100, T, i ? 200 : 205, 200, 0]), // one has played since
+    ];
+    const seen = { [Math.floor(T / 86_400_000)]: Array.from({ length: 30_000 }, (_, i) => `NA1_${5_000_000_000 + i}`) };
+    sqlite.prepare("INSERT INTO crawl_state (platform, data) VALUES ('na1', ?)").run(JSON.stringify({ ladder, seen, apexAt: T, masterAt: T, diamondAt: T }));
+    vi.stubGlobal("fetch", async (url: string) => idle(url));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const e = new CrawlEngine(env);
+    await e.tick(T + 31 * MIN); // visits the one Diamond who played, then saves
+    warn.mockRestore();
+    expect(state().ladder.filter((p: any) => p[1] === -1)).toHaveLength(2050);
+    expect(state().ladder).toHaveLength(9050);
+    expect(q("SELECT length(data) AS n FROM crawl_state")[0].n).toBeLessThan(1_000_000); // the ladder isn't in it any more
+    const again = new CrawlEngine(env);
+    await again.tick(T + 40 * MIN); // a restart reads it back from crawl_ladder (ladders not due again yet)
+    expect(again.progress(T + 40 * MIN).servers[0].ladder).toBe(9050);
   });
 
   it("only asks for games since the last visit", async () => {

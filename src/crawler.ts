@@ -37,8 +37,8 @@ const FLUSH_RETRY_MS = 5 * 60_000;
 const MAX_MATCH_ATTEMPTS = 5; // give up on a match Riot keeps failing to return
 const MATCH_RETRY_MS = 5 * 60_000; // times the number of tries so far
 const MAX_FAILURES_PER_TICK = 3; // per region; more than this and Riot is probably having trouble
-const MAX_MASTERS = 6000; // per server, highest LP first (about 100 bytes each in crawl_state)
-const MAX_STATE_BYTES = 1_500_000; // a crawl_state row; D1 refuses values over 2 MB
+const MAX_MASTERS = 6000; // per server, highest LP first (about 120 bytes each in crawl_ladder)
+const MAX_LADDER_BYTES = 1_800_000; // a crawl_ladder row; D1 refuses values over 2 MB
 const CLEARS_PER_CHAMP = 300; // per server and patch; champions with enough don't need more timelines
 const BUILDS_PER_CHAMP = 300; // and as many again from experienced players
 const MAX_WAITING = 1000; // matches per server remembered for their timeline, about 2 KB each
@@ -274,7 +274,9 @@ export class CrawlEngine {
       .bind(platform)
       .first<{ data: string; saved_at: number; last_match_at: number | null }>();
     const records = await this.env.DB.prepare("SELECT data FROM player_records WHERE platform = ?").bind(platform).first<{ data: string }>();
+    const ladder = await this.env.DB.prepare("SELECT data FROM crawl_ladder WHERE platform = ?").bind(platform).first<{ data: string }>();
     const saved: Saved = { ladder: [], apexAt: 0, masterAt: 0, queue: [], seen: {}, clears: { patch: "", n: {} }, builds: { patch: "", n: {} }, ...JSON.parse(row?.data ?? "{}") };
+    if (ladder) saved.ladder = JSON.parse(ladder.data); // saves from before 2026-12-20 kept it in crawl_state
     return {
       ...saved, platform, region: PLATFORMS[platform].match,
       seenSet: new Set(Object.values(saved.seen).flat()),
@@ -336,6 +338,10 @@ export class CrawlEngine {
         delete s.seen[day];
       }
       const data = stateText(s);
+      stmts.push(
+        db.prepare("INSERT INTO crawl_ladder (platform, data) VALUES (?, ?) ON CONFLICT(platform) DO UPDATE SET data = excluded.data")
+          .bind(s.platform, ladderText(s)),
+      );
       stmts.push(
         db.prepare(
           `INSERT INTO crawl_state (platform, data, players, queued, saved_at, last_match_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -700,19 +706,24 @@ function getOrAdd<K, V>(map: Map<K, V>, key: K, make: () => V): V {
 const bufferOf = (s: Server, patch: string) =>
   getOrAdd(s.buffer, patch, () => ({ champs: new Map<number, ChampData>(), summary: { cells: {}, totals: {} } as Summary }));
 
+/** A server's progress as saved in crawl_state, without the ladder (crawl_ladder, see ladderText). */
+export function stateText(s: Saved): string {
+  const saved: Omit<Saved, "ladder"> = { apexAt: s.apexAt, masterAt: s.masterAt, diamondAt: s.diamondAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
+  return JSON.stringify(saved);
+}
+
 /**
- * A server's progress as saved. If it would be too big for a row, Diamond players and then the lowest Masters are let go (the ladder is sorted
- * best first) until it fits: the next ladder refresh brings back as many as there's room for.
+ * A server's ladder as saved in crawl_ladder. If it would be too big for a row, Diamond players and then the lowest Masters are
+ * let go (the ladder is sorted best first) until it fits: the next ladder refresh brings back as many as there's room for.
  */
-export function stateText(s: Saved, limit = MAX_STATE_BYTES): string {
+export function ladderText(s: Pick<Saved, "ladder">, limit = MAX_LADDER_BYTES): string {
   for (;;) {
-    const saved: Saved = { ladder: s.ladder, apexAt: s.apexAt, masterAt: s.masterAt, diamondAt: s.diamondAt, queue: s.queue, seen: s.seen, clears: s.clears, builds: s.builds };
-    const text = JSON.stringify(saved);
+    const text = JSON.stringify(s.ladder);
     const masters = s.ladder.filter((p) => p[1] <= 0).length; // Diamonds sort last, so they go first
     if (text.length <= limit || !masters) return text;
-    const over = Math.ceil((text.length - limit) / 90) + 50; // ladder entries are about 100 bytes
+    const over = Math.ceil((text.length - limit) / 110) + 50; // ladder entries are about 120 bytes
     s.ladder = s.ladder.slice(0, s.ladder.length - Math.min(masters, over));
-    console.warn(`crawl state too big: ${text.length} bytes; following ${s.ladder.length} players`);
+    console.warn(`crawl ladder too big: ${text.length} bytes; following ${s.ladder.length} players`);
   }
 }
 
