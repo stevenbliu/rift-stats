@@ -151,7 +151,7 @@ for (const patch of [latest, previous]) {
         own_jg: per(role === "JUNGLE" ? mins * 4.6 : 2), enemy_jg: per(role === "JUNGLE" ? 8 + rand() * 10 : 1), scuttles: per(role === "JUNGLE" ? 2 + rand() * 2 : 0.2),
       };
       // Builds, skill orders and runes: random walks weighted towards each champion's favourites.
-      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, bt = {}, mx = {}, lv = {};
+      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, bt = {}, mx = {}, lv = {}, tm = {}, tk = {};
       const add = (rec, k, win) => { const p = (rec[k] ??= [0, 0]); p[0]++; if (win) p[1]++; };
       const lean = (list) => list[Math.floor(rand() ** 2.2 * list.length)];
       for (let i = 0; i < Math.min(150, Math.ceil(games * 0.4)); i++) {
@@ -175,11 +175,17 @@ for (const patch of [latest, previous]) {
         for (const id of picks) {
           prefix.push(c.items.includes(id) ? c.items[(c.items.indexOf(id) + shift) % c.items.length] : id);
           add(path, `${primary[0]}|${prefix.join(">")}`, win);
+          const t = (tm[`${prefix.length}|${prefix[prefix.length - 1]}`] ??= [0, 0]);
+          t[0] += Math.round((boots.includes(prefix[prefix.length - 1]) ? 7.5 : 10) * 60 + (prefix.length - 1) * 390 + (rand() - 0.5) * 240); t[1]++;
           const done = prefix[prefix.length - 1], parts = [...(items[done].from ?? [])], n = prefix.filter((x) => !boots.includes(x)).length;
           if (rand() < 0.3) parts.reverse();
           if (rand() < 0.2) parts.pop();
           if (!boots.includes(done) && n <= 3) add(cmp, `${n}|${done}|${parts.join(">")}`, win);
         }
+        add(tk, "n", win);
+        add(tk, "0|3340", win);
+        const sw = rand();
+        add(tk, sw < (role === "UTILITY" || role === "JUNGLE" ? 0.85 : 0.35) ? `3364|${role === "UTILITY" ? 4 + 2 * Math.floor(rand() * 2) : 6 + 2 * Math.floor(rand() * 4)}` : sw < 0.75 ? `3363|${10 + 2 * Math.floor(rand() * 5)}` : "no", win);
         add(bt, `${primary[0]}|n`, win);
         if (rand() < 0.9) add(bt, `${primary[0]}|1|0|${2 + 2 * Math.floor(rand() * 3)}`, win);
         const at = prefix.findIndex((x) => boots.includes(x));
@@ -233,7 +239,7 @@ for (const patch of [latest, previous]) {
           rt[`${key}|${w * 3}`] = [Math.round(per * 3 * n * (key === "x" ? 1000 : 1)), n];
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt } };
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
       const all = `${c.key}|${role}|${rank}`;
       summary.ranked[all] = addArrays(summary.ranked[all] ?? [], rankedOf(role, { m }));

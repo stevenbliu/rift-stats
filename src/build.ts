@@ -28,13 +28,22 @@ export function itemInfo(data: Record<string, DDItem>): ItemInfo {
 
 export interface Build {
   path: number[]; // up to six finished items, in the order they were completed; boots count once
+  times: number[]; // seconds into the game each item of path was finished
   parts: { item: number; parts: number[] }[]; // the first three items that aren't boots, with the components held for each, in the order bought
   basicBoots: When | null; // plain boots, bought or from Magical Footwear
   boots: When | null; // finished boots
   start: number[]; // bought before 1:15
   levels: string; // "QWEQQR...", one letter per skill point, up to 18
+  trinket: Trinket;
   max: string | null; // "QEW": the order basic skills were maxed
 }
+
+/** The trinket held at the start, and the first other one taken and when (seconds), if any. */
+export interface Trinket { start: number | null; swap: number | null; at: number }
+
+/** Stealth Ward, Farsight Alteration, Oracle Lens, and Fiddlesticks' Scarecrow Effigy. Swapping is logged as a purchase. */
+const STEALTH_WARD = 3340, EFFIGY = 3330;
+export const TRINKETS = new Set([STEALTH_WARD, 3363, 3364, EFFIGY]);
 
 /** Minutes into the game, and how many items that aren't boots were finished by then. */
 export interface When { min: number; items: number }
@@ -67,13 +76,20 @@ export function buildOf(t: TimelineDto, id: number, items: ItemInfo): Build {
       levels += SKILLS[e.skillSlot - 1];
     }
   }
-  const path: number[] = [], parts: Build["parts"] = [];
+  const path: number[] = [], times: number[] = [], parts: Build["parts"] = [];
+  const trinket: Trinket = { start: null, swap: null, at: 0 };
   const held: number[] = []; // in the order bought
   let basicBoots: When | null = null, boots: When | null = null;
   for (const { item, sold, at } of bought) {
     if (sold) {
       const i = held.indexOf(item);
       if (i >= 0) held.splice(i, 1);
+      continue;
+    }
+    if (TRINKETS.has(item)) {
+      // The starting ward isn't always logged; Fiddlesticks' effigy replaces it on its own.
+      if (at <= START_MS) trinket.start = item;
+      else if (trinket.swap === null && item !== (trinket.start ?? STEALTH_WARD) && item !== EFFIGY) [trinket.swap, trinket.at] = [item, Math.round(at / 1000)];
       continue;
     }
     const when = { min: Math.floor(at / 60_000), items: path.filter((x) => !items.boots.has(x)).length };
@@ -88,10 +104,13 @@ export function buildOf(t: TimelineDto, id: number, items: ItemInfo): Build {
     } else if (parts.length < PARTS_OF) {
       parts.push({ item, parts: used });
     }
-    if (path.length < 6) path.push(item);
+    if (path.length < 6) {
+      path.push(item);
+      times.push(Math.round(at / 1000));
+    }
   }
   const start = bought.filter((b) => !b.sold && b.at <= START_MS).map((b) => b.item).sort((a, b) => a - b);
-  return { path, parts, basicBoots, boots, start, levels, max: maxOrder(levels) };
+  return { path, times, parts, basicBoots, boots, start, levels, trinket, max: maxOrder(levels) };
 }
 
 /** Take what an item is made from out of held, and return it in the order it was bought. */

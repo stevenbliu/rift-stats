@@ -510,6 +510,25 @@ function bootsOf(r, keystone) {
 const FOOTWEAR = 8304;
 const avgMin = (x) => (x.g ? `${Math.round(x.min / x.g)} min` : "–");
 
+/** When an item was finished as the nth item, on average (tm: [sum of seconds, games]); null without games. */
+const itemTime = (r, nth, id) => { const t = r.tm?.[`${nth}|${id}`]; return t?.[1] ? t[0] / t[1] : null; };
+/** An item icon with its average finish time on the game clock along its bottom edge. */
+const timedImg = (id, secs) => (secs == null ? itemImg(id) : `<span class="ic">${itemImg(id)}<i class="at">${mmss(secs)}</i></span>`);
+
+/** Trinkets: the first swap per trinket with its average minute, and games that never swapped. */
+function trinketsOf(r) {
+  const out = { n: 0, start: {}, swaps: {} };
+  for (const [key, [g, w]] of Object.entries(r.tk || {})) {
+    const [item, min] = key.split("|"); // "0|item" is the starting trinket
+    if (key === "n") out.n += g;
+    else if (key === "no") { const x = (out.swaps.no ??= { k: "no", g: 0, w: 0, min: 0 }); x.g += g; x.w += w; }
+    else if (item === "0") out.start[min] = (out.start[min] || 0) + g; // min holds the item here
+    else { const x = (out.swaps[item] ??= { k: item, g: 0, w: 0, min: 0 }); x.g += g; x.w += w; x.min += g * (Number(min) + 1); }
+  }
+  out.list = Object.values(out.swaps).sort((a, b) => b.g - a.g);
+  return out;
+}
+
 /** Boots in detail, for a tip: plain, finished by how many items came first, none. */
 function bootsTip(b) {
   if (!b.n) return "";
@@ -629,7 +648,7 @@ function comboRows(r, pick) {
   const start = starts.length ? `<span class="step start" data-tip="${esc(`Starting items, every game in the role:\n${starts.slice(0, 4).map((x) => `${x.k.split("-").map((id) => dd.items[id]?.name || id).join(" + ")}: ${share(x.g, startGames)}, ${pct(x.w / x.g, 0)} win`).join("\n")}`)}"><span class="made">${starts[0].k.split("-").map((id) => itemImg(id, "icon xs")).join("")}</span><span class="t">start ${share(starts[0].g, startGames)}</span></span>` : "";
   const pet = start + lead(r.it, r.games || 1, SUPPORT_ITEMS, "Support item finished by the end", "quest");
   const items = (x) => {
-    const steps = mainPath(r.path, x.keystone).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
+    const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="${esc(bootsTip(boots))}">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
     let nth = 0;
     // Other popular builds with this keystone, by their first three items; the one the main order starts with is left out.
@@ -641,7 +660,8 @@ function comboRows(r, pick) {
       const isBoots = dd.items[s.id]?.boots;
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
-      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${itemImg(s.id)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
+      const secs = itemTime(r, s.nth, s.id);
+      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
     }).join("")}${altLine}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
@@ -936,13 +956,28 @@ async function viewChampion(slug, params) {
       return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
     }).join("");
 
+    /** Summoner spells, and next to them the first trinket swap and when, the ward kept all game as its own row. */
+    const spellsCard = () => {
+      const mini = (title, list, games, cell, tip) => `<div class="mini"><div class="colhead"><span>${title}</span><span>Pick</span><span>Win</span></div>${common(list, games).slice(0, 3).map((x) =>
+        `<div data-tip="${esc(tip(x))}">${cell(x)}<b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>`;
+      const spells = byGames(r.sp), spellGames = sumGames(r.sp);
+      const t = trinketsOf(r), start = Object.entries(t.start).sort((a, b) => b[1] - a[1])[0]?.[0] || 3340;
+      const at = (x) => Math.round(x.min / x.g);
+      return `<div class="card"><h2>Spells and trinket</h2>${spellGames || t.n ? `<div class="duo">
+        ${spellGames ? mini("Spells", spells, spellGames, (x) => `<span class="icons">${x.k.split("-").map(spellImg).join("")}</span>`, (x) => `${num(x.g)} games`) : ""}
+        ${t.n ? mini("First swap", t.list, t.n, (x) => x.k === "no" ? `<span class="tk">${itemImg(start, "icon sm")}<small>kept</small></span>`
+          : `<span class="tk">${itemImg(x.k, "icon sm")}<small>${at(x)} min</small></span>`,
+          (x) => x.k === "no" ? `Kept ${dd.items[start]?.name || "the starting trinket"} all game\n${num(x.g)} games` : `${dd.items[x.k]?.name || x.k}, first taken at ${at(x)} min on average\n${num(x.g)} games`) : ""}
+      </div>` : `<p class="empty">Not enough games yet.</p>`}</div>`;
+    };
+
     details(r);
     $("#cbody").innerHTML = `
       <div data-panel="build" class="buildgrid">
         <div class="card"><div class="cardhead"><h2>Builds</h2>${legend()}</div><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
         <div class="stack b-side">
           <div class="card b-skill"><h2>Skill order</h2>${skillGrid(r)}</div>
-          <div class="card"><h2>Summoner spells</h2>${pickRows(byGames(r.sp).slice(0, 5), sumGames(r.sp) || 1, "Spells", (k) => `<span class="icons">${k.split("-").map(spellImg).join("")}</span>`, true)}</div>
+          ${spellsCard()}
         </div>
       </div>
 

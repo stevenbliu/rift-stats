@@ -81,7 +81,9 @@ export function readPacked(p: Packed, wanted: (platform: string, tier: string) =
 }
 
 /** Splits that would otherwise grow with every game, and how many entries each cell may hold on to. */
-const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20 };
+const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20, tm: 150 };
+/** Splits saved as [sum, games] rather than [games, wins]. */
+const SUMS = new Set(["tm"]);
 
 /**
  * Drop the rarest entries. An entry stays while it is among the most common in any one server and rank, among
@@ -106,7 +108,8 @@ export function trimPacked(p: Packed): Packed {
       for (const [key, flat] of Object.entries(rec)) {
         const depth = key.split(">").length;
         const games: number[] = [];
-        for (let i = 0; i < flat.length; i += 3) for (const l of listsOf[flat[i]]) games[l] = (games[l] ?? 0) + flat[i + 1];
+        const n = SUMS.has(split) ? 2 : 1;
+        for (let i = 0; i < flat.length; i += 3) for (const l of listsOf[flat[i]]) games[l] = (games[l] ?? 0) + flat[i + n];
         games.forEach((g, l) => byList[l].push({ key, games: g, depth }));
       }
       const kept = new Set<string>();

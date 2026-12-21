@@ -81,6 +81,13 @@ describe("buildOf", () => {
     expect(t([buy(1), buy(2), buy(3), buy(20), buy(25), buy(4)])[1]).toBeNull();
   });
 
+  it("times finished items and the first trinket swap", () => {
+    const b = build([buy(3340, 2_000), buy(1, 600_000), buy(3364, 400_000), buy(3363, 900_000), buy(2, 1_000_000)]);
+    expect([b.path, b.times]).toEqual([[1, 2], [600, 1000]]);
+    expect(b.trinket).toEqual({ start: 3340, swap: 3364, at: 400 });
+    expect(build([buy(3340, 300_000), buy(3330, 400_000)]).trinket.swap).toBeNull(); // a late-logged ward, then the effigy
+  });
+
   it("collects starting items and skill points", () => {
     const skill = (skillSlot: number, levelUpType = "NORMAL") => ({ type: "SKILL_LEVEL_UP", participantId: 1, skillSlot, levelUpType, timestamp: 1 });
     const b = build([buy(7, 9_000), buy(5, 8_000), buy(5, 90_000), skill(1), skill(3), skill(2, "EVOLVE"), skill(4)]);
@@ -102,13 +109,15 @@ describe("maxOrder", () => {
 describe("saved builds", () => {
   it("counts every prefix of a path", () => {
     const cell: Cell = { g: 1, w: 1, d: {} };
-    addBuild(cell, { path: [6, 1, 2], parts: [{ item: 1, parts: [] }, { item: 2, parts: [5, 4] }], basicBoots: { min: 3, items: 0 }, boots: { min: 9, items: 0 }, start: [5], levels: "QW", max: "QWE" }, 8010, true);
-    addBuild(cell, { path: [6, 2], parts: [{ item: 2, parts: [4, 5] }], basicBoots: null, boots: { min: 8, items: 0 }, start: [], levels: "Q", max: null }, 8010, false);
-    addBuild(cell, { path: [], parts: [], basicBoots: null, boots: null, start: [], levels: "Q", max: null }, 8005, false);
+    addBuild(cell, { path: [6, 1, 2], times: [500, 700, 900], parts: [{ item: 1, parts: [] }, { item: 2, parts: [5, 4] }], basicBoots: { min: 3, items: 0 }, boots: { min: 9, items: 0 }, start: [5], levels: "QW", trinket: { start: 3340, swap: 3364, at: 430 }, max: "QWE" }, 8010, true);
+    addBuild(cell, { path: [6, 2], times: [480, 800], parts: [{ item: 2, parts: [4, 5] }], basicBoots: null, boots: { min: 8, items: 0 }, start: [], levels: "Q", trinket: { start: null, swap: null, at: 0 }, max: null }, 8010, false);
+    addBuild(cell, { path: [], times: [], parts: [], basicBoots: null, boots: null, start: [], levels: "Q", trinket: { start: null, swap: null, at: 0 }, max: null }, 8005, false);
     expect(cell.d.path).toEqual({ "8010|6": [2, 1], "8010|6>1": [1, 1], "8010|6>1>2": [1, 1], "8010|6>2": [1, 0] });
     expect(cell.d.cmp).toEqual({ "1|1|": [1, 1], "2|2|5>4": [1, 1], "1|2|4>5": [1, 0] });
     expect(cell.d.bt).toEqual({ "8010|n": [2, 1], "8010|1|0|2": [1, 1], "8010|2|0|8": [2, 1], "8005|n": [1, 0], "8005|no": [1, 0] });
     expect(cell.d.lv).toEqual({ "1Q": [3, 1], "2W": [1, 1] });
     expect(cell.d.mx).toEqual({ QWE: [1, 1] });
+    expect(cell.d.tm).toEqual({ "1|6": [980, 2], "2|1": [700, 1], "3|2": [900, 1], "2|2": [800, 1] });
+    expect(cell.d.tk).toEqual({ n: [3, 1], "0|3340": [1, 1], "3364|6": [1, 1], no: [2, 0] });
   });
 });

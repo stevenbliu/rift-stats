@@ -136,3 +136,4 @@ One line per finished queue item, newest first.
 - 2026-12-21: Checked the visit rule live (no empty visits in a sample, ~18 matches a visit; Diamond still 0 games, queued). Checked phone width and light mode (champion Build tab, player page); max orders kept to one line.
 - 2026-12-21: Merged role rankings from `todo/role-rankings` (jungle, CS at 10, mitigation, healing, crowd control); its matchup list and build game counts were already superseded on this branch.
 - 2026-12-21: Players filter defaults to 10+ games on the champion; max orders show their games.
+- 2026-12-21: Item finish times (badge on each item in a build row) and first trinket swap (Spells and trinket card) are tracked from timelines.

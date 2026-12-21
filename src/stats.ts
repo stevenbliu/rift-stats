@@ -240,12 +240,14 @@ export type Pair = [games: number, wins: number];
  *  bt boots per keystone: "ks|1|items|minute" plain, "ks|2|items|minute" finished (items = other items done by then, minutes in steps of 2),
  *  "ks|no" no finished boots by the end, "ks|n" games,
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
+ *  tm when each finished item of path was done, as "nth|item": [sum of seconds, games].
+ *  tk trinkets: "n" games, "0|item" the starting one, "item|minute" the first swap (minutes in steps of 2, up to 40), "no" none.
  *  lm when a jungler reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
  *  gm a jungler's gold earned by each whole minute, as minute: [sum of gold, games], see goldTimes in clear.ts.
  *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts.
  *  rt what a player gained in each 3-minute window, as "key|start minute": [sum, games], see rateWindows in clear.ts. */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc", "rt"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc", "rt", "tm", "tk"] as const;
 /**
  * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
  * rank keeps its own, and games from before it was recorded simply aren't in it.
@@ -382,6 +384,15 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
   boots("n");
   if (b.basicBoots) boots(`1|${at(b.basicBoots)}`);
   boots(b.boots ? `2|${at(b.boots)}` : "no");
+  b.times.forEach((secs, i) => {
+    const cur = ((d.tm ??= {})[`${i + 1}|${b.path[i]}`] ??= [0, 0]);
+    cur[0] += secs;
+    cur[1] += 1;
+  });
+  const tk = (key: string) => bump((d.tk ??= {}), key, win);
+  tk("n");
+  if (b.trinket.start) tk(`0|${b.trinket.start}`);
+  tk(b.trinket.swap ? `${b.trinket.swap}|${Math.min(40, Math.floor(b.trinket.at / 60) - (Math.floor(b.trinket.at / 60) % 2))}` : "no");
   if (b.max) bump((d.mx ??= {}), b.max, win);
   [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
 }
