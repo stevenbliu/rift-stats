@@ -16,6 +16,7 @@ function playersParts(v) {
   const games = m ? Number(m[1]) : 0, wins = !m || m[2] === undefined ? 0 : m[2] === "" ? 55 : Number(m[2]);
   return PLAYER_GAMES.includes(games) && PLAYER_WINS.includes(wins) ? [games, wins] : [0, 0];
 }
+const DEFAULT_PLAYERS = "g10";
 /** Win rate needs games to go on, so a win rate with "any games" means 5+. */
 const playersValue = (games, wins) => (!games && !wins ? "all" : `g${games || 5}${wins ? `w${wins}` : ""}`);
 const playersLabel = (v) => {
@@ -54,7 +55,8 @@ const store = {
 const state = {
   tier: TIER_GROUPS.some(([k]) => k === store.get("tier")) ? store.get("tier") : "master_plus",
   server: store.get("server") || "all",
-  players: playersValue(...playersParts(store.get("players"))),
+  // 10+ games on the champion unless chosen otherwise (decided 2026-12-21: builds from players who know the champion).
+  players: store.get("players") == null ? DEFAULT_PLAYERS : playersValue(...playersParts(store.get("players"))),
   patches: [], // none = latest
   platform: store.get("platform") || "",
   role: "ALL",
@@ -566,7 +568,7 @@ function skillGrid(r) {
   const orders = byGames(r.mx).slice(0, 3), mxTotal = sumGames(r.mx);
   return `<div class="sk">${[levels.slice(0, 9), levels.slice(9)].map((row) => `<div class="skrow">${row.map(cell).join("")}</div>`).join("")}</div>
     ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games"><span class="seq">${[...x.k].map((y) => `<span class="key k${y}">${y}</span>`).join("›")}</span>
-      <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><b>${share(x.g, mxTotal)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}
+      <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span class="pg"><b>${share(x.g, mxTotal)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}
     <p class="muted note">Most common skill at each level, of ${num(n)} games; hover for the rest.</p>`;
 }
 

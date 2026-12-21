@@ -133,3 +133,6 @@ One line per finished queue item, newest first.
 - 2026-12-20: Build tab fits one screen on wide windows: page scales by width or height, ability icons in the header with text on click, compact skill order beside Builds with spells, top 3 build rows.
 - 2026-12-20: Numbers with more character: condensed figures, win rate pills that fill more the further from 50%, pick share bars, small-caps column heads, brand tick on card titles.
 - 2026-12-20: Players filter is two menus: 5/10/25/50/100+ games and 50/55/60%+ wins (finer stored groups, older groups still used where they fit). Build rows keep "Also" to two builds so the tab fits one screen.
+- 2026-12-21: Checked the visit rule live (no empty visits in a sample, ~18 matches a visit; Diamond still 0 games, queued). Checked phone width and light mode (champion Build tab, player page); max orders kept to one line.
+- 2026-12-21: Merged role rankings from `todo/role-rankings` (jungle, CS at 10, mitigation, healing, crowd control); its matchup list and build game counts were already superseded on this branch.
+- 2026-12-21: Players filter defaults to 10+ games on the champion; max orders show their games.

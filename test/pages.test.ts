@@ -102,7 +102,7 @@ beforeEach(() => {
   override = () => undefined;
 });
 
-async function open(hash: string, o: { layout?: string; width?: number } = {}) {
+async function open(hash: string, o: { layout?: string; width?: number; players?: string | null } = {}) {
   const page = new Page(INDEX, async (url) => {
     const mine = override(url);
     if (mine) return mine;
@@ -115,6 +115,8 @@ async function open(hash: string, o: { layout?: string; width?: number } = {}) {
   page.location.hash = hash;
   page.innerWidth = o.width ?? 1280;
   if (o.layout) page.storage.set("layout", o.layout);
+  if (o.players !== null) page.storage.set("players", o.players ?? "all"); // stored games mostly have no player group
+
   await page.run(APP);
   return page;
 }
@@ -313,6 +315,11 @@ describe("champion page", () => {
     expect(rank("Damage per minute")).toBe("#2 of 3");
     expect(rank("Objective damage")).toBeUndefined();
     expect(tile("Scuttles")).not.toContain("#");
+  });
+
+  it("shows players with 10+ games on the champion until another choice is made", async () => {
+    const page = await open("#/champion/LeeSin?role=JUNGLE", { players: null });
+    expect([$(page, "#pgames").value, $(page, "#pwins").value]).toEqual(["10", "0"]);
   });
 
   it("shows one section at a time, and keeps it in the link", async () => {

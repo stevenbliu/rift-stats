@@ -898,3 +898,7 @@ button.combo:hover .wrp { transform: scale(1.06); }
 /* Max orders on one line at any width. */
 .b-side .maxes .seq { flex-wrap: nowrap; gap: 3px; }
 .b-side .maxes .key { width: 22px; height: 22px; font-size: 12px; }
+/* Max orders: pick rate with its games, like item steps. */
+.b-side .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 70px 46px; }
+.b-side .maxes .pg { display: flex; gap: 4px; align-items: baseline; justify-content: flex-end; }
+.b-side .maxes .pg small { font-size: 10px; color: var(--muted); }
