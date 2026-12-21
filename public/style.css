@@ -895,3 +895,6 @@ button.combo:hover .wrp { transform: scale(1.06); }
   .buildgrid .alts { flex-wrap: nowrap; gap: 4px 10px; }
   .buildgrid .alt { white-space: nowrap; }
 }
+/* Max orders on one line at any width. */
+.b-side .maxes .seq { flex-wrap: nowrap; gap: 3px; }
+.b-side .maxes .key { width: 22px; height: 22px; font-size: 12px; }
