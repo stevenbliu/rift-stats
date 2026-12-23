@@ -279,7 +279,7 @@ describe("champion page", () => {
     const page = await open("#/champion/LeeSin?role=JUNGLE", { width });
     ok(page);
     expect(page.title).toBe("Lee Sin · Rift Stats");
-    expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order", "First clear times", "Fighting", "Damage"]));
+    expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order ?", "Over the game ?", "Spells and trinket", "First clear times", "Fighting", "Damage"]));
     expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
     for (const sel of ["button.combo .rn", "button.combo .shardgrid .sh.on", "button.combo .step.start", ".sk .skc", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
@@ -301,7 +301,7 @@ describe("champion page", () => {
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
     await store(db, { 64: { "JUNGLE|MASTER:1": full(120, true) }, 5: { "JUNGLE|MASTER:1": full(90, true, 5) }, 238: { "JUNGLE|MASTER:1": full(80, false, 9) } });
     const page = await open("#/champion/LeeSin?role=JUNGLE&tab=stats");
-    const rank = (label: string) => page.querySelectorAll(".mrow").find((x) => x.querySelector(".k")!.textContent.startsWith(label))!.querySelector(".rk")?.textContent;
+    const rank = (label: string) => page.querySelectorAll(".mrow").find((x) => x.querySelector(".k")!.textContent.startsWith(label))!.querySelector(".v small")?.textContent;
     const tile = (label: string) => page.querySelectorAll(".stat").find((x) => x.textContent.startsWith(label))!.textContent;
     ok(page);
     for (const label of ["Objective damage", "Mitigated", "Crowd control", "Ally heal", "CS at 10"]) expect([label, rank(label)]).toEqual([label, "#2 of 3"]); // between Zed and Xin Zhao

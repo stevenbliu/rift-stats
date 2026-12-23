@@ -124,6 +124,15 @@ const fix = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : "–");
 const int = (x) => (Number.isFinite(x) ? num(Math.round(x)) : "–");
 const perc = (x, d = 1) => (Number.isFinite(x) ? pct(x, d) : "–");
 const mmss = (s) => (Number.isFinite(s) ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "–");
+/** A signed number as text, without color (signed() colors by win and loss). */
+const plainSigned = (x, d = 0) => {
+  if (!Number.isFinite(x)) return "–";
+  const mag = d ? fix(Math.abs(x), d) : int(Math.abs(x));
+  return `${zeroish(mag) ? "±" : x >= 0 ? "+" : "−"}${mag}`;
+};
+/** True when a formatted number shows as zero ("0", "0.0", "0:00", "0%"). */
+const zeroish = (t) => !/[1-9]/.test(t);
+const stripTags = (h) => String(h).replace(/<[^>]*>/g, "");
 const signed = (x, d = 0) => (Number.isFinite(x) ? `<span class="${x >= 0 ? "win" : "loss"}">${x >= 0 ? "+" : "−"}${d ? fix(Math.abs(x), d) : int(Math.abs(x))}</span>` : "–");
 /** Seconds on the game clock, as the game shows them. */
 const clock = (s) => (Number.isFinite(s) ? mmss(Math.floor(s)) : "–");
@@ -529,6 +538,53 @@ function trinketsOf(r) {
   return out;
 }
 
+/**
+ * The chosen build on the game clock: its items at their average finish times (two lanes, so close ones don't cover
+ * each other; the tick under each is exact), plain boots, and below the axis when the trinket is first swapped,
+ * as the share of all the role's games in each 2-minute step.
+ */
+function buildTimeline(r, x) {
+  const steps = mainPath(r.path, x?.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id));
+  const marks = steps.map((s) => ({ id: s.id, secs: itemTime(r, s.nth, s.id), tip: `${dd.items[s.id]?.name || s.id}\nItem ${s.nth}, finished at ${mmss(itemTime(r, s.nth, s.id))} on average` }))
+    .filter((m) => m.secs != null);
+  const boots = bootsOf(r, x?.keystone);
+  if (boots.plain.g) marks.push({ id: 1001, secs: (boots.plain.min / boots.plain.g) * 60, tip: `Boots, bought at about ${avgMin(boots.plain)}`, small: true });
+  const t = trinketsOf(r);
+  const swaps = {}; // minute step -> { item: games }
+  for (const [key, [g]] of Object.entries(r.tk || {})) {
+    const [item, min] = key.split("|");
+    if (key === "n" || key === "no" || item === "0") continue;
+    (swaps[min] ??= {})[item] = (swaps[min]?.[item] || 0) + g;
+  }
+  if (!marks.length && !t.n) return `<p class="empty">No item times recorded yet.</p>`;
+  const end = Math.max(30, Math.min(45, Math.ceil(Math.max(0, ...marks.map((m) => m.secs)) / 60 / 5) * 5 + 2));
+  const at = (min) => (Math.min(min, end) / end) * 100;
+  marks.sort((a, b) => a.secs - b.secs);
+  const lanes = [-Infinity, -Infinity], GAP = 9; // % of the width an icon needs
+  for (const m of marks) {
+    const p = at(m.secs / 60), lane = lanes.findIndex((last) => p - last >= GAP);
+    m.lane = lane < 0 ? (lanes[0] <= lanes[1] ? 0 : 1) : lane;
+    lanes[m.lane] = p;
+  }
+  const top = Math.max(0.01, ...Object.values(swaps).map((by) => Object.values(by).reduce((n, g) => n + g, 0) / (t.n || 1)));
+  const TRINKET_SHADE = { 3364: "a", 3363: "b" };
+  const ticks = [];
+  for (let m = 0; m <= end; m += 5) ticks.push(m);
+  const bars = Object.entries(swaps).map(([min, by]) => {
+    const total = Object.values(by).reduce((n, g) => n + g, 0);
+    const parts = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    const tip = `${min}–${Number(min) + 2} min, first swap:\n${parts.map(([id, g]) => `${dd.items[id]?.name || id}: ${share(g, t.n)} of games`).join("\n")}`;
+    return `<span class="tb" style="left:${at(Number(min))}%;width:${at(2)}%;height:${(total / t.n / top) * 100}%" data-tip="${esc(tip)}">${parts.map(([id, g]) => `<i class="${TRINKET_SHADE[id] || "c"}" style="flex:${g}"></i>`).join("")}</span>`;
+  }).join("");
+  const kinds = [...new Set(Object.values(swaps).flatMap((by) => Object.keys(by)))].sort((a, b) => (TRINKET_SHADE[a] || "c").localeCompare(TRINKET_SHADE[b] || "c"));
+  return `<div class="btl" style="--n:${marks.length}">
+      <div class="lanes${marks.some((m) => m.lane === 1) ? "" : " one"}">${marks.map((m) => `<span class="mk l${m.lane}${m.small ? " small" : ""}" style="left:${at(m.secs / 60)}%" data-tip="${esc(m.tip)}">${itemImg(m.id, "icon")}</span>`).join("")}</div>
+      <div class="axis">${marks.map((m) => `<u style="left:${at(m.secs / 60)}%"></u>`).join("")}${ticks.map((m) => `<small style="left:${at(m)}%">${m}</small>`).join("")}</div>
+      ${t.n ? `<div class="tswap">${bars}</div>
+      <div class="tkey" data-tip="Below the line: first trinket swaps">${kinds.map((id) => `<span><i class="${TRINKET_SHADE[id] || "c"}"></i>${esc((dd.items[id]?.name || String(id)).split(" ")[0])}</span>`).join("")}</div>` : ""}
+    </div>`;
+}
+
 /** Boots in detail, for a tip: plain, finished by how many items came first, none. */
 function bootsTip(b) {
   if (!b.n) return "";
@@ -584,11 +640,11 @@ function skillGrid(r) {
     const tip = `Level ${l}\n${[..."QWER"].filter((x) => at(l, x)).map((x) => `${x}: ${pct(at(l, x) / seen, 0)}`).join("\n")}`;
     return `<span class="skc k${best}" data-tip="${tip}"><i>${l}</i><b>${best}</b><small>${pct(at(l, best) / seen, 0).replace("%", "")}</small></span>`;
   };
-  const orders = byGames(r.mx).slice(0, 3), mxTotal = sumGames(r.mx);
+  const orders = byGames(r.mx).slice(0, 2), mxTotal = sumGames(r.mx);
   return `<div class="sk">${[levels.slice(0, 9), levels.slice(9)].map((row) => `<div class="skrow">${row.map(cell).join("")}</div>`).join("")}</div>
     ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games"><span class="seq">${[...x.k].map((y) => `<span class="key k${y}">${y}</span>`).join("›")}</span>
       <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span class="pg"><b>${share(x.g, mxTotal)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}
-    <p class="muted note">Most common skill at each level, of ${num(n)} games; hover for the rest.</p>`;
+`;
 }
 
 const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
@@ -661,7 +717,7 @@ function comboRows(r, pick) {
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
       const secs = itemTime(r, s.nth, s.id);
-      return `<span class="step" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
+      return `<span class="step it" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
     }).join("")}${altLine}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
@@ -693,7 +749,7 @@ Damage to champions: ${int(sum("dmg") / min)} a minute` : ""}
     }).join("")}</span>`;
   };
   const statHead = `<span class="kstats khead" data-tip="Per game, everyone with the keystone. ▲▼: 5% above or below the champion's average in the role"><span class="kgroup">Stats per game</span>${STATS.map(([label, what]) => `<span data-tip="${what}">${label}</span>`).join("")}</span>`;
-  return `<div class="combos"><div class="combo colhead"><span>Runes, share of the row's games, and shards</span><span>Pick</span><span>Win</span><span>Start, then the most common item order, with components of the first two, and other popular first three items</span>${statHead}</div>${shown.map((x) => `
+  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span data-tip="Starting items, then the most common item order: how often each item follows the one before, its games and win rate, the average finish time on its icon, and the components of the first two. Also: other popular first three items.">Item order <span class="qmark">?</span></span>${statHead}</div>${shown.map((x) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-expanded="${x.k === pick.open}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
         <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span>${shards}</span>
         <b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>
@@ -869,7 +925,7 @@ async function viewChampion(slug, params) {
   const details = (r) => {
     const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
     rememberBuild(c, r, x);
-    return {};
+    return { btl: buildTimeline(r, x) };
   };
   const draw = () => {
     const roles = data.roles;
@@ -900,25 +956,42 @@ async function viewChampion(slug, params) {
       ${head(`${pct(r.wins / r.games)}<span class="ci">±${(margin(r.wins, r.games) * 100).toFixed(1)}</span>`, "Win rate")}
       ${head(pct(r.games / total), "Pick rate")}${head(perc(ratio(data.bans, data.banMatches)), "Ban rate")}${head(num(r.games), "Games")}`;
 
-    /** Where this champion's number falls among everyone graded in the role. */
+    /** Where this champion's number falls among everyone graded in the role, and the role's average weighted by games. */
     const place = (key) => {
-      const vals = graded.map((x) => x[key]).filter(Number.isFinite);
+      const pts = graded.filter((x) => Number.isFinite(x[key])), vals = pts.map((x) => x[key]);
       const lo = Math.min(...vals), hi = Math.max(...vals), v = RANKED.includes(key) ? self?.[key] : d[key];
       const placed = self && vals.length >= 3 && hi !== lo && Number.isFinite(v);
-      return { placed, rank: placed ? vals.filter((x) => x > v).length + 1 : 0, vals, lo, hi, v };
+      const weight = pts.reduce((n, x) => n + (x.games || 1), 0);
+      const avg = weight ? pts.reduce((n, x) => n + x[key] * (x.games || 1), 0) / weight : NaN;
+      return { placed, rank: placed ? vals.filter((x) => x > v).length + 1 : 0, vals, lo, hi, v, avg };
     };
     /** A tile that also says where its number falls. */
     const rankTile = (label, value, key, sub) => {
       const { placed, rank, vals } = place(key);
       return statTile(label, value, [sub, placed && `#${rank} of ${vals.length}`].filter(Boolean).join(" · "));
     };
-    /** One number: its name, where it falls, and its value. */
-    const metric = (label, value, key, sub = "") => {
-      const { placed, rank, vals, lo, hi, v } = place(key);
-      return `<div class="mrow" ${placed ? `data-tip="Lowest ${roleName.toLowerCase()} pick to highest. ${esc(c.name)} is number ${rank} of ${vals.length}, from the highest."` : ""}>
-        <span class="k">${label}${sub ? `<small>${sub}</small>` : ""}</span>
-        ${placed ? `<span class="line"><i style="left:${Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 100}%"></i></span><span class="rk">#${rank} of ${vals.length}</span>` : `<span></span><span></span>`}
-        <b class="v">${value}</b></div>`;
+    /** "Top 12%" from the highest, or "bottom 30%" for the lower half; a plain rank among fewer than 10. */
+    const standing = (rank, n) => (n < 10 ? `#${rank} of ${n}` : rank <= n / 2 ? `top ${Math.max(1, Math.round((rank / n) * 100))}%` : `bottom ${Math.max(1, Math.round(((n - rank + 1) / n) * 100))}%`);
+    /**
+     * One number, compared with the role: the difference from the role's average leads (as a share, in points for
+     * rates, or as is for numbers that can be negative), then its standing; the value itself sits under the name.
+     * The bar runs from the role's lowest to its highest, the tick is the average and the fill reaches the champion.
+     * Neutral on purpose: more is not always better (damage taken, game length).
+     */
+    const metric = (label, value, key, sub = "", how = {}) => {
+      const { placed, rank, vals, lo, hi, v, avg } = place(key);
+      const show = how.fmt || ((x) => x);
+      if (!placed || !Number.isFinite(avg)) return `<div class="mrow"><span class="k">${label}${sub ? `<small>${sub}</small>` : ""}</span><span></span><span class="v"><b>${value}</b></span></div>`;
+      const at = (x) => Math.max(0, Math.min(1, (x - lo) / (hi - lo))) * 100;
+      const diff = v - avg, kind = how.diff || (avg > 0 ? "rel" : "abs");
+      const mag = kind === "rel" ? `${Math.abs(Math.round((diff / avg) * 100))}%` : kind === "pts" ? `${fix(Math.abs(diff) * 100, 1)} pts` : stripTags(show(Math.abs(diff)));
+      const delta = `${zeroish(mag) ? "±" : diff >= 0 ? "+" : "−"}${mag}`.replace(" pts", `<span class="u">pts</span>`);
+      const [a, b] = [at(avg), at(v)].sort((x, y) => x - y);
+      const tip = `${c.name}: ${stripTags(value)}\n${roleName} average: ${stripTags(show(avg))}, weighted by games\nNumber ${rank} of ${vals.length} ${roleName.toLowerCase()} picks, from the highest\nThe bar runs from the lowest to the highest; the tick is the average.`;
+      return `<div class="mrow" data-tip="${esc(tip)}">
+        <span class="k">${label}<small><span class="raw">${value}</span><span class="avg"> · avg ${show(avg)}</span>${sub ? ` · ${sub}` : ""}</small></span>
+        <span class="line"><em style="left:${a}%;width:${b - a}%"></em><u style="left:${at(avg)}%"></u><i style="left:${at(v)}%"></i></span>
+        <span class="v"><b>${delta}</b><small>${standing(rank, vals.length)}</small></span></div>`;
     };
     const metrics = (title, rows) => `<div class="card"><h2>${title}</h2><div class="mlist">${rows.join("")}</div></div>`;
 
@@ -958,7 +1031,7 @@ async function viewChampion(slug, params) {
 
     /** Summoner spells, and next to them the first trinket swap and when, the ward kept all game as its own row. */
     const spellsCard = () => {
-      const mini = (title, list, games, cell, tip) => `<div class="mini"><div class="colhead"><span>${title}</span><span>Pick</span><span>Win</span></div>${common(list, games).slice(0, 3).map((x) =>
+      const mini = (title, list, games, cell, tip) => `<div class="mini"><div class="colhead"><span>${title}</span><span>Pick</span><span>Win</span></div>${common(list, games).slice(0, 2).map((x) =>
         `<div data-tip="${esc(tip(x))}">${cell(x)}<b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>`;
       const spells = byGames(r.sp), spellGames = sumGames(r.sp);
       const t = trinketsOf(r), start = Object.entries(t.start).sort((a, b) => b[1] - a[1])[0]?.[0] || 3340;
@@ -976,7 +1049,8 @@ async function viewChampion(slug, params) {
       <div data-panel="build" class="buildgrid">
         <div class="card"><div class="cardhead"><h2>Builds</h2>${legend()}</div><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
         <div class="stack b-side">
-          <div class="card b-skill"><h2>Skill order</h2>${skillGrid(r)}</div>
+          <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="The most common skill at each level, of ${num(sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1))))} games, with its share; hover a level for the rest.">?</span></h2>${skillGrid(r)}</div>
+          <div class="card b-time"><h2>Over the game <span class="qmark" data-tip="The chosen row's item order at each item's average finish time, on the game clock in minutes, and plain boots. Below the line: when the trinket is first swapped, as a share of every game in the role, in 2-minute steps.">?</span></h2><div id="btl">${buildTimeline(r, runeCombos(r).find((y) => y.k === pick.combo) || runeCombos(r)[0])}</div></div>
           ${spellsCard()}
         </div>
       </div>
@@ -1012,32 +1086,32 @@ async function viewChampion(slug, params) {
           <p class="muted note">Minutes on the axis. From ${num(rateWindows(r, "g")[0].n)} games with timelines; faded bars have under ${RATE_MIN_GAMES}. Late bars count only the games still going.</p></div>
         <div class="grid3">
           ${metrics("Fighting", [
-            metric("KDA", fix(d.kda, 2), "kda", `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`),
-            metric("Kill participation", perc(d.kp), "kp"),
-            metric("First blood", perc(d.fb), "fb", "kill or assist"),
-            metric("Damage taken per minute", int(d.tpm), "tpm"),
-            metric("Mitigated per minute", int(d.mpm), "mpm"),
-            metric("Crowd control per minute", `${fix(d.ccm)}s`, "ccm"),
-            metric("Ally heal + shield per minute", int(d.hpm), "hpm"),
+            metric("KDA", fix(d.kda, 2), "kda", `${fix(d.k)} / ${fix(d.d)} / ${fix(d.a)}`, { fmt: (x) => fix(x, 2) }),
+            metric("Kill participation", perc(d.kp), "kp", "", { diff: "pts", fmt: perc }),
+            metric("First blood", perc(d.fb), "fb", "kill or assist", { diff: "pts", fmt: perc }),
+            metric("Damage taken per minute", int(d.tpm), "tpm", "", { fmt: int }),
+            metric("Mitigated per minute", int(d.mpm), "mpm", "", { fmt: int }),
+            metric("Crowd control per minute", `${fix(d.ccm)}s`, "ccm", "", { fmt: (x) => `${fix(x)}s` }),
+            metric("Ally heal + shield per minute", int(d.hpm), "hpm", "", { fmt: int }),
           ])}
           ${metrics("Economy and vision", [
-            metric("Gold per minute", int(d.gpm), "gpm"),
-            metric("Gold vs lane opponent", signed(d.gd), "gd", "end of game"),
-            metric("CS per minute", fix(d.csm), "csm"),
-            metric("CS at 10 min", fix(d.cs10), "cs10", `${signed(d.diff10, 1)} vs opponent`),
-            metric("Vision per minute", fix(d.vpm, 2), "vpm"),
-            metric("Average game", mmss(d.len), "len"),
+            metric("Gold per minute", int(d.gpm), "gpm", "", { fmt: int }),
+            metric("Gold vs lane opponent", plainSigned(d.gd), "gd", "end of game", { diff: "abs", fmt: int }),
+            metric("CS per minute", fix(d.csm), "csm", "", { fmt: fix }),
+            metric("CS at 10 min", fix(d.cs10), "cs10", `${plainSigned(d.diff10, 1)} vs opponent`, { fmt: fix }),
+            metric("Vision per minute", fix(d.vpm, 2), "vpm", "", { fmt: (x) => fix(x, 2) }),
+            metric("Average game", mmss(d.len), "len", "", { diff: "abs", fmt: mmss }),
           ])}
           ${metrics("Damage", [
-            metric("Damage per minute", int(d.dpm), "dpm", `${perc(d.share)} of team`),
-            metric("Damage per game", int(d.dpgame), "dpgame"),
-            metric("Damage per gold", fix(d.dpg, 2), "dpg"),
-            metric("Damage per death", int(d.dpd), "dpd"),
-            metric("Objective damage per minute", int(d.opm), "opm", `${int(d.bpm)} to buildings`),
+            metric("Damage per minute", int(d.dpm), "dpm", `${perc(d.share)} of team`, { fmt: int }),
+            metric("Damage per game", int(d.dpgame), "dpgame", "", { fmt: int }),
+            metric("Damage per gold", fix(d.dpg, 2), "dpg", "", { fmt: (x) => fix(x, 2) }),
+            metric("Damage per death", int(d.dpd), "dpd", "", { fmt: int }),
+            metric("Objective damage per minute", int(d.opm), "opm", `${int(d.bpm)} to buildings`, { fmt: int }),
             `<div class="dtype"><span class="k">Damage type</span>${damageBar(d)}</div>`,
           ])}
         </div>
-        ${self ? `<p class="muted note">Each line runs from the lowest to the highest ${roleName.toLowerCase()} pick; the dot is ${esc(c.name)}. #1 is the highest number, which isn't always best.${freshness()}</p>` : ""}
+        ${self ? `<p class="muted note">Each number is compared with the ${roleName.toLowerCase()} average, weighted by games: the difference first, then where ${esc(c.name)} stands among ${roleName.toLowerCase()} picks. The bar runs from the lowest to the highest, the tick is the average. Higher isn't always better.${freshness()}</p>` : ""}
       </div>`;
     drawVs = () => {
       $("#vs").innerHTML = matchups();

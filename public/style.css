@@ -62,7 +62,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 14px/1.45 "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
   overflow-x: clip;
 }
@@ -160,7 +160,8 @@ footer { max-width: 1320px; margin: 0 auto; padding: 24px 24px 48px; color: var(
 .poster .cap .nums strong { color: #fff; font-weight: 600; }
 
 /* ---------- cards and tables ---------- */
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+/* A faint lift at the top of each card, so titles sit on their own band. */
+.card { background: linear-gradient(180deg, var(--panel-2), var(--panel) 56px); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card > h2 { margin: 0; padding: 14px 16px 4px; font: 600 18px/1.2 var(--display); }
 .card > h2 .muted { font: 400 13px/1.2 system-ui, sans-serif; }
 .card .body { padding: 10px 16px 16px; }
@@ -332,12 +333,37 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 .step .icon { width: 34px; height: 34px; border-radius: 8px; }
 .step .icon.xs { width: 18px; height: 18px; border-radius: 4px; }
 .step .made { display: flex; gap: 2px; }
+/* Item order reads left to right: a small arrow between items. */
+.step.it { position: relative; }
+.step.it + .step.it::before { content: "›"; position: absolute; left: -12px; top: 8px; font: 700 16px/1 var(--display); color: var(--muted); opacity: 0.7; }
 /* An item's average finish time, on the game clock, across the bottom of its icon. */
 .ic { position: relative; display: block; line-height: 0; }
 .ic .at { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 1px 4px; border-radius: 6px;
   background: var(--panel); border: 1px solid var(--line); color: var(--text); font: 700 10px/1.2 var(--display, inherit);
   font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ic + .pg { margin-top: 4px; }
+/* The chosen build on the game clock: items in two lanes over a minute axis, trinket swaps as bars below it. */
+.btl { position: relative; padding: 0 16px 10px; }
+.btl .lanes { position: relative; height: 54px; }
+.btl .lanes.one { height: 30px; }
+.btl .mk { position: absolute; transform: translateX(-50%); line-height: 0; }
+.btl .mk.l0 { bottom: 0; }
+.btl .mk.l1 { bottom: 28px; }
+.btl .mk .icon { width: 26px; height: 26px; border-radius: 6px; box-shadow: 0 0 0 2px var(--panel); }
+.btl .mk.small .icon { width: 20px; height: 20px; opacity: 0.85; }
+.btl .axis { position: relative; height: 18px; border-top: 2px solid var(--line); margin-top: 3px; }
+.btl .axis u { position: absolute; top: -6px; width: 2px; height: 6px; margin-left: -1px; background: var(--muted); }
+.btl .axis small { position: absolute; top: 2px; transform: translateX(-50%); font: 600 11px/1 var(--display); color: var(--muted); }
+.btl .tswap { position: relative; height: 24px; }
+.btl .tb { position: absolute; top: 0; display: flex; flex-direction: column; min-height: 2px; border-radius: 0 0 3px 3px; overflow: hidden; }
+.btl .tb i { display: block; min-height: 1px; }
+.btl i.a { background: var(--bar); }
+.btl i.b { background: var(--muted); }
+.btl i.c { background: var(--track); }
+.btl .tkey { position: absolute; top: -24px; right: 16px; display: flex; gap: 8px; font-size: 11px; color: var(--text); }
+.btl .tkey span { display: inline-flex; align-items: center; gap: 4px; }
+.btl .tkey i { width: 9px; height: 9px; border-radius: 2px; }
+
 /* Spells and trinket side by side, so the Build tab keeps to one screen. */
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-bottom: 10px; }
 .mini > div { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; align-items: center; gap: 6px; padding: 3px 0; }
@@ -371,7 +397,7 @@ main#view { container-type: inline-size; }
 .buildgrid[hidden] { display: none; }
 .buildgrid .cardhead { padding-right: 16px; }
 .buildgrid .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
-.b-side { align-content: start; }
+.b-side { align-content: start; gap: 12px; }
 .b-side .card > h2 { font-size: 16px; padding-top: 12px; }
 .qmark { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 3px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; color: var(--muted); cursor: help; }
 /* Compact skill order: the most common skill per level, ultimate levels outlined in the brand color. */
@@ -417,14 +443,20 @@ main#view { container-type: inline-size; }
 
 /* one number per line: name, place in the role, value */
 .mlist { padding: 4px 16px 12px; }
-.mrow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px 64px; gap: 10px; align-items: center; min-height: 40px; border-top: 1px solid var(--line); }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) 76px; gap: 12px; align-items: center; min-height: 46px; border-top: 1px solid var(--line); }
 .mrow:first-child { border-top: 0; }
-.mrow .k { line-height: 1.2; }
+.mrow .k { line-height: 1.25; }
 .mrow small { display: block; font-size: 12px; color: var(--muted); }
-.mrow .line { position: relative; height: 4px; border-radius: 2px; background: var(--track); }
+.mrow .k small .raw { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Lowest to highest in the role: the tick is the average, the fill runs from it to the champion. Neutral, not win/loss. */
+.mrow .line { position: relative; height: 6px; border-radius: 3px; background: var(--track); }
+.mrow .line em { position: absolute; top: 0; bottom: 0; background: var(--bar); border-radius: 3px; }
+.mrow .line u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--muted); border-radius: 1px; }
 .mrow .line i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--text); border: 2px solid var(--panel); }
-.mrow .rk { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.mrow .v { text-align: right; font: 700 19px/1 var(--display); }
+.mrow .v { text-align: right; }
+.mrow .v b { display: block; font: 700 18px/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mrow .v .u { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.mrow .v small { white-space: nowrap; }
 .dtype { padding-top: 10px; border-top: 1px solid var(--line); }
 .dtype .body { padding: 6px 0 0; }
 .dtype .seg { margin-bottom: 8px; }
@@ -717,7 +749,7 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
   .rune { width: 80px; padding: 4px 2px; gap: 5px; }
   .rune .icon { width: 28px; height: 28px; }
   .splash.slim .in { min-height: 130px; padding: 20px 16px 14px; }
-  .mrow { grid-template-columns: minmax(0, 1fr) 60px 58px 56px; gap: 8px; }
+  .mrow { grid-template-columns: minmax(0, 1fr) 60px 68px; gap: 8px; }
   .headline .h b { font-size: 21px; }
   .headline .h b .ci { display: none; }
   .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
