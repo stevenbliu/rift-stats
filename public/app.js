@@ -44,7 +44,9 @@ function fitWindow() {
   root.style.setProperty("--app-h", `${innerHeight / zoom}px`);
 }
 fitWindow();
-window.addEventListener?.("resize", fitWindow);
+let redrawBuilds = () => {}; // the timeline's spacing depends on the window; set by the champion page
+let resized;
+window.addEventListener?.("resize", () => { fitWindow(); clearTimeout(resized); resized = setTimeout(() => redrawBuilds(), 150); });
 
 // localStorage is a convenience only; every access may throw (private mode, blocked storage).
 const store = {
@@ -1160,6 +1162,10 @@ async function viewChampion(slug, params) {
     showTab();
   };
 
+  redrawBuilds = () => {
+    const r = data?.roles?.find((x) => x.role === role);
+    if (r && $("#combos .combo")) $("#combos").innerHTML = comboRows(r, pick);
+  };
   $("#cbody").addEventListener("input", (e) => {
     if (e.target.id !== "vsfind") return;
     vsFind = e.target.value;
