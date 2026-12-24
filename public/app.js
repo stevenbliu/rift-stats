@@ -538,51 +538,97 @@ function trinketsOf(r) {
   return out;
 }
 
-/**
- * The chosen build on the game clock: its items at their average finish times (two lanes, so close ones don't cover
- * each other; the tick under each is exact), plain boots, and below the axis when the trinket is first swapped,
- * as the share of all the role's games in each 2-minute step.
- */
-function buildTimeline(r, x) {
-  const steps = mainPath(r.path, x?.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id));
-  const marks = steps.map((s) => ({ id: s.id, secs: itemTime(r, s.nth, s.id), tip: `${dd.items[s.id]?.name || s.id}\nItem ${s.nth}, finished at ${mmss(itemTime(r, s.nth, s.id))} on average` }))
-    .filter((m) => m.secs != null);
-  const boots = bootsOf(r, x?.keystone);
-  if (boots.plain.g) marks.push({ id: 1001, secs: (boots.plain.min / boots.plain.g) * 60, tip: `Boots, bought at about ${avgMin(boots.plain)}`, small: true });
+// ---- the Builds timeline: one lane per row, then skills and trinkets, all on one game clock ----
+
+/** A row's items on the clock. Without a recorded time, finished boots use their own average and other items only keep their order (guess). */
+function laneMarks(r, x) {
+  const boots = bootsOf(r, x.keystone), marks = [];
+  if (boots.plain.g) marks.push({ id: 1001, min: boots.plain.min / boots.plain.g, label: avgMin(boots.plain), small: true, tip: bootsTip(boots) });
+  let last = 4;
+  mainPath(r.path, x.keystone).forEach((s, i) => {
+    if (SUPPORT_ITEMS.has(s.id)) return; // no time is logged for it; it sits in the Start column
+    const secs = itemTime(r, i + 1, s.id), isBoots = dd.items[s.id]?.boots && boots.done.g;
+    const min = secs != null ? secs / 60 : isBoots ? boots.done.min / boots.done.g : last + 6;
+    const guess = secs == null && !isBoots;
+    last = Math.max(last, min);
+    marks.push({ id: s.id, min, guess, g: s.g, w: s.w, label: secs != null ? mmss(secs) : isBoots ? avgMin(boots.done) : "–",
+      tip: `${dd.items[s.id]?.name || s.id}\n${guess ? "No finish time recorded yet: shown in order" : `Finished at ${secs != null ? mmss(secs) : avgMin(boots.done)} on average, as item ${i + 1}`}\n${share(s.g, s.from).replace("&lt;", "<")} of games that got this far, ${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots ? `\n\n${bootsTip(boots)}` : ""}` });
+  });
+  return marks.sort((a, b) => a.min - b.min);
+}
+
+/** The lanes' shared clock: 5-minute ticks to the last item, and where the average game ends. */
+function clockOf(r, lanes) {
+  const over = derive(r.m).len / 60;
+  const end = Math.max(30, Math.min(45, Math.ceil(Math.max(over + 1 || 0, ...lanes.flat().map((m) => m.min)) / 5) * 5));
+  // About the lane's width in px (the columns before it are fixed), to turn an icon's size into a share of it.
+  const width = innerWidth > 900 ? Math.min(1720, innerWidth / zoom - 48) - 580 : innerWidth - 90;
+  return { end, over, at: (min) => (Math.max(0, Math.min(min, end)) / end) * 100, room: (px) => (px / Math.max(200, width)) * 100 };
+}
+
+/** Places for marks at least room apart: nudged right where they'd overlap, then back inside the lane. */
+function spread(clock, marks, room) {
+  const at = marks.map((m) => clock.at(m.min));
+  for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + room);
+  for (let i = at.length - 1, max = 100; i >= 0; i--, max -= room) at[i] = Math.max(0, Math.min(at[i], max));
+  return at;
+}
+
+const lane = (clock, html, cls = "") => `<span class="lane ${cls}" style="--five:${(5 / clock.end) * 100}%">${clock.over > 0 && clock.over < clock.end ? `<i class="over" style="left:${clock.at(clock.over)}%"></i>` : ""}${html}</span>`;
+
+const itemLane = (clock, marks) => {
+  const at = spread(clock, marks, clock.room(innerWidth > 900 ? 94 : 37));
+  return lane(clock, marks.map((m, i) => `<span class="mk${m.small ? " small" : ""}${m.guess ? " guess" : ""}${m.min > clock.over ? " late" : ""}" style="left:${at[i].toFixed(2)}%" data-tip="${esc(m.tip)}">${itemImg(m.id)}<span class="tx"><b>${m.label}</b>${m.g ? wrPill(m.w, m.g) : ""}</span></span>`).join(""));
+};
+
+/** Minutes over the lanes, and the average game's end. */
+const clockHead = (clock) => {
+  const ticks = [];
+  for (let m = 0; m <= clock.end; m += 5) ticks.push(`<small style="left:${clock.at(m)}%">${m}</small>`);
+  return `<span class="lane axis">${clock.over > 0 && clock.over < clock.end ? `<em style="left:${clock.at(clock.over)}%">avg game ends ${mmss(clock.over * 60)}</em>` : ""}${ticks.join("")}</span>`;
+};
+
+/** The most common skill at each level, at the average time of reaching it. Level times are only recorded for junglers. */
+function skillLane(r, clock) {
+  const most = Math.max(0, ...Object.values(r.lm || {}).map(([, g]) => g));
+  const marks = [];
+  for (let l = 1; l <= 18; l++) {
+    const best = [..."QWER"].map((k) => ({ k, g: r.lv?.[l + k]?.[0] || 0 })).sort((a, b) => b.g - a.g)[0];
+    const [sum, g] = r.lm?.[l] || [0, 0];
+    if (best.g && (l === 1 || (g && g >= most * 0.05))) marks.push({ l, k: best.k, min: l === 1 ? 0 : sum / g / 60 });
+  }
+  if (marks.length < 6) return "";
+  const at = spread(clock, marks, clock.room(innerWidth > 900 ? 26 : 17));
+  return `<div class="combo shared"><span class="what">Skills <small>at the time of each level</small></span>${lane(clock, marks.map((m, i) =>
+    `<span class="lv k${m.k}" style="left:${at[i].toFixed(2)}%" data-tip="Level ${m.l} at ${mmss(m.min * 60)} on average: ${m.k}"><i>${m.l}</i>${m.k}</span>`).join(""), "sklane")}</div>`;
+}
+
+/** Trinkets: the starting one at 0, each first swap at its average minute, over bars of when the swaps happen. */
+function trinketLane(r, clock) {
   const t = trinketsOf(r);
-  const swaps = {}; // minute step -> { item: games }
+  if (!t.n) return "";
+  const steps = {}; // minute step -> { item: games }
   for (const [key, [g]] of Object.entries(r.tk || {})) {
     const [item, min] = key.split("|");
-    if (key === "n" || key === "no" || item === "0") continue;
-    (swaps[min] ??= {})[item] = (swaps[min]?.[item] || 0) + g;
+    if (min === undefined || item === "0") continue;
+    (steps[min] ??= {})[item] = g;
   }
-  if (!marks.length && !t.n) return `<p class="empty">No item times recorded yet.</p>`;
-  const end = Math.max(30, Math.min(45, Math.ceil(Math.max(0, ...marks.map((m) => m.secs)) / 60 / 5) * 5 + 2));
-  const at = (min) => (Math.min(min, end) / end) * 100;
-  marks.sort((a, b) => a.secs - b.secs);
-  const lanes = [-Infinity, -Infinity], GAP = 9; // % of the width an icon needs
-  for (const m of marks) {
-    const p = at(m.secs / 60), lane = lanes.findIndex((last) => p - last >= GAP);
-    m.lane = lane < 0 ? (lanes[0] <= lanes[1] ? 0 : 1) : lane;
-    lanes[m.lane] = p;
-  }
-  const top = Math.max(0.01, ...Object.values(swaps).map((by) => Object.values(by).reduce((n, g) => n + g, 0) / (t.n || 1)));
-  const TRINKET_SHADE = { 3364: "a", 3363: "b" };
-  const ticks = [];
-  for (let m = 0; m <= end; m += 5) ticks.push(m);
-  const bars = Object.entries(swaps).map(([min, by]) => {
-    const total = Object.values(by).reduce((n, g) => n + g, 0);
-    const parts = Object.entries(by).sort((a, b) => b[1] - a[1]);
-    const tip = `${min}–${Number(min) + 2} min, first swap:\n${parts.map(([id, g]) => `${dd.items[id]?.name || id}: ${share(g, t.n)} of games`).join("\n")}`;
-    return `<span class="tb" style="left:${at(Number(min))}%;width:${at(2)}%;height:${(total / t.n / top) * 100}%" data-tip="${esc(tip)}">${parts.map(([id, g]) => `<i class="${TRINKET_SHADE[id] || "c"}" style="flex:${g}"></i>`).join("")}</span>`;
+  const name = (id) => dd.items[id]?.name || String(id);
+  const start = Object.entries(t.start).sort((a, b) => b[1] - a[1])[0]?.[0] || 3340, kept = t.swaps.no;
+  const swaps = t.list.filter((x) => x.k !== "no" && x.g / t.n >= 0.05).slice(0, 3);
+  const SHADE = { 3364: "a", 3363: "b" }, shade = (id) => SHADE[id] || "c";
+  const sum = (by) => Object.values(by).reduce((n, g) => n + g, 0);
+  const top = Math.max(1, ...Object.values(steps).map(sum));
+  const bars = Object.entries(steps).map(([min, by]) => {
+    const parts = Object.entries(by).sort((a, b) => shade(a[0]).localeCompare(shade(b[0])));
+    const tip = `First swap at ${min}–${Number(min) + 2} min:\n${parts.map(([id, g]) => `${name(id)}: ${pct(g / t.n, 0)} of games`).join("\n")}`;
+    return `<span class="tb" style="left:${clock.at(Number(min))}%;width:${clock.at(2)}%;height:${(sum(by) / top) * 100}%" data-tip="${esc(tip)}">${parts.map(([id, g]) => `<i class="${shade(id)}" style="flex:${g}"></i>`).join("")}</span>`;
   }).join("");
-  const kinds = [...new Set(Object.values(swaps).flatMap((by) => Object.keys(by)))].sort((a, b) => (TRINKET_SHADE[a] || "c").localeCompare(TRINKET_SHADE[b] || "c"));
-  return `<div class="btl" style="--n:${marks.length}">
-      <div class="lanes${marks.some((m) => m.lane === 1) ? "" : " one"}">${marks.map((m) => `<span class="mk l${m.lane}${m.small ? " small" : ""}" style="left:${at(m.secs / 60)}%" data-tip="${esc(m.tip)}">${itemImg(m.id, "icon")}</span>`).join("")}</div>
-      <div class="axis">${marks.map((m) => `<u style="left:${at(m.secs / 60)}%"></u>`).join("")}${ticks.map((m) => `<small style="left:${at(m)}%">${m}</small>`).join("")}</div>
-      ${t.n ? `<div class="tswap">${bars}</div>
-      <div class="tkey" data-tip="Below the line: first trinket swaps">${kinds.map((id) => `<span><i class="${TRINKET_SHADE[id] || "c"}"></i>${esc((dd.items[id]?.name || String(id)).split(" ")[0])}</span>`).join("")}</div>` : ""}
-    </div>`;
+  const marks = [{ id: start, min: 0, label: "start", tip: `${name(start)}, the starting trinket${kept ? `\nKept all game: ${pct(kept.g / t.n, 0)}, ${pct(kept.w / kept.g, 0)} win` : ""}` },
+    ...swaps.map((x) => ({ id: x.k, min: x.min / x.g, g: x.g, w: x.w, label: avgMin(x), tip: `${name(x.k)}: ${pct(x.g / t.n, 0)} of games swap to it first, at ${avgMin(x)} on average\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win` }))].sort((a, b) => a.min - b.min);
+  const at = spread(clock, marks, clock.room(innerWidth > 900 ? 160 : 60));
+  return `<div class="combo shared"><span class="what">Trinket <small class="tkey">${swaps.map((x) => `<span><i class="${shade(x.k)}"></i>${esc(name(x.k).split(" ")[0])}</span>`).join("")}${kept ? `<span>${pct(kept.g / t.n, 0)} never swap</span>` : ""}</small></span>${lane(clock, `<span class="tswap">${bars}</span>${marks.map((m, i) =>
+    `<span class="mk" style="left:${at[i].toFixed(2)}%" data-tip="${esc(m.tip)}">${itemImg(m.id)}<span class="tx"><b>${m.label}</b>${m.g ? `<span><small>${share(m.g, t.n)}</small> ${wrPill(m.w, m.g)}</span>` : ""}</span></span>`).join("")}`, "trinkets")}</div>`;
 }
 
 /** Boots in detail, for a tip: plain, finished by how many items came first, none. */
@@ -627,8 +673,8 @@ function itemTree(path, keystone) {
     <p class="muted note">${num(total)} games with item order${keystone ? ", with any secondary runes" : ""}. Each item shows how often it follows the one before it, its games, and its win rate.</p>`;
 }
 
-/** Which skill is taken at each level, compactly: the most common one per level in two rows of nine, then max orders. */
-function skillGrid(r) {
+/** onLane: the timeline already shows the levels, so only the max orders. Which skill is taken at each level, compactly: the most common one per level in two rows of nine, then max orders. */
+function skillGrid(r, onLane) {
   const n = sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1)));
   if (!n) return `<p class="empty">No skill orders recorded yet.</p>`;
   const at = (lvl, s) => r.lv[lvl + s]?.[0] || 0;
@@ -641,10 +687,9 @@ function skillGrid(r) {
     return `<span class="skc k${best}" data-tip="${tip}"><i>${l}</i><b>${best}</b><small>${pct(at(l, best) / seen, 0).replace("%", "")}</small></span>`;
   };
   const orders = byGames(r.mx).slice(0, 2), mxTotal = sumGames(r.mx);
-  return `<div class="sk">${[levels.slice(0, 9), levels.slice(9)].map((row) => `<div class="skrow">${row.map(cell).join("")}</div>`).join("")}</div>
+  return `<div class="skwrap${onLane ? " only" : ""}">${onLane ? "" : `<div class="sk">${[levels.slice(0, 9), levels.slice(9)].map((row) => `<div class="skrow">${row.map(cell).join("")}</div>`).join("")}</div>`}
     ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games"><span class="seq">${[...x.k].map((y) => `<span class="key k${y}">${y}</span>`).join("›")}</span>
-      <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span class="pg"><b>${share(x.g, mxTotal)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}
-`;
+      <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span class="pg"><b>${share(x.g, mxTotal)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}</div>`;
 }
 
 const treeOf = (id) => (dd.trees || []).find((t) => t.slots.flat().includes(id));
@@ -669,7 +714,40 @@ function runeCombos(r) {
 /** The rows shown to begin with: the three most picked, so the Build tab fits one screen; the rest on request. */
 const listed = (combos) => combos.slice(0, 3);
 
-/** One row per keystone and secondary runes: the runes on the left, the item order that follows on the right. */
+/** The role's stat shards (pages are recorded without them): all three choices per row, the most common ringed. */
+function shardGrid(r) {
+  if (!Object.keys(r.sh || {}).length) return `<p class="empty">Not enough games yet.</p>`;
+  return `<div class="shardgrid">${SHARD_ROWS.map(([label, ids], slot) => {
+    const n = sumGames(Object.fromEntries(Object.entries(r.sh).filter(([k]) => k.startsWith(`${slot}:`)))) || 1;
+    const list = ids.map((id) => [id, r.sh[`${slot}:${id}`] || [0, 0]]), top = Math.max(...list.map(([, [g]]) => g));
+    return list.map(([id, [g, w]]) => `<span class="sh ${g && g === top ? "on" : ""}" data-tip="${esc(SHARDS[id][0])}\n${label} shard: ${share(g, n)}${g ? `, ${pct(w / g, 0)} win` : ""}, every page in the role">${shardImg(id)}<small>${share(g, n)}</small></span>`).join("");
+  }).join("")}</div>`;
+}
+
+/** Per-game numbers of everyone with the chosen row's keystone, next to the role's own. */
+function keystoneStats(r, x) {
+  const avg = derive(r.m), support = r.role === "UTILITY", ks = x?.keystone;
+  const STATS = [
+    support ? ["Heal / min", (s, min) => s("ally_heal") / min, avg.hpm, int] : ["Damage / min", (s, min) => s("dmg") / min, avg.dpm, int],
+    ["Taken / min", (s, min) => s("taken") / min, avg.tpm, int],
+    ["KDA", (s) => kdaOf(s("kills"), s("deaths"), s("assists")), avg.kda, (v) => fix(v, 2)],
+    ["Gold / min", (s, min) => s("gold") / min, avg.gpm, int],
+    ["CS / min", (s, min) => s("cs") / min, avg.csm, (v) => fix(v, 1)],
+    ["Game time", (s, min, n) => s("secs") / n, avg.len, mmss],
+  ];
+  const sum = (k) => r.km?.[`${ks}|${k}`]?.[0] ?? 0, n = r.km?.[`${ks}|secs`]?.[1] ?? 0;
+  if (n < 10) return `<p class="kstats few muted">Only ${num(n)} games recorded with this keystone; shown from 10.</p>`;
+  const min = sum("secs") / 60;
+  const tip = `${num(n)} games with ${dd.runes[ks]?.name || "this keystone"}\nKills, deaths, assists: ${fix(sum("kills") / n)} / ${fix(sum("deaths") / n)} / ${fix(sum("assists") / n)}\n` +
+    `Damage mitigated: ${int(sum("mitigated") / min)} a minute${support ? `\nDamage to champions: ${int(sum("dmg") / min)} a minute` : ""}\n▲▼ 5% above or below the champion's average in the role`;
+  return `<div class="kstats" data-tip="${esc(tip)}">${STATS.map(([label, get, base, f]) => {
+    const v = get(sum, min, n);
+    const dir = Number.isFinite(base) && base > 0 ? (v >= base * 1.05 ? "up" : v <= base * 0.95 ? "down" : "") : "";
+    return `<span><b class="${dir}">${f(v)}</b><small>${label}</small></span>`;
+  }).join("")}</div>`;
+}
+
+/** One lane per keystone and secondary runes on a shared game clock; a chosen row opens its components and item orders. */
 function comboRows(r, pick) {
   const combos = runeCombos(r), games = combos.reduce((n, x) => n + x.g, 0);
   const chosen = combos.find((x) => x.k === pick.combo) || combos[0];
@@ -683,13 +761,6 @@ function comboRows(r, pick) {
     const tip = `${runeName(id)}\n${others.map(([o, [g, w]]) => `${o === id ? "› " : ""}${dd.runes[o]?.name || o}: ${share(g, x.g)}${g ? `, ${pct(w / g, 0)} win` : ""}`).join("\n")}`;
     return `<span class="rn" data-tip="${esc(tip)}">${runeImg(id, cls)}<small>${share(n[0], x.g)}</small></span>`;
   };
-  // Pages are recorded without shards, so every row shows the role's: all three choices per row, the most common ringed.
-  const shardTotal = (slot) => sumGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`))));
-  const shards = r.sh && Object.keys(r.sh).length ? `<span class="shardgrid">${SHARD_ROWS.map(([label, ids], slot) => {
-    const list = ids.map((id) => [id, r.sh?.[`${slot}:${id}`] || [0, 0]]), n = shardTotal(slot) || 1;
-    const top = Math.max(...list.map(([, [g]]) => g));
-    return list.map(([id, [g, w]]) => `<span class="sh ${g && g === top ? "on" : ""}" data-tip="${esc(SHARDS[id][0])}\n${label} shard: ${share(g, n)}${g ? `, ${pct(w / g, 0)} win` : ""}, every page in the role">${shardImg(id)}</span>`).join("");
-  }).join("")}</span>` : "";
   // Neither of these is in the item order, so the row opens with the most common one:
   // junglers' pet is bought at the start (starting items); the support item's upgrade isn't logged (end-of-game items).
   const lead = (counts, total, ids, note, label) => {
@@ -702,9 +773,14 @@ function comboRows(r, pick) {
   // Starting items are recorded for the role, not per keystone, so every row opens with the role's most common set.
   const starts = byGames(r.st), startGames = sumGames(r.st);
   const start = starts.length ? `<span class="step start" data-tip="${esc(`Starting items, every game in the role:\n${starts.slice(0, 4).map((x) => `${x.k.split("-").map((id) => dd.items[id]?.name || id).join(" + ")}: ${share(x.g, startGames)}, ${pct(x.w / x.g, 0)} win`).join("\n")}`)}"><span class="made">${starts[0].k.split("-").map((id) => itemImg(id, "icon xs")).join("")}</span><span class="t">start ${share(starts[0].g, startGames)}</span></span>` : "";
-  const pet = start + lead(r.it, r.games || 1, SUPPORT_ITEMS, "Support item finished by the end", "quest");
+  const quest = lead(r.it, r.games || 1, SUPPORT_ITEMS, "Support item finished by the end", "quest");
+  /** What has no time on the clock: starting items, the support item and free boots. */
+  const untimed = (x) => {
+    const foot = x.rn[FOOTWEAR];
+    return `${start}${quest}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}`;
+  };
   const items = (x) => {
-    const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone), foot = x.rn[FOOTWEAR];
+    const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone);
     const first = steps.length && boots.plain.g ? `<span class="step" data-tip="${esc(bootsTip(boots))}">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
     let nth = 0;
     // Other popular builds with this keystone, by their first three items; the one the main order starts with is left out.
@@ -712,7 +788,7 @@ function comboRows(r, pick) {
     const { games: built, list } = topBuilds(r.path, x.keystone, 4);
     const alts = list.filter((b) => b.ids.join(">") !== core && b.g >= 2).slice(0, 2); // two, so a row keeps to one "Also" line
     const altLine = alts.length ? `<span class="alts"><span class="t">Also</span>${alts.map((b) => `<span class="alt" data-tip="${esc(b.ids.map((id) => dd.items[id]?.name || id).join(" › "))}\n${share(b.g, built)} of ${num(built)} games with three items, ${num(b.g)} games">${b.ids.map((id) => itemImg(id, "icon xs")).join("")}<b>${share(b.g, built)}</b>${wrPill(b.w, b.g)}</span>`).join("")}</span>` : "";
-    return `${steps.length ? pet : ""}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}${first}${steps.map((s) => {
+    return `${first}${steps.map((s) => {
       const isBoots = dd.items[s.id]?.boots;
       if (!isBoots) nth++;
       const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
@@ -721,40 +797,14 @@ function comboRows(r, pick) {
         ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
     }).join("")}${altLine}` || `<span class="muted">No item orders recorded yet.</span>`;
   };
-  /** Per-game numbers of everyone with the keystone, a column each, next to the role's own. */
-  const avg = derive(r.m), support = r.role === "UTILITY";
-  const STATS = [
-    support ? ["Heal", "heal and shield on allies a minute", (s, min) => s("ally_heal") / min, avg.hpm, int]
-      : ["Dmg", "damage to champions a minute", (s, min) => s("dmg") / min, avg.dpm, int],
-    ["Taken", "damage taken a minute", (s, min) => s("taken") / min, avg.tpm, int],
-    ["KDA", "kills and assists per death", (s) => kdaOf(s("kills"), s("deaths"), s("assists")), avg.kda, (x) => fix(x, 2)],
-    ["Gold", "gold a minute", (s, min) => s("gold") / min, avg.gpm, int],
-    ["CS", "minions and monsters a minute", (s, min) => s("cs") / min, avg.csm, (x) => fix(x, 1)],
-    ["Time", "game length", (s, min, n) => s("secs") / n, avg.len, mmss],
-  ];
-  const statsOf = (ks) => {
-    const sum = (k) => r.km?.[`${ks}|${k}`]?.[0] ?? 0, n = r.km?.[`${ks}|secs`]?.[1] ?? 0;
-    if (n < 10) return `<span class="kstats few muted" data-tip="Only ${num(n)} games recorded with these stats yet; shown from 10">–</span>`;
-    const min = sum("secs") / 60;
-    const tip = `${num(n)} games with this keystone
-Kills, deaths, assists: ${fix(sum("kills") / n)} / ${fix(sum("deaths") / n)} / ${fix(sum("assists") / n)}
-` +
-      `Damage mitigated: ${int(sum("mitigated") / min)} a minute${support ? `
-Damage to champions: ${int(sum("dmg") / min)} a minute` : ""}
-▲▼ 5% above or below the champion's average in the role`;
-    return `<span class="kstats" data-tip="${esc(tip)}">${STATS.map(([label, , get, base, f]) => {
-      const v = get(sum, min, n);
-      const dir = Number.isFinite(base) && base > 0 ? (v >= base * 1.05 ? "up" : v <= base * 0.95 ? "down" : "") : "";
-      return `<span><b class="${dir}">${f(v)}</b><small>${label}</small></span>`;
-    }).join("")}</span>`;
-  };
-  const statHead = `<span class="kstats khead" data-tip="Per game, everyone with the keystone. ▲▼: 5% above or below the champion's average in the role"><span class="kgroup">Stats per game</span>${STATS.map(([label, what]) => `<span data-tip="${what}">${label}</span>`).join("")}</span>`;
-  return `<div class="combos"><div class="combo colhead"><span>Runes and shards</span><span>Pick</span><span>Win</span><span data-tip="Starting items, then the most common item order: how often each item follows the one before, its games and win rate, the average finish time on its icon, and the components of the first two. Also: other popular first three items.">Item order <span class="qmark">?</span></span>${statHead}</div>${shown.map((x) => `
+  const lanes = shown.map((x) => laneMarks(r, x)), clock = clockOf(r, lanes);
+  return `<div class="combos"><div class="combo colhead"><span>Runes</span><span>Pick</span><span>Win</span><span>Start</span>${clockHead(clock)}</div>${shown.map((x, i) => `
       <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-expanded="${x.k === pick.open}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
-        <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span>${shards}</span>
-        <b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps">${items(x)}</span>${statsOf(x.keystone)}</button>
-      ${x.k === pick.open ? `<div class="ctree" id="tree"><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${runeName(x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}`).join("")}</div>
-    <p class="muted note"><span data-tip="Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Shards and starting items are the role's, the most common shard ringed. Stats, item order and boots count every game with that keystone; hover boots for when they're bought.">${num(games)} games with full rune pages <span class="qmark">?</span></span> · Choose a row for every item order after its keystone.
+        <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span></span>
+        <b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps untimed">${untimed(x)}</span>${itemLane(clock, lanes[i])}</button>
+      ${x.k === pick.open ? `<div class="ctree" id="tree"><div class="steps">${items(x)}</div><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${runeName(x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}`).join("")}
+      ${skillLane(r, clock)}${trinketLane(r, clock)}</div>
+    <p class="muted note"><span data-tip="Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Items sit at their average finish time, faded when that is after the average game ends. Starting items, skills and trinkets are the role's; item orders and boots count every game with that keystone.">${num(games)} games with full rune pages <span class="qmark">?</span></span> · Choose a row for its components and every item order.${lanes.flat().some((m) => m.guess) ? " Items with a dashed edge have no finish time yet: they're in order, not at their minute." : ""}
       ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
 }
 
@@ -925,7 +975,7 @@ async function viewChampion(slug, params) {
   const details = (r) => {
     const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
     rememberBuild(c, r, x);
-    return { btl: buildTimeline(r, x) };
+    return { kst: keystoneStats(r, x), levels: !!(x && skillLane(r, clockOf(r, []))) };
   };
   const draw = () => {
     const roles = data.roles;
@@ -1029,29 +1079,19 @@ async function viewChampion(slug, params) {
       return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
     }).join("");
 
-    /** Summoner spells, and next to them the first trinket swap and when, the ward kept all game as its own row. */
-    const spellsCard = () => {
-      const mini = (title, list, games, cell, tip) => `<div class="mini"><div class="colhead"><span>${title}</span><span>Pick</span><span>Win</span></div>${common(list, games).slice(0, 2).map((x) =>
-        `<div data-tip="${esc(tip(x))}">${cell(x)}<b class="val">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>`;
-      const spells = byGames(r.sp), spellGames = sumGames(r.sp);
-      const t = trinketsOf(r), start = Object.entries(t.start).sort((a, b) => b[1] - a[1])[0]?.[0] || 3340;
-      const at = (x) => Math.round(x.min / x.g);
-      return `<div class="card"><h2>Spells and trinket</h2>${spellGames || t.n ? `<div class="duo">
-        ${spellGames ? mini("Spells", spells, spellGames, (x) => `<span class="icons">${x.k.split("-").map(spellImg).join("")}</span>`, (x) => `${num(x.g)} games`) : ""}
-        ${t.n ? mini("First swap", t.list, t.n, (x) => x.k === "no" ? `<span class="tk">${itemImg(start, "icon sm")}<small>kept</small></span>`
-          : `<span class="tk">${itemImg(x.k, "icon sm")}<small>${at(x)} min</small></span>`,
-          (x) => x.k === "no" ? `Kept ${dd.items[start]?.name || "the starting trinket"} all game\n${num(x.g)} games` : `${dd.items[x.k]?.name || x.k}, first taken at ${at(x)} min on average\n${num(x.g)} games`) : ""}
-      </div>` : `<p class="empty">Not enough games yet.</p>`}</div>`;
-    };
+    const spells = byGames(r.sp), spellGames = sumGames(r.sp);
+    const spellsCard = `<div class="card"><h2>Spells</h2>${spellGames ? `<div class="mini"><div class="colhead"><span></span><span>Pick</span><span>Win</span></div>${common(spells, spellGames).slice(0, 2).map((x) =>
+      `<div data-tip="${num(x.g)} games"><span class="icons">${x.k.split("-").map(spellImg).join("")}</span><b class="val">${share(x.g, spellGames)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : `<p class="empty">Not enough games yet.</p>`}</div>`;
 
-    details(r);
+    const chosen = details(r);
     $("#cbody").innerHTML = `
-      <div data-panel="build" class="buildgrid">
-        <div class="card"><div class="cardhead"><h2>Builds</h2>${legend()}</div><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
-        <div class="stack b-side">
-          <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="The most common skill at each level, of ${num(sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1))))} games, with its share; hover a level for the rest.">?</span></h2>${skillGrid(r)}</div>
-          <div class="card b-time"><h2>Over the game <span class="qmark" data-tip="The chosen row's item order at each item's average finish time, on the game clock in minutes, and plain boots. Below the line: when the trinket is first swapped, as a share of every game in the role, in 2-minute steps.">?</span></h2><div id="btl">${buildTimeline(r, runeCombos(r).find((y) => y.k === pick.combo) || runeCombos(r)[0])}</div></div>
-          ${spellsCard()}
+      <div data-panel="build" class="buildtab">
+        <div class="card"><div class="cardhead"><h2>Builds over the game</h2>${legend()}</div><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
+        <div class="b-foot">
+          <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="The most common skill at each level, of ${num(sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1))))} games, with its share; hover a level for the rest.">?</span></h2>${skillGrid(r, chosen.levels)}</div>
+          ${spellsCard}
+          <div class="card"><h2>Shards</h2>${shardGrid(r)}</div>
+          <div class="card"><h2>Per game <span class="qmark" data-tip="Averages of every game with the chosen row's keystone.">?</span></h2><div id="kst">${chosen.kst}</div></div>
         </div>
       </div>
 

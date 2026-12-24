@@ -296,30 +296,28 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .colhead { font-size: 12px; color: var(--muted); }
 .colhead > span:nth-last-child(-n+2) { text-align: center; }
 .combos { padding: 4px 8px 0; }
-.combo { display: grid; grid-template-columns: 236px 44px 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
+.combo { display: grid; grid-template-columns: 206px 44px 50px 112px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 6px 8px; text-align: left; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: 10px; }
 button.combo { cursor: pointer; border-top-color: var(--line); border-radius: 0; }
 button.combo:hover { background: var(--panel-2); }
 button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); border-radius: 10px; }
 .combo.colhead { padding-bottom: 2px; color: var(--muted); }
 .combo.colhead > span:nth-child(2), .combo.colhead > span:nth-child(3) { text-align: center; }
-.combo.colhead > span:nth-child(4) { text-align: left; align-self: end; }
-.combo.colhead > span:nth-child(-n+3) { align-self: end; }
+.combo.colhead > span:nth-child(-n+4) { align-self: end; }
+.combo.shared .what { grid-column: 1 / 5; }
 .combo > b { text-align: center; }
 .page { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .page .key { width: 44px; height: 44px; border-radius: 50%; background: none; border: 0; flex: none; }
-.page .rest { display: grid; gap: 3px; flex: none; }
+.page .rest { display: flex; gap: 8px; flex: none; }
 .page .rest > span { display: flex; gap: 3px; }
 .page .rest .icon { border-radius: 50%; }
 .page .shards { display: grid; gap: 3px; flex: none; }
 .page .shards .icon { width: 22px; height: 22px; border-radius: 50%; background: var(--panel-2); }
-/* Six stat columns to the right of the items, under one "Stats per game" header. */
-.kstats { display: grid; grid-template-columns: repeat(6, 50px); gap: 0 6px; padding-left: 12px; border-left: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
-.kstats.few { display: block; width: 342px; }
-.kstats > span { display: grid; gap: 1px; }
-.kstats b { color: var(--text); font-weight: 600; }
-.kstats small { display: none; font-size: 11px; }
-.khead { font-size: 12px; align-self: end; }
-.khead .kgroup { grid-column: 1 / -1; padding-bottom: 3px; margin-bottom: 2px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 600; }
+/* The chosen row's per-game numbers, in their own card. */
+.kstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 0; padding: 2px 16px 12px; font-size: 13px; color: var(--muted); }
+.kstats.few { display: block; }
+.kstats > span { display: grid; }
+.kstats b { color: var(--text); font-weight: 700; }
+.kstats small { font-size: 11px; white-space: nowrap; }
 .kstats b.up::after { content: " ▲"; font-size: 9px; color: var(--muted); }
 .kstats b.down::after { content: " ▼"; font-size: 9px; color: var(--muted); }
 .pg { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
@@ -342,36 +340,58 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
   background: var(--panel); border: 1px solid var(--line); color: var(--text); font: 700 10px/1.2 var(--display, inherit);
   font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ic + .pg { margin-top: 4px; }
-/* The chosen build on the game clock: items in two lanes over a minute axis, trinket swaps as bars below it. */
-.btl { position: relative; padding: 0 16px 10px; }
-.btl .lanes { position: relative; height: 54px; }
-.btl .lanes.one { height: 30px; }
-.btl .mk { position: absolute; transform: translateX(-50%); line-height: 0; }
-.btl .mk.l0 { bottom: 0; }
-.btl .mk.l1 { bottom: 28px; }
-.btl .mk .icon { width: 26px; height: 26px; border-radius: 6px; box-shadow: 0 0 0 2px var(--panel); }
-.btl .mk.small .icon { width: 20px; height: 20px; opacity: 0.85; }
-.btl .axis { position: relative; height: 18px; border-top: 2px solid var(--line); margin-top: 3px; }
-.btl .axis u { position: absolute; top: -6px; width: 2px; height: 6px; margin-left: -1px; background: var(--muted); }
-.btl .axis small { position: absolute; top: 2px; transform: translateX(-50%); font: 600 11px/1 var(--display); color: var(--muted); }
-.btl .tswap { position: relative; height: 24px; }
-.btl .tb { position: absolute; top: 0; display: flex; flex-direction: column; min-height: 2px; border-radius: 0 0 3px 3px; overflow: hidden; }
-.btl .tb i { display: block; min-height: 1px; }
-.btl i.a { background: var(--bar); }
-.btl i.b { background: var(--muted); }
-.btl i.c { background: var(--track); }
-.btl .tkey { position: absolute; top: -24px; right: 16px; display: flex; gap: 8px; font-size: 11px; color: var(--text); }
-.btl .tkey span { display: inline-flex; align-items: center; gap: 4px; }
-.btl .tkey i { width: 9px; height: 9px; border-radius: 2px; }
-
-/* Spells and trinket side by side, so the Build tab keeps to one screen. */
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-bottom: 10px; }
+/* The Builds timeline: one lane per row on a shared game clock, a line every 5 minutes, dashed where the average game ends. */
+.lane { position: relative; align-self: stretch; min-height: 48px; margin: 0 64px 0 22px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--five, 100%)); box-shadow: 1px 0 0 var(--line); }
+.lane .over { position: absolute; top: -6px; bottom: -6px; border-left: 2px dashed var(--bar); }
+.lane.axis { min-height: 30px; background: none; box-shadow: none; text-transform: none; letter-spacing: 0; }
+.lane.axis small { position: absolute; bottom: 0; transform: translateX(-50%); font: 600 12px/1 var(--display); color: var(--muted); }
+.lane.axis em { position: absolute; top: 0; transform: translateX(-50%); font: 11px/1 system-ui, sans-serif; white-space: nowrap; }
+.mk { position: absolute; top: 50%; display: flex; align-items: center; gap: 5px; transform: translate(-20px, -50%); }
+.mk .icon { width: 40px; height: 40px; border-radius: 9px; flex: none; box-shadow: 0 0 0 2px var(--panel); }
+.mk.small { transform: translate(-14px, -50%); }
+.mk.small .icon { width: 28px; height: 28px; }
+.mk .tx { display: grid; gap: 1px; justify-items: start; padding: 1px 0; border-radius: 4px; background: var(--panel); white-space: nowrap; }
+.mk .tx b { font: 700 14px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.mk .tx small { font-size: 12px; color: var(--muted); }
+.mk.late .icon { filter: grayscale(0.7); opacity: 0.55; }
+.mk.guess .icon { outline: 1.5px dashed var(--muted); outline-offset: 2px; }
+button.combo[aria-pressed="true"] .tx { background: var(--panel-2); }
+.combo.shared { border-top-color: var(--line); border-radius: 0; }
+.combo.shared .what { font-weight: 600; }
+.combo.shared .what small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.combo.shared .what .tkey { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.tkey span { display: inline-flex; align-items: center; gap: 4px; }
+.tkey i { width: 9px; height: 9px; border-radius: 2px; }
+.lane i.a, .tkey i.a { background: var(--bar); }
+.lane i.b, .tkey i.b { background: color-mix(in srgb, var(--text) 80%, var(--bar)); }
+.lane i.c, .tkey i.c { background: var(--track); }
+.lane.sklane { min-height: 33px; }
+.lv { position: absolute; top: 50%; width: 23px; transform: translate(-50%, -50%); padding: 2px 0; border-radius: 6px; background: var(--track); text-align: center; font: 700 14px/1.1 var(--display); }
+.lv i { display: block; font: 400 10px/1 system-ui, sans-serif; color: var(--muted); }
+.lv.kR { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lane.trinkets { min-height: 50px; }
+.trinkets .mk { top: 0; align-items: flex-start; transform: translate(-14px, 0); }
+.trinkets .mk .icon { width: 28px; height: 28px; }
+.trinkets .mk .tx { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.trinkets .mk .wrp { font-size: 11px; }
+.tswap { position: absolute; inset: 31px 0 0; }
+.tswap .tb { position: absolute; bottom: 0; display: flex; flex-direction: column; padding-right: 2px; min-height: 2px; border-radius: 3px 3px 0 0; overflow: hidden; }
+.tswap .tb i { display: block; min-height: 1px; }
+/* Cards under the timeline. */
+.buildtab { display: grid; gap: 12px; }
+.buildtab[hidden] { display: none; }
+.buildtab .cardhead { padding-right: 16px; }
+.buildtab .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
+.b-foot { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; }
+.b-foot .card > h2 { font-size: 16px; padding-top: 10px; }
+.skwrap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.skwrap.only { grid-template-columns: minmax(0, 1fr); }
+.mini { padding: 0 16px 10px; }
 .mini > div { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; align-items: center; gap: 6px; padding: 3px 0; }
 .mini .colhead { padding-bottom: 2px; }
 .mini .val { text-align: right; }
-.mini .tk, .mini .icons { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.mini .icons { gap: 2px; }
-.mini .tk small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.mini .icons { display: flex; gap: 2px; }
 .step .t { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .brow { grid-template-columns: minmax(0, 1fr) auto 40px 48px; min-height: 34px; }
 .brow > span:first-child { display: flex; gap: 6px; align-items: center; }
@@ -392,13 +412,6 @@ button.combo[aria-pressed="true"] { background: var(--panel-2); border-color: va
 /* Build tab: runes, starting items and item orders live in the Builds rows; skill order and spells sit under them. */
 main:has(#cbody) { max-width: 1720px; }
 main#view { container-type: inline-size; }
-/* Build tab on one screen: Builds, with skill order and spells in a column beside it. */
-.buildgrid { display: grid; gap: 16px; margin-bottom: 4px; align-items: start; grid-template-columns: minmax(0, 1fr) 330px; }
-.buildgrid[hidden] { display: none; }
-.buildgrid .cardhead { padding-right: 16px; }
-.buildgrid .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
-.b-side { align-content: start; gap: 12px; }
-.b-side .card > h2 { font-size: 16px; padding-top: 12px; }
 .qmark { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 3px; border: 1px solid var(--line); border-radius: 50%; font-size: 10px; color: var(--muted); cursor: help; }
 /* Compact skill order: the most common skill per level, ultimate levels outlined in the brand color. */
 .sk { display: grid; gap: 4px; padding: 8px 16px 4px; }
@@ -409,14 +422,16 @@ main#view { container-type: inline-size; }
 .skc small { font-size: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .skc.kR { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .skc.none { opacity: 0.4; }
-.b-side .maxes { padding-bottom: 6px; }
-.b-side .maxes > div { grid-template-columns: 92px minmax(30px, 1fr) 40px 48px; gap: 10px; }
+.b-foot .maxes { padding-bottom: 6px; }
+.b-foot .maxes > div { grid-template-columns: 92px minmax(30px, 1fr) 40px 48px; gap: 10px; }
 /* A rune with its share of the row's games under it, and the role's shards: all three choices, the most common ringed. */
 .page .rn { display: grid; justify-items: center; gap: 1px; }
 .page .rn small { font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .page .rest > span { gap: 4px; }
-.shardgrid { display: grid; grid-template-columns: repeat(3, 18px); gap: 4px; flex: none; }
-.shardgrid .sh .icon { display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--panel-2); opacity: 0.45; }
+.shardgrid { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 5px 8px; padding: 0 16px 12px; }
+.shardgrid .sh { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.shardgrid .sh .icon { width: 20px; height: 20px; border-radius: 50%; background: #1a202c; opacity: 0.5; }
+.shardgrid .sh.on { color: var(--text); }
 .shardgrid .sh.on .icon { opacity: 1; box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--accent); }
 .step.start .made { min-height: 34px; align-items: center; }
 /* Matchups: every lane opponent in a scrolling list, game length and sides beside it. */
@@ -462,6 +477,7 @@ main#view { container-type: inline-size; }
 .dtype .seg { margin-bottom: 8px; }
 .tree, .tree-head { min-width: 704px; padding: 4px 16px; }
 .ctree { margin: 2px 0 8px; border: 1.5px solid var(--accent); border-top: 0; border-radius: 0 0 10px 10px; background: var(--panel-2); }
+.ctree > .steps { padding: 12px 16px 4px; }
 .ctree h3 { display: flex; gap: 6px; align-items: center; margin: 0; padding: 10px 16px 0; font-size: 14px; }
 button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
 .tree-head { display: flex; padding-top: 8px; padding-bottom: 2px; color: var(--muted); font-size: 12px; }
@@ -707,23 +723,30 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* Too narrow for the items and six columns side by side: the stats go under the items, labelled. */
-@media (min-width: 901px) and (max-width: 1260px) {
-  .combo .kstats { grid-column: 4 / -1; justify-self: start; padding: 4px 0 0; border: 0; }
-  .combo .khead { display: none; }
-  .kstats small { display: block; }
-}
 @media (max-width: 900px) {
   .picks { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
   .poster { flex: 0 0 170px; scroll-snap-align: start; }
   .grid-build, .grid3 { grid-template-columns: minmax(0, 1fr); }
   .grid-vs { grid-template-columns: minmax(0, 1fr); }
-  .buildgrid { grid-template-columns: minmax(0, 1fr); }
+  .buildtab { grid-template-columns: minmax(0, 1fr); }
   .combo { grid-template-columns: minmax(0, 1fr) 44px 52px; }
-  .combo .kstats { grid-column: 1 / -1; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); }
-  .combo .kstats.few { display: none; }
-  .kstats small { display: block; }
-  .combo .khead { display: none; }
-  .combo .steps { grid-column: 1 / -1; }
+  .combo .untimed, .combo > .lane { grid-column: 1 / -1; }
+  .combo.shared .what { grid-column: 1 / -1; }
+  .combo.shared .what small:not(.tkey) { display: none; } /* levels are pushed apart here, off their minutes */
+  .lane { margin: 0 22px; min-height: 74px; }
+  .mk, .mk.small { flex-direction: column; gap: 2px; transform: translate(-50%, -50%); }
+  .mk .icon { width: 32px; height: 32px; }
+  .mk .tx { justify-items: center; }
+  .mk .tx b { font-size: 11px; }
+  .mk .wrp { min-width: 34px; padding: 0 2px; font-size: 11px; }
+  .lane.axis em { display: none; }
+  .lv { width: 16px; font-size: 11px; border-radius: 4px; }
+  .lv i { font-size: 8px; }
+  .lane.trinkets { min-height: 74px; }
+  .trinkets .mk .tx { flex-direction: column; gap: 0; }
+  .trinkets .mk .tx > span { display: none; }
+  .tswap { inset: 48px 0 0; }
+  .b-foot, .skwrap, .skwrap.only { grid-template-columns: minmax(0, 1fr); }
   .combo.colhead > span:nth-child(4) { display: none; }
   .runegrid { justify-content: flex-start; }
   #croles { margin-left: 0; }
@@ -879,6 +902,7 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
   #banner { flex: none; }
   main#view { flex: 1 1 auto; min-height: 0; max-width: none; width: 100%; overflow: auto; overscroll-behavior: contain;
     padding: 0 max(24px, calc((100% - 1720px) / 2)) 24px; scrollbar-gutter: stable; }
+  main#view:has(.buildtab:not([hidden])) { padding-bottom: 10px; } /* one screen */
   main#view:not(:has(#cbody)) { padding-inline: max(24px, calc((100% - 1320px) / 2)); }
   footer { flex: none; max-width: none; width: 100%; padding: 6px 24px; border-top: 1px solid var(--line); font-size: 10px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -898,16 +922,14 @@ button.combo[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
 @media (min-width: 901px) {
   .splash.slim .in { min-height: 0; padding: 14px 24px 12px; }
   .splash.slim h1 { font-size: clamp(34px, 3.4vw, 50px); }
-  .buildgrid .combo { grid-template-columns: 226px 40px 48px minmax(0, 1fr) auto; gap: 10px; padding: 5px 8px; }
-  .buildgrid .steps { gap: 4px 8px; flex-wrap: wrap; }
-  .buildgrid .step { min-width: 44px; font-size: 12px; }
-  .buildgrid .step .icon { width: 30px; height: 30px; }
-  .buildgrid .step .icon.xs { width: 16px; height: 16px; }
-  .buildgrid .kstats { grid-template-columns: repeat(6, 42px); gap: 0 4px; padding-left: 10px; font-size: 12px; }
-  .buildgrid .kstats.few { width: 272px; }
-  .b-side .maxes .seq { gap: 2px; }
-  .b-side .maxes .key { min-width: 0; padding: 0 5px; }
-  .b-side .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 38px 46px; gap: 8px; }
+  .buildtab .combo { gap: 10px; padding: 5px 8px; }
+  .buildtab .steps { gap: 4px 8px; flex-wrap: wrap; }
+  .buildtab .step { min-width: 44px; font-size: 12px; }
+  .buildtab .step .icon { width: 30px; height: 30px; }
+  .buildtab .step .icon.xs { width: 16px; height: 16px; }
+  .b-foot .maxes .seq { gap: 2px; }
+  .b-foot .maxes .key { min-width: 0; padding: 0 5px; }
+  .b-foot .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 38px 46px; gap: 8px; }
 }
 
 /* ---------- numbers with some character ----------
@@ -938,13 +960,13 @@ button.combo:hover { box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
 button.combo:hover .wrp { transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { button.combo:hover .wrp { transform: none; } }
 @media (min-width: 901px) {
-  .buildgrid .alts { flex-wrap: nowrap; gap: 4px 10px; }
-  .buildgrid .alt { white-space: nowrap; }
+  .buildtab .alts { flex-wrap: nowrap; gap: 4px 10px; }
+  .buildtab .alt { white-space: nowrap; }
 }
 /* Max orders on one line at any width. */
-.b-side .maxes .seq { flex-wrap: nowrap; gap: 3px; }
-.b-side .maxes .key { width: 22px; height: 22px; font-size: 12px; }
+.b-foot .maxes .seq { flex-wrap: nowrap; gap: 3px; }
+.b-foot .maxes .key { width: 22px; height: 22px; font-size: 12px; }
 /* Max orders: pick rate with its games, like item steps. */
-.b-side .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 70px 46px; }
-.b-side .maxes .pg { display: flex; gap: 4px; align-items: baseline; justify-content: flex-end; }
-.b-side .maxes .pg small { font-size: 10px; color: var(--muted); }
+.b-foot .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 70px 46px; }
+.b-foot .maxes .pg { display: flex; gap: 4px; align-items: baseline; justify-content: flex-end; }
+.b-foot .maxes .pg small { font-size: 10px; color: var(--muted); }

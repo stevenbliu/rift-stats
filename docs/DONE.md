@@ -138,3 +138,4 @@ One line per finished queue item, newest first.
 - 2026-12-21: Players filter defaults to 10+ games on the champion; max orders show their games.
 - 2026-12-21: Item finish times (badge on each item in a build row) and first trinket swap (Spells and trinket card) are tracked from timelines.
 - 2026-12-23: Stats tab compares each number with the role average (difference, standing, bar with the average); Build tab gets an "Over the game" timeline with trinket swaps, and a design pass.
+- 2026-12-23: Build tab is a timeline: build rows as lanes on one game clock, with skills (junglers) and trinket swaps on it; shards, spells and per-game numbers in cards below.

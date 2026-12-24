@@ -203,6 +203,12 @@ for (const patch of [latest, previous]) {
           add(jp, `${start}|${y < 0.55 ? "full" : y < 0.67 ? "recall3" : y < 0.74 ? "recall6" : y < 0.84 ? "fight3" : y < 0.93 ? "fight6" : y < 0.97 && start !== "enemy" ? "invade" : "other"}`, rand() < wr);
         }
       }
+      // When junglers reach each level; few games last to the late ones.
+      const lm = {};
+      if (role === "JUNGLE") for (let l = 2; l <= 18; l++) {
+        const n = Math.max(1, Math.round(games * 0.4 * Math.min(1, (19 - l) / 6)));
+        lm[l] = [Math.round(n * (62 + 38 * (l - 1) ** 1.33)), n];
+      }
       const clr = {};
       if (role === "JUNGLE") {
         const base = 170 + Math.round(c.power * 100 - 47);
@@ -239,7 +245,7 @@ for (const patch of [latest, previous]) {
           rt[`${key}|${w * 3}`] = [Math.round(per * 3 * n * (key === "x" ? 1000 : 1)), n];
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk } };
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk, lm } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
       const all = `${c.key}|${role}|${rank}`;
       summary.ranked[all] = addArrays(summary.ranked[all] ?? [], rankedOf(role, { m }));
