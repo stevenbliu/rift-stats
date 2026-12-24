@@ -566,12 +566,14 @@ export class CrawlEngine {
       event.builds++;
       for (const k of [p.champ, ...(p.experienced ? [`x${p.champ}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }
-    for (const p of parts) addRates(cellFor(p), rateWindows(timeline, p.puuid));
+    for (const p of parts) {
+      addRates(cellFor(p), rateWindows(timeline, p.puuid));
+      addLevels(cellFor(p), levelTimes(timeline, p.puuid));
+    }
     for (const p of parts) {
       if (p.role !== "JUNGLE") continue;
       const path = firstPath(timeline, p.puuid, p.team);
       if (path) addPath(cellFor(p), path, p.win);
-      addLevels(cellFor(p), levelTimes(timeline, p.puuid));
       addGold(cellFor(p), goldTimes(timeline, p.puuid));
       addRecalls(cellFor(p), recallTimes(timeline, p.puuid));
       const clear = firstClear(timeline, p.puuid, p.team);

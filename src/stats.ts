@@ -242,7 +242,7 @@ export type Pair = [games: number, wins: number];
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
  *  tm when each finished item of path was done, as "nth|item": [sum of seconds, games].
  *  tk trinkets: "n" games, "0|item" the starting one, "item|minute" the first swap (minutes in steps of 2, up to 40), "no" none.
- *  lm when a jungler reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
+ *  lm when the player reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
  *  gm a jungler's gold earned by each whole minute, as minute: [sum of gold, games], see goldTimes in clear.ts.
  *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts.
  *  rt what a player gained in each 3-minute window, as "key|start minute": [sum, games], see rateWindows in clear.ts. */
@@ -418,7 +418,7 @@ function addSums(cell: Cell, name: "lm" | "gm" | "rc" | "rt", pairs: [number | s
   }
 }
 
-/** Add when a jungler reached each level: lm[level] = [sum of seconds, games]. */
+/** Add when a player reached each level: lm[level] = [sum of seconds, games]. */
 export const addLevels = (cell: Cell, times: [number, number][]) => addSums(cell, "lm", times);
 /** Add a jungler's gold by each minute: gm[minute] = [sum of gold, games]. */
 export const addGold = (cell: Cell, golds: [number, number][]) => addSums(cell, "gm", golds);

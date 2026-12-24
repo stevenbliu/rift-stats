@@ -590,7 +590,7 @@ const clockHead = (clock) => {
   return `<span class="lane axis">${clock.over > 0 && clock.over < clock.end ? `<em style="left:${clock.at(clock.over)}%">avg game ends ${mmss(clock.over * 60)}</em>` : ""}${ticks.join("")}</span>`;
 };
 
-/** The most common skill at each level, at the average time of reaching it. Level times are only recorded for junglers. */
+/** The most common skill at each level, at the average time of reaching it. Laners' level times are recorded since 2026-12-23; without enough of them there's no lane. */
 function skillLane(r, clock) {
   const most = Math.max(0, ...Object.values(r.lm || {}).map(([, g]) => g));
   const marks = [];

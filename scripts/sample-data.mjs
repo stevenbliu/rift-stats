@@ -203,11 +203,11 @@ for (const patch of [latest, previous]) {
           add(jp, `${start}|${y < 0.55 ? "full" : y < 0.67 ? "recall3" : y < 0.74 ? "recall6" : y < 0.84 ? "fight3" : y < 0.93 ? "fight6" : y < 0.97 && start !== "enemy" ? "invade" : "other"}`, rand() < wr);
         }
       }
-      // When junglers reach each level; few games last to the late ones.
+      // When each level is reached; few games last to the late ones.
       const lm = {};
-      if (role === "JUNGLE") for (let l = 2; l <= 18; l++) {
+      for (let l = 2; l <= 18; l++) {
         const n = Math.max(1, Math.round(games * 0.4 * Math.min(1, (19 - l) / 6)));
-        lm[l] = [Math.round(n * (62 + 38 * (l - 1) ** 1.33)), n];
+        lm[l] = [Math.round(n * (62 + 38 * (l - 1) ** 1.33) * (support ? 1.25 : 1)), n];
       }
       const clr = {};
       if (role === "JUNGLE") {

@@ -582,6 +582,7 @@ describe("clear times", () => {
     withBuilds.info.frames[0].events = [
       { type: "ITEM_PURCHASED", timestamp: 5_000, participantId: 1, itemId: 1055 },
       ...[1, 2, 3, 1, 1, 4, 1, 2, 1].map((skillSlot, i) => ({ type: "SKILL_LEVEL_UP", timestamp: i, participantId: 1, skillSlot, levelUpType: "NORMAL" })),
+      { type: "LEVEL_UP", timestamp: 370_000, participantId: 1, level: 6 },
       ...[3006, 1038, 3031, 3036].map((itemId, i) => ({ type: "ITEM_PURCHASED", timestamp: 600_000 + i, participantId: 1, itemId })),
     ];
     const item = (total: number, tags: string[] = []) => ({ gold: { total, purchasable: true }, tags, maps: { 11: true } });
@@ -606,6 +607,7 @@ describe("clear times", () => {
     expect(r.st).toEqual({ 1055: [g, g] });
     expect(r.mx).toEqual({ QWE: [g, g] });
     expect(r.lv["6R"]).toEqual([g, g]);
+    expect(r.lm).toEqual({ 6: [370 * g, g] }); // laners too, from their level-ups
   });
 
   /** One player with the given matches, then nothing new. */
