@@ -240,6 +240,8 @@ export type Pair = [games: number, wins: number];
  *  bt boots per keystone: "ks|1|items|minute" plain, "ks|2|items|minute" finished (items = other items done by then, minutes in steps of 2),
  *  "ks|no" no finished boots by the end, "ks|n" games,
  *  mx skill max order ("QEW"), lv skill taken at each level ("1Q").
+ *  The same by build, which is "keystone-secondary tree" (buildKey): bs spells ("8010-8400|4-14"), bx max order ("8010-8400|QEW"),
+ *  bl skill at each level ("8010-8400|1Q"). Games from before 2026-12-28 are only in the role's own sp, mx and lv.
  *  tm when each finished item of path was done, as "nth|item": [sum of seconds, games].
  *  tk trinkets: "n" games, "0|item" the starting one, "item|minute" the first swap (minutes in steps of 2, up to 40), "no" none.
  *  lm when the player reached each level, as level: [sum of seconds, games], see levelTimes in clear.ts.
@@ -247,7 +249,7 @@ export type Pair = [games: number, wins: number];
  *  rc when a jungler went back to shop, as nth shop: [sum of seconds, games], see recallTimes in clear.ts.
  *  rt what a player gained in each 3-minute window, as "key|start minute": [sum, games], see rateWindows in clear.ts. */
 export const DETAIL_KEYS = ["ks", "it", "vs", "sp", "sub", "len", "side", "clr", "jp",
-  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc", "rt", "tm", "tk"] as const;
+  "pg", "rn", "sh", "st", "path", "cmp", "bt", "mx", "lv", "km", "lm", "gm", "rc", "rt", "tm", "tk", "bs", "bx", "bl"] as const;
 /**
  * km: a few metrics by keystone, as "keystone|metric": [sum, games]. Stored like the other splits, so each server and
  * rank keeps its own, and games from before it was recorded simply aren't in it.
@@ -271,6 +273,9 @@ export function parseDetail(json: string | null | undefined): Detail {
   return Object.fromEntries(DETAIL_KEYS.map((k) => [k, d[k] ?? {}])) as Detail;
 }
 
+/** A build on the champion page: its keystone and secondary tree. null when either is missing. */
+export const buildKey = (keystone: number | null | undefined, sub: number | null | undefined) => (keystone && sub ? `${keystone}-${sub}` : null);
+
 function bump(rec: Record<string, Pair>, key: number | string, win: boolean) {
   const k = String(key);
   const cur = rec[k] ?? [0, 0];
@@ -293,6 +298,8 @@ export function applyRow(t: Totals, row: Row): Totals {
   if (row.opp) bump(t.detail.vs, row.opp, row.win);
   if (row.sub) bump(t.detail.sub, row.sub, row.win);
   bump(t.detail.sp, row.spells.join("-"), row.win);
+  const build = buildKey(row.keystone, row.sub);
+  if (build) bump(t.detail.bs, `${build}|${row.spells.join("-")}`, row.win);
   if (row.runes) {
     const { primary, secondary, shards } = row.runes;
     if (primary.length === 4 && secondary.length === 2) bump(t.detail.pg, `${primary.join("-")}|${secondary.join("-")}`, row.win);
@@ -374,8 +381,8 @@ export function fastestClear(c: Clears): number {
 }
 
 /** Add one game's build and skill order to a saved cell. */
-export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boolean) {
-  const d = cell.d;
+export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boolean, sub?: number | null) {
+  const d = cell.d, build = buildKey(keystone, sub);
   if (b.start.length) bump((d.st ??= {}), b.start.join("-"), win);
   for (let i = 1; i <= b.path.length; i++) bump((d.path ??= {}), `${keystone ?? 0}|${b.path.slice(0, i).join(">")}`, win);
   b.parts.forEach((x, i) => bump((d.cmp ??= {}), `${i + 1}|${x.item}|${x.parts.join(">")}`, win));
@@ -395,6 +402,9 @@ export function addBuild(cell: Cell, b: Build, keystone: number | null, win: boo
   tk(b.trinket.swap ? `${b.trinket.swap}|${Math.min(40, Math.floor(b.trinket.at / 60) - (Math.floor(b.trinket.at / 60) % 2))}` : "no");
   if (b.max) bump((d.mx ??= {}), b.max, win);
   [...b.levels].forEach((s, i) => bump((d.lv ??= {}), `${i + 1}${s}`, win));
+  if (!build) return;
+  if (b.max) bump((d.bx ??= {}), `${build}|${b.max}`, win);
+  [...b.levels].forEach((s, i) => bump((d.bl ??= {}), `${build}|${i + 1}${s}`, win));
 }
 
 /** The most common entries. A path is never more common than its beginning, so ties go to the shorter one, then by name. */

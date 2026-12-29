@@ -548,7 +548,7 @@ function laneMarks(r, x) {
   if (boots.plain.g) marks.push({ id: 1001, min: boots.plain.min / boots.plain.g, label: avgMin(boots.plain), small: true, tip: bootsTip(boots) });
   let last = 4;
   mainPath(r.path, x.keystone).forEach((s, i) => {
-    if (SUPPORT_ITEMS.has(s.id)) return; // no time is logged for it; it sits in the Start column
+    if (SUPPORT_ITEMS.has(s.id)) return; // no time is logged for it; it sits before the lane
     const secs = itemTime(r, i + 1, s.id), isBoots = dd.items[s.id]?.boots && boots.done.g;
     const min = secs != null ? secs / 60 : isBoots ? boots.done.min / boots.done.g : last + 6;
     const guess = secs == null && !isBoots;
@@ -564,7 +564,7 @@ function clockOf(r, lanes) {
   const over = derive(r.m).len / 60;
   const end = Math.max(30, Math.min(45, Math.ceil(Math.max(over + 1 || 0, ...lanes.flat().map((m) => m.min)) / 5) * 5));
   // About the lane's width in px (the columns before it are fixed), to turn an icon's size into a share of it.
-  const width = innerWidth > 900 ? Math.min(1720, innerWidth / zoom - 48) - 580 : innerWidth - 90;
+  const width = innerWidth > 900 ? Math.min(1720, innerWidth / zoom - 48) - 650 : innerWidth - 90;
   return { end, over, at: (min) => (Math.max(0, Math.min(min, end)) / end) * 100, room: (px) => (px / Math.max(200, width)) * 100 };
 }
 
@@ -601,7 +601,7 @@ function skillLane(r, clock) {
   }
   if (marks.length < 6) return "";
   const at = spread(clock, marks, clock.room(innerWidth > 900 ? 26 : 17));
-  return `<div class="combo shared"><span class="what">Skills <small>at the time of each level</small></span>${lane(clock, marks.map((m, i) =>
+  return `<div class="lrow"><span class="what">Skills <small>${r.shared?.lv ? "all builds, " : ""}at each level</small></span>${lane(clock, marks.map((m, i) =>
     `<span class="lv k${m.k}" style="left:${at[i].toFixed(2)}%" data-tip="Level ${m.l} at ${mmss(m.min * 60)} on average: ${m.k}"><i>${m.l}</i>${m.k}</span>`).join(""), "sklane")}</div>`;
 }
 
@@ -629,7 +629,7 @@ function trinketLane(r, clock) {
   const marks = [{ id: start, min: 0, label: "start", tip: `${name(start)}, the starting trinket${kept ? `\nKept all game: ${pct(kept.g / t.n, 0)}, ${pct(kept.w / kept.g, 0)} win` : ""}` },
     ...swaps.map((x) => ({ id: x.k, min: x.min / x.g, g: x.g, w: x.w, label: avgMin(x), tip: `${name(x.k)}: ${pct(x.g / t.n, 0)} of games swap to it first, at ${avgMin(x)} on average\n${num(x.g)} games, ${pct(x.w / x.g, 0)} win` }))].sort((a, b) => a.min - b.min);
   const at = spread(clock, marks, clock.room(innerWidth > 900 ? 160 : 60));
-  return `<div class="combo shared"><span class="what">Trinket <small class="tkey">${swaps.map((x) => `<span><i class="${shade(x.k)}"></i>${esc(name(x.k).split(" ")[0])}</span>`).join("")}${kept ? `<span>${pct(kept.g / t.n, 0)} never swap</span>` : ""}</small></span>${lane(clock, `<span class="tswap">${bars}</span>${marks.map((m, i) =>
+  return `<div class="lrow"><span class="what">Trinket <small class="tkey">${swaps.map((x) => `<span><i class="${shade(x.k)}"></i>${esc(name(x.k).split(" ")[0])}</span>`).join("")}${kept ? `<span>${pct(kept.g / t.n, 0)} never swap</span>` : ""}</small></span>${lane(clock, `<span class="tswap">${bars}</span>${marks.map((m, i) =>
     `<span class="mk" style="left:${at[i].toFixed(2)}%" data-tip="${esc(m.tip)}">${itemImg(m.id)}<span class="tx"><b>${m.label}</b>${m.g ? `<span><small>${share(m.g, t.n)}</small> ${wrPill(m.w, m.g)}</span>` : ""}</span></span>`).join("")}`, "trinkets")}</div>`;
 }
 
@@ -690,7 +690,7 @@ function skillGrid(r, onLane) {
   };
   const orders = byGames(r.mx).slice(0, 2), mxTotal = sumGames(r.mx);
   return `<div class="skwrap${onLane ? " only" : ""}">${onLane ? "" : `<div class="sk">${[levels.slice(0, 9), levels.slice(9)].map((row) => `<div class="skrow">${row.map(cell).join("")}</div>`).join("")}</div>`}
-    ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games"><span class="seq">${[...x.k].map((y) => `<span class="key k${y}">${y}</span>`).join("›")}</span>
+    ${orders.length ? `<div class="maxes"><div class="colhead"><span>Max order</span><span></span><span>Pick</span><span>Win</span></div>${orders.map((x) => `<div data-tip="${num(x.g)} games">${seqKeys(x.k)}
       <span class="track"><i style="width:${(x.g / mxTotal) * 100}%"></i></span><span class="pg"><b>${share(x.g, mxTotal)}</b><small>${gameCount(x.g)}</small></span>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : ""}</div>`;
 }
 
@@ -704,26 +704,57 @@ function runeCombos(r) {
     const trees = ids.map(([first]) => treeOf(first));
     if (!trees[0] || !trees[1]) continue;
     const k = `${ids[0][0]}-${trees[1].id}`;
-    const x = (combos[k] ??= { k, keystone: ids[0][0], trees, g: 0, w: 0, rn: {}, pages: [] });
+    const x = (combos[k] ??= { k, keystone: ids[0][0], trees, g: 0, w: 0, rn: {} });
     x.g += g; x.w += w;
-    x.pages.push({ ids, g });
     for (const id of ids.flat()) { const n = (x.rn[id] ??= [0, 0]); n[0] += g; n[1] += w; }
   }
-  for (const x of Object.values(combos)) x.page = x.pages.sort((a, b) => b.g - a.g)[0].ids;
+  // The page to copy: the most picked rune of each row, and of the secondary tree's rows the two most picked.
+  for (const x of Object.values(combos)) {
+    const best = (slot) => slot.reduce((a, b) => ((x.rn[b]?.[0] || 0) > (x.rn[a]?.[0] || 0) ? b : a));
+    const second = x.trees[1].slots.slice(1).map(best), top = [...second].sort((a, b) => (x.rn[b]?.[0] || 0) - (x.rn[a]?.[0] || 0)).slice(0, 2);
+    x.page = [[x.keystone, ...x.trees[0].slots.slice(1).map(best)], second.filter((id) => top.includes(id))];
+  }
   return Object.values(combos).sort((a, b) => b.g - a.g);
 }
 
-/** The rows shown to begin with: the three most picked, so the Build tab fits one screen; the rest on request. */
+/** The builds shown to begin with: the three most picked, so the Build tab fits one screen; the rest on request. */
 const listed = (combos) => combos.slice(0, 3);
 
-/** The role's stat shards (pages are recorded without them): all three choices per row, the most common ringed. */
-function shardGrid(r) {
-  if (!Object.keys(r.sh || {}).length) return `<p class="empty">Not enough games yet.</p>`;
-  return `<div class="shardgrid">${SHARD_ROWS.map(([label, ids], slot) => {
+const OWN_MIN = 10; // games before a build's own spells and skills are shown instead of the role's
+/**
+ * The role as seen by one build (keystone and secondary tree): spells, max orders and skill levels come from its own games.
+ * They're recorded per build since 2026-12-28; a split without enough of them stays the role's and is named in shared.
+ */
+function forBuild(r, x) {
+  const out = { ...r, shared: {} };
+  for (const [to, from] of [["sp", "bs"], ["mx", "bx"], ["lv", "bl"]]) {
+    const own = {};
+    for (const [k, v] of Object.entries(r[from] || {})) if (x && k.startsWith(`${x.k}|`)) own[k.slice(x.k.length + 1)] = v;
+    const games = to === "lv" ? [..."QWER"].reduce((n, q) => n + (own[1 + q]?.[0] || 0), 0) : sumGames(own);
+    if (games >= OWN_MIN) out[to] = own; else out.shared[to] = true;
+  }
+  return out;
+}
+
+/**
+ * The build's rune page laid out as in the game: every rune in its place, the most picked of each row ringed.
+ * Shares are of the build's games, shown for the picked runes and any other with 10% or more; the rest are in the tip.
+ * Shards are recorded for the role only.
+ */
+function runePage(r, x) {
+  const picked = new Set(x.page.flat());
+  const cell = (img, on, name, g, w, n, note = "") => `<span class="rn${on ? " on" : ""}" data-tip="${esc(name)}\n${share(g, n)}${g ? `, ${pct(w / g, 0)} win` : ""}${note}">${img}<small>${on || g / n >= 0.1 ? share(g, n) : ""}</small></span>`;
+  const slots = (tree, from) => tree.slots.slice(from).map((slot, i) => `<div class="rslot${from + i === 0 ? " keys" : ""}">${slot.map((id) => {
+    const [g, w] = x.rn[id] || [0, 0];
+    return cell(runeImg(id), picked.has(id), dd.runes[id]?.name || id, g, w, x.g);
+  }).join("")}</div>`).join("");
+  const head = (tree) => `<h3>${runeImg(tree.id)}${esc(dd.runes[tree.id]?.name || "")}</h3>`;
+  const shards = !Object.keys(r.sh || {}).length ? "" : `<div class="shardgrid">${SHARD_ROWS.map(([label, ids], slot) => {
     const n = sumGames(Object.fromEntries(Object.entries(r.sh).filter(([k]) => k.startsWith(`${slot}:`)))) || 1;
     const list = ids.map((id) => [id, r.sh[`${slot}:${id}`] || [0, 0]]), top = Math.max(...list.map(([, [g]]) => g));
-    return list.map(([id, [g, w]]) => `<span class="sh ${g && g === top ? "on" : ""}" data-tip="${esc(SHARDS[id][0])}\n${label} shard: ${share(g, n)}${g ? `, ${pct(w / g, 0)} win` : ""}, every page in the role">${shardImg(id)}<small>${share(g, n)}</small></span>`).join("");
+    return `<div class="rslot">${list.map(([id, [g, w]]) => cell(shardImg(id), g && g === top, SHARDS[id][0], g, w, n, `\n${label} shard, every build in the role`)).join("")}</div>`;
   }).join("")}</div>`;
+  return `<div class="rpage" role="group" aria-label="Rune page"><div>${head(x.trees[0])}${slots(x.trees[0], 0)}</div><div>${head(x.trees[1])}${slots(x.trees[1], 1)}${shards}</div></div>`;
 }
 
 /** Per-game numbers of everyone with the chosen row's keystone, next to the role's own. */
@@ -749,65 +780,79 @@ function keystoneStats(r, x) {
   }).join("")}</div>`;
 }
 
-/** One lane per keystone and secondary runes on a shared game clock; a chosen row opens its components and item orders. */
-function comboRows(r, pick) {
+const seqKeys = (order) => `<span class="seq">${[...order].map((y) => `<span class="key k${y}">${y}</span>`).join("›")}</span>`;
+const itemNames = (ids) => ids.map((id) => dd.items[id]?.name || id);
+
+/** One build to choose from: its runes, pick and win rate, then its spells, max order and first three items. */
+function buildCard(r, x, games, on) {
+  const b = forBuild(r, x), name = (id) => esc(dd.runes[id]?.name || id);
+  const spells = byGames(b.sp)[0], order = byGames(b.mx)[0], core = topBuilds(r.path, x.keystone, 1).list[0];
+  const part = (html, tip, shared) => `<span class="${shared ? "shared" : ""}" data-tip="${esc(tip)}${shared ? "\nEvery build in the role: this one has too few games recorded" : ""}">${html}</span>`;
+  return `<button class="bcard" data-combo="${x.k}" aria-pressed="${on}">
+    <span class="bk">${runeImg(x.keystone)}${runeImg(x.trees[1].id)}</span>
+    <span class="bn">${name(x.keystone)} <small>+ ${name(x.trees[1].id)}</small></span>
+    <span class="br"><b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}</span>
+    <span class="bp">${spells ? part(spells.k.split("-").map(spellImg).join(""), "Most common spells", b.shared.sp) : ""}${order ? part(seqKeys(order.k), "Most common max order", b.shared.mx) : ""}${core ? part(core.ids.map((id) => itemImg(id)).join(""), itemNames(core.ids).join(" › ")) : ""}</span></button>`;
+}
+
+/** What has no time on the clock: starting items, the support item and free boots. Junglers' pet is among the starting items. */
+function untimed(r, x) {
+  const starts = byGames(r.st), startGames = sumGames(r.st), foot = x.rn[FOOTWEAR];
+  const quests = Object.entries(r.it || {}).filter(([id, [g]]) => SUPPORT_ITEMS.has(Number(id)) && g / (r.games || 1) >= 0.1).sort((a, b) => b[1][0] - a[1][0]);
+  return `${starts.length ? `<span class="step start" data-tip="${esc(`Starting items, every game in the role:\n${starts.slice(0, 4).map((s) => `${itemNames(s.k.split("-")).join(" + ")}: ${share(s.g, startGames)}, ${pct(s.w / s.g, 0)} win`).join("\n")}`)}"><span class="made">${starts[0].k.split("-").map((id) => itemImg(id, "icon xs")).join("")}</span><span class="t">start ${share(starts[0].g, startGames)}</span></span>` : ""}${
+    quests.length ? `<span class="step" data-tip="${esc(`Support item finished by the end, share of games:\n${quests.map(([id, [g]]) => `${dd.items[id]?.name || id}: ${share(g, r.games)}`).join("\n")}`)}">${itemImg(quests[0][0])}<span class="t">quest</span></span>` : ""}${
+    foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}`;
+}
+
+/** The most common item order with components, pick and win rates. */
+function itemSteps(r, x) {
+  const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone);
+  let nth = 0;
+  return `${steps.length && boots.plain.g ? `<span class="step" data-tip="${esc(bootsTip(boots))}">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : ""}${steps.map((s) => {
+    const isBoots = dd.items[s.id]?.boots;
+    if (!isBoots) nth++;
+    const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
+    const secs = itemTime(r, s.nth, s.id);
+    return `<span class="step it" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
+      ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
+  }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
+}
+
+/** Item builds of the keystone, told apart by their first three finished items in order. */
+function itemBuilds(r, x) {
+  const { games, list } = topBuilds(r.path, x.keystone, 3), shown = list.filter((b, i) => !i || b.g >= 2);
+  if (!shown.length) return `<p class="empty">No games with three finished items yet.</p>`;
+  return `<div class="mini ibuilds"><div class="colhead"><span>First three items</span><span>Pick</span><span>Win</span></div>${shown.map((b) =>
+    `<div data-tip="${esc(itemNames(b.ids).join(" › "))}\n${num(b.g)} of ${num(games)} games with three items"><span class="icons">${b.ids.map((id) => itemImg(id)).join("<i>›</i>")}</span><b class="val">${share(b.g, games)}</b>${wrPill(b.w, b.g)}</div>`).join("")}</div>`;
+}
+
+/**
+ * The Build tab: builds to choose from (keystone and secondary tree), then everything about the chosen one: its rune page
+ * as in the game beside its items, skills and trinket on one game clock, and its skills, spells and item builds below.
+ */
+function buildPanel(r, pick) {
   const combos = runeCombos(r), games = combos.reduce((n, x) => n + x.g, 0);
-  const chosen = combos.find((x) => x.k === pick.combo) || combos[0];
-  const shown = pick.all ? combos : listed(combos, games), rest = combos.length - shown.length;
-  const runeName = (id) => esc(dd.runes[id]?.name || id);
-  // Each rune of the row's page with its share of the row's games; the tip lists every choice in its slot.
-  const slotOf = (tree, id) => tree.slots.find((slot) => slot.includes(id)) || [id];
-  const rune = (x, tree, id, cls) => {
-    const n = x.rn[id] || [0, 0];
-    const others = slotOf(tree, id).map((o) => [o, x.rn[o] || [0, 0]]).sort((a, b) => b[1][0] - a[1][0]);
-    const tip = `${runeName(id)}\n${others.map(([o, [g, w]]) => `${o === id ? "› " : ""}${dd.runes[o]?.name || o}: ${share(g, x.g)}${g ? `, ${pct(w / g, 0)} win` : ""}`).join("\n")}`;
-    return `<span class="rn" data-tip="${esc(tip)}">${runeImg(id, cls)}<small>${share(n[0], x.g)}</small></span>`;
-  };
-  // Neither of these is in the item order, so the row opens with the most common one:
-  // junglers' pet is bought at the start (starting items); the support item's upgrade isn't logged (end-of-game items).
-  const lead = (counts, total, ids, note, label) => {
-    const games = {};
-    for (const [k, [g]] of Object.entries(counts || {})) for (const id of new Set(k.split("-").map(Number))) if (ids.has(id)) games[id] = (games[id] || 0) + g;
-    const common = Object.entries(games).filter(([, n]) => n / total >= 0.1).sort((a, b) => b[1] - a[1]), id = common[0]?.[0];
-    const tip = common.map(([x, n]) => `${dd.items[x]?.name || x}: ${share(n, total)}`).join("\n");
-    return id ? `<span class="step" data-tip="${esc(`${note}, share of games:\n${tip}`)}">${itemImg(id)}<span class="t">${label}</span></span>` : "";
-  };
-  // Starting items are recorded for the role, not per keystone, so every row opens with the role's most common set.
-  const starts = byGames(r.st), startGames = sumGames(r.st);
-  const start = starts.length ? `<span class="step start" data-tip="${esc(`Starting items, every game in the role:\n${starts.slice(0, 4).map((x) => `${x.k.split("-").map((id) => dd.items[id]?.name || id).join(" + ")}: ${share(x.g, startGames)}, ${pct(x.w / x.g, 0)} win`).join("\n")}`)}"><span class="made">${starts[0].k.split("-").map((id) => itemImg(id, "icon xs")).join("")}</span><span class="t">start ${share(starts[0].g, startGames)}</span></span>` : "";
-  const quest = lead(r.it, r.games || 1, SUPPORT_ITEMS, "Support item finished by the end", "quest");
-  /** What has no time on the clock: starting items, the support item and free boots. */
-  const untimed = (x) => {
-    const foot = x.rn[FOOTWEAR];
-    return `${start}${quest}${foot && foot[0] / x.g >= 0.1 ? `<span class="step" data-tip="Magical Footwear in ${share(foot[0], x.g)} of these pages">${itemImg(2422)}<span class="t">free ${share(foot[0], x.g)}</span></span>` : ""}`;
-  };
-  const items = (x) => {
-    const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone);
-    const first = steps.length && boots.plain.g ? `<span class="step" data-tip="${esc(bootsTip(boots))}">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : "";
-    let nth = 0;
-    // Other popular builds with this keystone, by their first three items; the one the main order starts with is left out.
-    const core = steps.filter((st) => !dd.items[st.id]?.boots).slice(0, 3).map((st) => st.id).join(">");
-    const { games: built, list } = topBuilds(r.path, x.keystone, 4);
-    const alts = list.filter((b) => b.ids.join(">") !== core && b.g >= 2).slice(0, 2); // two, so a row keeps to one "Also" line
-    const altLine = alts.length ? `<span class="alts"><span class="t">Also</span>${alts.map((b) => `<span class="alt" data-tip="${esc(b.ids.map((id) => dd.items[id]?.name || id).join(" › "))}\n${share(b.g, built)} of ${num(built)} games with three items, ${num(b.g)} games">${b.ids.map((id) => itemImg(id, "icon xs")).join("")}<b>${share(b.g, built)}</b>${wrPill(b.w, b.g)}</span>`).join("")}</span>` : "";
-    return `${first}${steps.map((s) => {
-      const isBoots = dd.items[s.id]?.boots;
-      if (!isBoots) nth++;
-      const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
-      const secs = itemTime(r, s.nth, s.id);
-      return `<span class="step it" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
-        ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
-    }).join("")}${altLine}` || `<span class="muted">No item orders recorded yet.</span>`;
-  };
-  const lanes = shown.map((x) => laneMarks(r, x)), clock = clockOf(r, lanes);
-  return `<div class="combos"><div class="combo colhead"><span>Runes</span><span>Pick</span><span>Win</span><span>Start</span>${clockHead(clock)}</div>${shown.map((x, i) => `
-      <button class="combo" data-combo="${x.k}" aria-pressed="${x === chosen}" aria-expanded="${x.k === pick.open}" aria-label="${runeName(x.keystone)} with ${runeName(x.trees[1].id)}">
-        <span class="page"><span data-tip="${runeName(x.keystone)} and ${runeName(x.trees[1].id)}\n${num(x.g)} games">${runeImg(x.keystone, "icon key")}</span><span class="rest"><span>${x.page[0].slice(1).map((id) => rune(x, x.trees[0], id, "icon sm")).join("")}</span><span>${x.page[1].map((id) => rune(x, x.trees[1], id, "icon sm")).join("")}</span></span></span>
-        <b class="pk" style="--p:${(x.g / games).toFixed(3)}" data-tip="${num(x.g)} games">${share(x.g, games)}</b>${wrPill(x.w, x.g)}<span class="steps untimed">${untimed(x)}</span>${itemLane(clock, lanes[i])}</button>
-      ${x.k === pick.open ? `<div class="ctree" id="tree"><div class="steps">${items(x)}</div><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${runeName(x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}`).join("")}
-      ${skillLane(r, clock)}${trinketLane(r, clock)}</div>
-    <p class="muted note"><span data-tip="Each row shows its most common page; under each rune is its share of the row's games, and hovering it lists every choice in its slot. Items sit at their average finish time, faded when that is after the average game ends. Starting items, skills and trinkets are the role's; item orders and boots count every game with that keystone.">${num(games)} games with full rune pages <span class="qmark">?</span></span> · Choose a row for its components and every item order.${lanes.flat().some((m) => m.guess) ? " Items with a dashed edge have no finish time yet: they're in order, not at their minute." : ""}
-      ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p>`;
+  const x = combos.find((y) => y.k === pick.combo) || combos[0], b = forBuild(r, x);
+  const shown = pick.all ? combos : listed(combos), rest = combos.length - shown.length;
+  const marks = laneMarks(r, x), clock = clockOf(r, [marks]), skills = skillLane(b, clock);
+  const from = (split) => (b.shared[split] ? ` <span class="muted" data-tip="This build has under ${OWN_MIN} games with these recorded, so they're from every build in the role.">all builds</span>` : "");
+  const spells = byGames(b.sp), spellGames = sumGames(b.sp), started = sumGames(Object.fromEntries(Object.entries(b.lv || {}).filter(([k]) => parseInt(k) === 1)));
+  return `<div class="card"><div class="cardhead"><h2>Builds</h2>${legend()}</div>
+      <div class="bcards">${shown.map((y) => buildCard(r, y, games, y === x)).join("")}</div>
+      <div class="bmain">${runePage(r, x)}
+        <div class="lanes"><div class="lrow"><span></span>${clockHead(clock)}</div>
+          <div class="lrow items"><span class="what"><span class="steps untimed">${untimed(r, x)}</span></span>${itemLane(clock, marks)}</div>
+          ${skills}${trinketLane(r, clock)}</div></div>
+      ${pick.open ? `<div class="ctree" id="tree"><div class="steps">${itemSteps(r, x)}</div><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${esc(dd.runes[x.keystone]?.name || x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}
+      <p class="muted note"><button class="link back" data-orders="1" aria-expanded="${!!pick.open}">${pick.open ? "Hide item orders" : "Components and every item order"}</button> · <span data-tip="A build is a keystone with a secondary tree; the rings mark the most picked rune of each row. Runes, spells and skills count its own games. Items and boots count every game with its keystone. Shards, starting items, trinkets and level times are the role's. Items sit at their average finish time, faded when that is after the average game ends.">${num(games)} games with full rune pages <span class="qmark">?</span></span>${marks.some((m) => m.guess) ? " · Items with a dashed edge have no finish time yet: they're in order, not at their minute." : ""}
+        ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p></div>
+    <div class="b-foot${skills ? "" : " levels"}">
+      <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="From ${num(started)} games. The most common skill at each level, with its share; hover a level for the rest.">?</span>${from("mx")}</h2>${skillGrid(b, !!skills)}</div>
+      <div class="card"><h2>Spells${from("sp")}</h2>${spellGames ? `<div class="mini"><div class="colhead"><span></span><span>Pick</span><span>Win</span></div>${common(spells, spellGames).slice(0, 3).map((s) =>
+        `<div data-tip="${num(s.g)} games"><span class="icons">${s.k.split("-").map(spellImg).join("")}</span><b class="val">${share(s.g, spellGames)}</b>${wrPill(s.w, s.g)}</div>`).join("")}</div>` : `<p class="empty">Not enough games yet.</p>`}</div>
+      <div class="card"><h2>Item builds <span class="qmark" data-tip="The first three finished items in order, boots left out, in every game with this keystone.">?</span></h2>${itemBuilds(r, x)}</div>
+      <div class="card"><h2>Per game <span class="qmark" data-tip="Averages of every game with this keystone.">?</span></h2><div id="kst">${keystoneStats(r, x)}</div></div>
+    </div>`;
 }
 
 // ---------- champion page ----------
@@ -973,11 +1018,11 @@ async function viewChampion(slug, params) {
     peers = list ? addGrades(list.champions.map((x) => ({ ...x, ...derive(x), ...ranked(x) })), list.totalMatches || 1) : [];
     draw();
   };
-  /** The cards that follow the chosen row. */
-  const details = (r) => {
+  /** The Build tab's contents, or null without rune pages. Also sets the build the calculator opens with. */
+  const builds = (r) => {
     const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
-    rememberBuild(c, r, x);
-    return { kst: keystoneStats(r, x), levels: !!(x && skillLane(r, clockOf(r, []))) };
+    rememberBuild(c, forBuild(r, x), x);
+    return x ? buildPanel(r, pick) : null;
   };
   const draw = () => {
     const roles = data.roles;
@@ -1081,21 +1126,9 @@ async function viewChampion(slug, params) {
       return `<div class="hrow" style="grid-template-columns: 1fr 1.6fr 112px"><span class="n">${label}<small>${num(g)} games</small></span>${wrBar(w, g)}<span class="val">${g ? wrCell(w, g) : "–"}</span></div>`;
     }).join("");
 
-    const spells = byGames(r.sp), spellGames = sumGames(r.sp);
-    const spellsCard = `<div class="card"><h2>Spells</h2>${spellGames ? `<div class="mini"><div class="colhead"><span></span><span>Pick</span><span>Win</span></div>${common(spells, spellGames).slice(0, 2).map((x) =>
-      `<div data-tip="${num(x.g)} games"><span class="icons">${x.k.split("-").map(spellImg).join("")}</span><b class="val">${share(x.g, spellGames)}</b>${wrPill(x.w, x.g)}</div>`).join("")}</div>` : `<p class="empty">Not enough games yet.</p>`}</div>`;
-
-    const chosen = details(r);
     $("#cbody").innerHTML = `
-      <div data-panel="build" class="buildtab">
-        <div class="card"><div class="cardhead"><h2>Builds over the game</h2>${legend()}</div><div id="combos">${runeCombos(r).length ? comboRows(r, pick) : `<p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}`}</div></div>
-        <div class="b-foot">
-          <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="The most common skill at each level, of ${num(sumGames(Object.fromEntries(Object.entries(r.lv || {}).filter(([k]) => parseInt(k) === 1))))} games, with its share; hover a level for the rest.">?</span></h2>${skillGrid(r, chosen.levels)}</div>
-          ${spellsCard}
-          <div class="card"><h2>Shards</h2>${shardGrid(r)}</div>
-          <div class="card"><h2>Per game <span class="qmark" data-tip="Averages of every game with the chosen row's keystone.">?</span></h2><div id="kst">${chosen.kst}</div></div>
-        </div>
-      </div>
+      <div data-panel="build" class="buildtab">${builds(r) ?? `<div class="card"><h2>Builds</h2><p class="empty">No runes recorded yet.</p>${pickRows(byGames(r.ks).slice(0, 6), sumGames(r.ks) || 1, "Keystone", (k) => `${runeImg(k)}<span class="n">${esc(dd.runes[k]?.name || k)}</span>`)}</div>
+        <div class="card"><h2>Skill order</h2>${skillGrid(r)}</div>`}</div>
 
       <div data-panel="matchups">
         <div class="grid-vs">
@@ -1164,7 +1197,7 @@ async function viewChampion(slug, params) {
 
   redrawBuilds = () => {
     const r = data?.roles?.find((x) => x.role === role);
-    if (r && $("#combos .combo")) $("#combos").innerHTML = comboRows(r, pick);
+    if (r && $(".bcard")) $(".buildtab").innerHTML = builds(r);
   };
   $("#cbody").addEventListener("input", (e) => {
     if (e.target.id !== "vsfind") return;
@@ -1179,15 +1212,13 @@ async function viewChampion(slug, params) {
       $(`button[data-vs="${vsSort}"]`)?.focus();
       return;
     }
-    const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]");
+    const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]") || e.target.closest("button[data-orders]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
     const { combo, more } = b.dataset;
-    // Choosing a row opens its full item tree under it; choosing it again closes it.
-    if (combo) { pick.open = pick.open === combo ? null : combo; pick.combo = combo; } else pick.all = more === "1";
-    $("#combos").innerHTML = comboRows(r, pick);
-    for (const [k, html] of Object.entries(details(r))) if (combo && $(`#${k}`)) $(`#${k}`).innerHTML = html;
-    $(combo ? `button[data-combo="${combo}"]` : "button[data-more]")?.focus(); // the clicked button was drawn again
+    if (combo) pick.combo = combo; else if (more) pick.all = more === "1"; else pick.open = !pick.open;
+    $(".buildtab").innerHTML = builds(r);
+    $(combo ? `button[data-combo="${combo}"]` : more ? "button[data-more]" : "button[data-orders]")?.focus(); // the clicked button was drawn again
   });
   $("#sections").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tab]");

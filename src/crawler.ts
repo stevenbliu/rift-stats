@@ -71,7 +71,7 @@ interface Queued { id: string; rank: number; prio: number; tries: number; after?
 interface Waiting {
   id: string;
   patch: string;
-  parts: { puuid: string; champ: number; team: number; role: string; win: boolean; keystone: number | null; tier: string; experienced: boolean }[];
+  parts: { puuid: string; champ: number; team: number; role: string; win: boolean; keystone: number | null; sub: number | null; tier: string; experienced: boolean }[];
 }
 
 interface PerChamp { patch: string; n: Record<string, number> }
@@ -518,7 +518,7 @@ export class CrawlEngine {
     const waiting: Waiting = {
       id: match.metadata.matchId, patch,
       parts: match.info.participants.map((p) => ({
-        puuid: p.puuid, champ: p.championId, team: p.teamId, role: p.teamPosition, win: p.win, keystone: keystoneOf(p),
+        puuid: p.puuid, champ: p.championId, team: p.teamId, role: p.teamPosition, win: p.win, keystone: keystoneOf(p), sub: p.perks?.styles?.[1]?.style ?? null,
         tier: tierKey(tier, groups.get(p.puuid) ?? 0), experienced: isExperienced(groups.get(p.puuid) ?? 0),
       })),
     };
@@ -562,7 +562,7 @@ export class CrawlEngine {
     for (const p of items ? parts : []) {
       const id = timeline.info.participants?.find((x) => x.puuid === p.puuid)?.participantId;
       if (!id) continue;
-      addBuild(cellFor(p), buildOf(timeline, id, items!), p.keystone, p.win);
+      addBuild(cellFor(p), buildOf(timeline, id, items!), p.keystone, p.win, p.sub);
       event.builds++;
       for (const k of [p.champ, ...(p.experienced ? [`x${p.champ}`] : [])]) s.builds.n[k] = (s.builds.n[k] ?? 0) + 1;
     }

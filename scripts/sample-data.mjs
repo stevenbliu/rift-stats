@@ -151,7 +151,7 @@ for (const patch of [latest, previous]) {
         own_jg: per(role === "JUNGLE" ? mins * 4.6 : 2), enemy_jg: per(role === "JUNGLE" ? 8 + rand() * 10 : 1), scuttles: per(role === "JUNGLE" ? 2 + rand() * 2 : 0.2),
       };
       // Builds, skill orders and runes: random walks weighted towards each champion's favourites.
-      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, bt = {}, mx = {}, lv = {}, tm = {}, tk = {};
+      const pg = {}, rn = {}, sh = {}, st = {}, path = {}, cmp = {}, bt = {}, mx = {}, lv = {}, tm = {}, tk = {}, bs = {}, bx = {}, bl = {};
       const add = (rec, k, win) => { const p = (rec[k] ??= [0, 0]); p[0]++; if (win) p[1]++; };
       const lean = (list) => list[Math.floor(rand() ** 2.2 * list.length)];
       for (let i = 0; i < Math.min(150, Math.ceil(games * 0.4)); i++) {
@@ -164,12 +164,16 @@ for (const patch of [latest, previous]) {
           if (!picks.includes(id)) picks.push(id);
         }
                 add(st, role === "JUNGLE" ? "1101-2003" : rand() < 0.7 ? "1055-2003" : "1054-2003", win);
-        const order = lean(["QEW", "QWE", "EQW"]);
+        // Each keystone leans towards its own secondary tree, spells and max order.
+        const t1 = trees[c.key % 5], t2 = trees[(c.key % 5 + (rand() < 0.7 ? 2 : 3)) % 5];
+        const primary = t1.slots.map((x) => lean(x.runes).id), build = `${primary[0]}-${t2.id}`;
+        const orders = ["QEW", "QWE", "EQW"], order = lean(orders.map((_, x) => orders[(x + primary[0]) % 3]));
         add(mx, order, win);
+        add(bx, `${build}|${order}`, win);
         const levels = (order + order[0] + order[0] + "R" + order[0] + order[1] + order[0] + order[1] + "R" + order[1] + order[1] + order[2] + order[2] + "R" + order[2] + order[2]).slice(0, 11 + Math.floor(rand() * 8));
-        [...levels].forEach((x, l) => add(lv, `${l + 1}${x}`, win));
-        const [t1, t2] = [trees[c.key % 5], trees[(c.key % 5 + 2) % 5]];
-        const primary = t1.slots.map((x) => lean(x.runes).id);
+        [...levels].forEach((x, l) => { add(lv, `${l + 1}${x}`, win); add(bl, `${build}|${l + 1}${x}`, win); });
+        const pair = lean(Object.keys(sp).sort((x, y) => (Number(x.split("-")[1]) * primary[0]) % 7 - (Number(y.split("-")[1]) * primary[0]) % 7));
+        if (pair) add(bs, `${build}|${pair}`, win);
         // Each keystone leans towards its own items.
         const shift = primary[0] % c.items.length;
         for (const id of picks) {
@@ -245,7 +249,7 @@ for (const patch of [latest, previous]) {
           rt[`${key}|${w * 3}`] = [Math.round(per * 3 * n * (key === "x" ? 1000 : 1)), n];
         }
       }
-      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk, lm } };
+      (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk, lm, bs, bx, bl } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
       const all = `${c.key}|${role}|${rank}`;
       summary.ranked[all] = addArrays(summary.ranked[all] ?? [], rankedOf(role, { m }));

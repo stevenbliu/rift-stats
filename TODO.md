@@ -4,7 +4,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ## Queue
 - [ ] **Diamond games on the live site** (2026-12-21: ladders hold 9,050 again, yet 0 Diamond games on 16.24; visits all Master+, since Masters built up larger missing counts while Diamonds were being trimmed). Done when Diamond has games on 2026-12-23, or a rank weight or reserved share is added (README, "Who gets a visit").
-- [ ] **Item, level and trinket times live** (after a deploy and a day of games): done when items sit at their times on the Build timeline (no dashed edges), trinket swaps show, laners have the Skills lane, and champ_packed rows grew by a measured amount (README, Storage).
+- [ ] **Item, level and trinket times live** (after a deploy and a day of games): done when items sit at their times on the Build timeline (no dashed edges), trinket swaps show, laners have the Skills lane, builds show their own spells and skills (no "all builds" note on common ones), and champ_packed rows grew by a measured amount (README, Storage).
 - [ ] **Role rankings with a player filter.** The ranked-only metrics are kept for all players, so with the 10+ games default the Stats tab shows no rank for jungle CS, CS at 10, mitigation, healing and crowd control. Done when they rank under a filter, or the note says why not.
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)

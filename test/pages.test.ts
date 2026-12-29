@@ -279,10 +279,10 @@ describe("champion page", () => {
     const page = await open("#/champion/LeeSin?role=JUNGLE", { width });
     ok(page);
     expect(page.title).toBe("Lee Sin · Rift Stats");
-    expect(heads(page)).toEqual(expect.arrayContaining(["Builds over the game", "Skill order ?", "Spells", "Shards", "Per game ?", "First clear times", "Fighting", "Damage"]));
+    expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order ? all builds", "Spells all builds", "Item builds ?", "Per game ?", "First clear times", "Fighting", "Damage"]));
     expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
-    for (const sel of ["button.combo .rn", "button.combo .mk", ".lane .over", ".shardgrid .sh.on", "button.combo .step.start", ".sk .skc", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
+    for (const sel of [".bcard", ".rpage .rn.on", ".lanes .mk", ".lane .over", ".shardgrid .rn.on", ".lanes .step.start", ".sk .skc", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
     expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
     for (const sel of [".stat .v", ".mrow .v"]) expect(page.querySelectorAll(sel).map((v) => v.textContent)).not.toContain("–");
   });
@@ -343,27 +343,51 @@ describe("champion page", () => {
     expect(shown()).toEqual(["build"]);
   });
 
-  it("shows keystones with their secondary runes, each rune's share and the role's shards", async () => {
+  it("shows each build's rune page in its places, with the picked runes ringed", async () => {
     const page = await open("#/champion/Ahri");
-    // Each icon is named on hover; the most common shard of each slot is ringed.
     const tips = (els: El[]) => els.map((x) => x.dataset.tip.split("\n")[0]).join(", ");
-    const rows = () => page.querySelectorAll("button.combo").map((b) => `${tips(b.querySelectorAll(".rn"))} ${b.querySelector("b")!.textContent} ${b.querySelector(".wrp")!.textContent}`);
-    expect(tips(page.querySelectorAll(".shardgrid .sh.on"))).toBe("Adaptive force, Adaptive force, Health");
-    expect(rows()).toEqual([
-      `Rune 8011, Rune 8021, Rune 8031, Rune 8111, Rune 8121 89% 53%`,
-      `Rune 8111, Rune 8121, Rune 8131, Rune 8011, Rune 8021 11% 60%`,
-    ]); // 40 and 5 pages
-    expect(page.querySelectorAll(".shardgrid .sh").length).toBe(9); // every choice
-    const rune = (combo: string, id: number) => page.querySelectorAll(`button[data-combo="${combo}"] .rn`).find((x) => x.querySelector("img")!.getAttribute("title") === `Rune ${id}`)!;
-    expect(rune("8001-8100", 8011).querySelector("small")!.textContent).toBe("100%"); // of the 40, not of every game
-    expect(rune("8001-8100", 8011).dataset.tip).toMatch(/› Rune 8011: 100%, 53% win\nRune 8012: 0%/); // the slot's other choices
+    const picked = () => tips(page.querySelectorAll(".rpage .rn.on"));
+    expect(page.querySelectorAll(".bcard").map((b) => `${b.querySelector(".pk")!.textContent} ${b.querySelector(".wrp")!.textContent}`)).toEqual(["89% 53%", "11% 60%"]); // 40 and 5 pages
+    expect(picked()).toBe("Rune 8001, Rune 8011, Rune 8021, Rune 8031, Rune 8111, Rune 8121, Adaptive force, Adaptive force, Health");
+    expect(page.querySelectorAll(".rpage .rn").length).toBe(12 + 9 + 9); // every choice, not only the picked
+    const rune = page.querySelectorAll(".rpage .rn").find((x) => x.dataset.tip.startsWith("Rune 8011"))!;
+    expect(rune.querySelector("small")!.textContent).toBe("100%"); // of the 40, not of every game
     $(page, 'button[data-combo="8102-8000"]').click();
     ok(page);
     expect($(page, 'button[data-combo="8102-8000"]').getAttribute("aria-pressed")).toBe("true");
-    expect(rune("8102-8000", 8111).querySelector("small")!.textContent).toBe("100%");
-    expect(page.querySelectorAll("#tree .tree .node").length).toBeGreaterThan(0); // the chosen row's full item tree opens under it
+    expect(picked()).toContain("Rune 8102, Rune 8111, Rune 8121, Rune 8131, Rune 8011, Rune 8021");
+    $(page, "button[data-orders]").click();
+    expect(page.querySelectorAll("#tree .tree .node").length).toBeGreaterThan(0); // the keystone's full item tree
+    $(page, "button[data-orders]").click();
+    expect(page.querySelectorAll("#tree").length).toBe(0);
+  });
+
+  it("rings each row's most picked rune, and the secondary tree's two most picked rows", async () => {
+    const c = full(100, false);
+    c.d.pg = { "8001-8012-8021-8031|8111-8121": pair(30), "8001-8011-8021-8031|8111-8131": pair(25), "8001-8011-8022-8031|8112-8131": pair(24) };
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    expect(page.querySelectorAll(".rpage .rn.on").slice(0, 6).map((x) => x.dataset.tip.split("\n")[0].slice(5)).join(" ")).toBe("8001 8011 8021 8031 8111 8131");
+  });
+
+  it("shows a build's own spells and skill order, or the role's when it has too few games", async () => {
+    const c = full(100, false);
+    Object.assign(c.d, {
+      bs: { "8001-8100|4-14": pair(30), "8001-8100|4-11": pair(10), "8102-8000|4-12": pair(5) },
+      bx: { "8001-8100|EQW": pair(30), "8102-8000|WQE": pair(5) }, bl: { "8001-8100|1E": pair(30), "8102-8000|1W": pair(5) },
+    });
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    const foot = () => page.querySelectorAll(".b-foot .card").slice(0, 2).map((x) => x.textContent.replace(/\s+/g, " "));
+    expect(foot()[0]).toMatch(/1E100.*E›Q›W/);
+    expect(foot()[1]).toContain("75%");
+    expect(foot().join()).not.toContain("all builds");
     $(page, 'button[data-combo="8102-8000"]').click();
-    expect(page.querySelectorAll("#tree").length).toBe(0); // and closes on a second click
+    ok(page);
+    expect(foot()[0]).toMatch(/all builds.*1Q77.*Q›W›E/);
+    expect(foot()[1]).toMatch(/all builds.*100%/);
   });
 
   it("keeps the same keystone with other secondary runes apart", async () => {
@@ -372,9 +396,9 @@ describe("champion page", () => {
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
-    const rows = page.querySelectorAll("button.combo");
+    const rows = page.querySelectorAll(".bcard");
     expect(rows.map((b) => b.dataset.combo)).toEqual(["8001-8100", "8001-8200"]); // trees newer than Data Dragon are left out
-    expect(rows.map((b) => b.querySelector("b")!.textContent)).toEqual(["78%", "22%"]);
+    expect(rows.map((b) => b.querySelector(".pk")!.textContent)).toEqual(["78%", "22%"]);
   });
 
   it("lists rarer rows on request", async () => {
@@ -383,29 +407,31 @@ describe("champion page", () => {
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
-    expect(page.querySelectorAll("button.combo").length).toBe(3); // so the Build tab fits one screen
+    expect(page.querySelectorAll(".bcard").length).toBe(3); // so the Build tab fits one screen
     $(page, "button[data-more]").click();
     ok(page);
-    expect(page.querySelectorAll("button.combo").length).toBe(6);
+    expect(page.querySelectorAll(".bcard").length).toBe(6);
     $(page, "button[data-more]").click();
-    expect(page.querySelectorAll("button.combo").length).toBe(3);
+    expect(page.querySelectorAll(".bcard").length).toBe(3);
   });
 
-  it("shows each row's item order with components and boots", async () => {
+  it("shows each build's item order with components and boots", async () => {
     const page = await open("#/champion/Ahri");
-    // The lane keeps the order on the clock; choosing a row opens its components and boots.
+    // The lane keeps the order on the clock; the item orders under it have the components and boots.
+    $(page, "button[data-orders]").click();
     const steps = (combo: string) => { $(page, `button[data-combo="${combo}"]`).click(); return page.querySelectorAll("#tree .step").map((x) =>
       `${x.querySelectorAll("img").map((i) => i.getAttribute("src")!.match(/(\d+)\.png/)![1]).join(" ")} ${x.textContent.replace(/\s+/g, " ").trim()}`.trim()); };
-    const lane = (combo: string) => page.querySelectorAll(`button[data-combo="${combo}"] .mk`).map((x) => x.textContent);
+    const lane = () => page.querySelectorAll(".items .mk").map((x) => x.textContent);
     // Plain boots at 2-3 or 4-5 minutes; finished boots at 8-9 or 14-15.
     // Per game for the keystone, and rows with too few games recorded say so.
     expect($(page, "#kst").querySelectorAll("b").map((b) => b.textContent)).toEqual(["667", "833", "2.75", "400", "6.7", "30:00"]);
-    expect(lane("8001-8100")).toEqual(["4 min", "13 min53%", "–55%", "–56%"]); // no item times recorded: in order, with a dash
+    expect(lane()).toEqual(["4 min", "13 min53%", "–55%", "–56%"]); // no item times recorded: in order, with a dash
     // Pick rate, games, win rate.
     expect(steps("8001-8100")).toEqual(["1001 4 min", "3006 100%, 30 games53% 13 min", "3031 1038 1037 67%, 20 games55%", "3072 45%, 9 games56% at once"]);
     expect(steps("8102-8000")).toEqual(["3031 1038 1037 100%, 8 games50%"]);
-    expect($(page, "#kst").textContent).toContain("Only 5 games"); // follows the chosen row
-    expect($(page, 'button[data-combo="8001-8100"]').querySelectorAll(".mk").find((x) => x.dataset.tip.startsWith("Boots"))!.dataset.tip).toMatch(/Plain boots at 4 min: 100%\nFinished before the 1st item, at 9 min: 25%.*\nFinished after the 1st item, at 15 min: 50%.*\nNever finished: 25%/);
+    expect($(page, "#kst").textContent).toContain("Only 5 games"); // follows the chosen build
+    $(page, 'button[data-combo="8001-8100"]').click();
+    expect(page.querySelectorAll(".items .mk").find((x) => x.dataset.tip.startsWith("Boots"))!.dataset.tip).toMatch(/Plain boots at 4 min: 100%\nFinished before the 1st item, at 9 min: 25%.*\nFinished after the 1st item, at 15 min: 50%.*\nNever finished: 25%/);
   });
 
   it("shows Magical Footwear", async () => {
@@ -417,7 +443,7 @@ describe("champion page", () => {
     const page = await open("#/champion/Ahri");
     DDRAGON["runesReforged.json"] = RUNES;
     ok(page);
-    expect(page.querySelectorAll("button.combo .step").map((x) => x.textContent).join(" ")).toContain("free 75%");
+    expect(page.querySelectorAll(".untimed .step").map((x) => x.textContent).join(" ")).toContain("free 75%");
   });
 
   it("shows builds from before component orders and boots", async () => {
@@ -428,7 +454,7 @@ describe("champion page", () => {
     await store(db, { 103: { "MIDDLE|MASTER": c } });
     const page = await open("#/champion/Ahri");
     ok(page);
-    expect(page.querySelectorAll("button.combo .mk").length).toBeGreaterThan(0);
+    expect(page.querySelectorAll(".items .mk").length).toBeGreaterThan(0);
   });
 
   it("shows jungle paths", async () => {
@@ -459,7 +485,7 @@ describe("champion page", () => {
 
   it("escapes names from Data Dragon", async () => {
     const page = await open("#/champion/Ahri");
-    expect(page.querySelectorAll("button.combo .mk").some((x) => x.dataset.tip.includes('Edge & "Blade" <1>'))).toBe(true);
+    expect(page.querySelectorAll(".items .mk").some((x) => x.dataset.tip.includes('Edge & "Blade" <1>'))).toBe(true);
     expect(page.querySelectorAll("img").some((i) => i.getAttribute("alt") === 'Edge & "Blade" <1>')).toBe(true);
   });
 

@@ -81,7 +81,7 @@ export function readPacked(p: Packed, wanted: (platform: string, tier: string) =
 }
 
 /** Splits that would otherwise grow with every game, and how many entries each cell may hold on to. */
-const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20, tm: 150 };
+const KEEP = { path: 400, cmp: 120, bt: 120, pg: 40, st: 20, tm: 150, bs: 40, bx: 40, bl: 300 };
 /** Splits saved as [sum, games] rather than [games, wins]. */
 const SUMS = new Set(["tm"]);
 
