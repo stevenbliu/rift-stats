@@ -500,6 +500,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
 | Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in; Cho'Gath's Q hits and knocks up 1.127 s after its cast starts | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
 | Shaco's box | `TRAPS`, `DELAYS` labels.js | 10 shots 0.5 s apart, 2 s to arm | wiki and game text; first shot at once is assumed | none |
+| Kindred's Wolf | `TRAPS`, `ZONES` labels.js | 8.5 s, 0.558 attacks a second + growth + 25% of her bonus | game files and wiki; first bite at once is assumed | none |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -715,6 +716,16 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   round mid-game count, not measured; the range Marks give (75 at 4) isn't modeled, as duels don't model range.
   Live Master+ (2026-12-31, 8 pairs): RMS gap 32.9 off, 28.1 on; she still wins only 20-37% of fights vs 47-59% of games,
   so Marks are not the main cause.
+- Kindred's Wolf, Q in his territory and E's pounce (2026-12-31, `TRAPS`, `ZONES`, `SWINGS`, `CAST_TIMES`, `LABELS`). W counted one bite;
+  Wolf attacks for 8.5 s at his own pace: 0.558 a second, +2.7% a level, +25% of her bonus attack speed (game files,
+  kindredwolf.bin.json). His bites go on through her stuns, and their current-health share shrinks with the target. Inside the
+  territory Q's cooldown is 4-2 s, not 9, and casting W cuts one already running to that; W's haste counts only once the
+  8.5 s are over (all wiki). Q resets the attack timer and Q and W have no cast time (wiki). E's damage came with the cast; it is Wolf's
+  pounce on her third attack, in the calculator too. Live Master+ (8 pairs), RMS gap: 32.9 to 7.9; with 4 Marks 28.1 to 10.5,
+  so the toggle stays off by default.
+  Assumed: Wolf's first bite lands as W is cast and he levels with her; both sides stay in the territory; Q's 4 s of attack
+  speed doesn't speed Wolf up. Left out: her range and kiting, W's passive heal (47-81 on an attack at full stacks), and R's 4 s
+  in which nobody dies (its heal still lands at the cast, not at the end).
 - Hecarim's Full charge and Nidalee's Long javelin (2026-12-04, `distance` in a condition): the opening cast's share of
   the way from minimum to maximum damage, over DISTANCE's halfway. Hecarim runs in from afar and lands E fully charged;
   Nidalee opens with a javelin from full range (1,300 units). Known answers (level 1, rank 1, 0 resists): Hecarim's E 45

@@ -63,6 +63,7 @@ export const CAST_TIMES = {
   Elise: { W: 0.125, Q2: 0, R: 0 }, // Q, E 0.25 (human form)
   Rengar: { W: 0, E: 0, R: 0 }, // Q 0.25 (empowered Q none, not told apart)
   Chogath: { Q: 0.5, W: 0.5 }, // wiki 2026-12-05; E, R 0.25
+  Kindred: { Q: 0, W: 0 }, // wiki 2026-12-31; E, R 0.25
 };
 
 /**
@@ -172,6 +173,7 @@ export const RESETS = {
 
 /** Duels only: casts that reset the attack timer, so an attack can follow right away. Rengar's Q ("next 2 Attacks"). */
 export const SWINGS = {
+  Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
 };
 
@@ -303,6 +305,18 @@ export const DELAYS = {
  */
 export const TRAPS = {
   Shaco: { W: { every: 0.5, shots: 10 } },
+  // Wolf attacks for the territory's 8.5 s. His own pace, from the game files (CommunityDragon kindredwolf.bin.json, 2026-12-31):
+  // 0.558 attacks a second, +2.7% a level (taken as Kindred's level), +25% of her bonus attack speed (without Q's 4 s).
+  Kindred: { W: { seconds: 8.5, rate: 0.558, perLevel: 0.027, share: 0.25 } },
+};
+
+/**
+ * Duels only: an area a cast leaves for `seconds`, the target and champion staying in it. cd: other abilities' cooldowns inside
+ * (numbers in their own text, not cut by haste), also cut to that at the cast; the area's own haste only counts once it ends.
+ * Kindred's Wolf's Frenzy (wiki, 2026-12-31).
+ */
+export const ZONES = {
+  Kindred: { by: "W", seconds: 8.5, cd: { Q: "cdnewvalue" } },
 };
 
 /**
@@ -487,7 +501,7 @@ export const LABELS = {
   Kassadin: { R: { 1: off } },
   Katarina: { R: { 0: { times: 15 }, 1: { times: 15 } } },
   Kayn: { Q: { 0: { times: 2 }, 2: off, 3: off }, W: { 1: off, 2: off }, R: { 3: off, 4: off } },
-  Kindred: { P: { 0: off, 1: off } }, // part of W and E
+  Kindred: { P: { 0: off, 1: off }, E: { 0: { ...next(3), every: 3 }, 1: { ...next(3), every: 3 } } }, // P: part of W and E; E: Wolf pounces on her third attack
   KogMaw: { W: { 0: everyAttack } },
   Leblanc: { R: { 1: { times: 1 }, 2: off, 4: off } },
   LeeSin: { Q: { 1: { grow: 1 } }, R: { 1: off } }, // Q2 grows to double (EmpoweredDamage) at no health left

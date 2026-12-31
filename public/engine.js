@@ -828,7 +828,7 @@ export function simulate(s) {
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot, missing);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
-        const dealt = sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first, aoe: s.aoe?.[slot] });
+        const dealt = sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first, aoe: s.aoe?.[slot], ...(part.terms.length && part.terms.every((t) => t.of === "currentHp") && { current: true }) });
         if (p.drain && sim.champion) sim.heal(dealt * p.drain, slot); // a share of what it dealt (Darkin Slayer's Q, W and R)
         first = false;
       }
@@ -915,6 +915,8 @@ export function simulate(s) {
   const readyAt = (c, last) => {
     const l = last[c.key];
     if (l === undefined) return 0;
+    // An area's own cooldown (zone): haste cuts only what is left once it ends.
+    if (s.zone?.by === c.key) return l + s.zone.seconds + cooldown(Math.max(0, c.cd - s.zone.seconds), hasteOf(c));
     if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c) * (1 - (cutCd[c.key] ?? 0)));
     const back = l.length < c.charges ? 0 : l[l.length - c.charges];
     // gap: seconds between two casts whatever the charges (Bel'Veth's Q between directions)
@@ -926,10 +928,15 @@ export function simulate(s) {
    */
   const spend = (c, last, t) => {
     if (s.needs?.[c.key]) sim.state[`need${c.key}`] = 0;
+    // zone: { by, seconds, cd: { Q: 4 } } while the area is up those abilities have that cooldown; its cast cuts a longer one running.
+    if (s.zone?.by === c.key) {
+      sim.state.zone = t + s.zone.seconds;
+      for (const [k, cd] of Object.entries(s.zone.cd)) { const d = s.fight.casts.find((x) => x.key === k); if (d && last[k] !== undefined && readyAt(d, last) > t + cd) fixedCd[k] = t + cd - last[k]; }
+    }
     for (const k of s.resets?.[c.key] ?? []) if (Array.isArray(last[k])) last[k] = last[k].slice(0, -1); else delete last[k];
     if (!c.charges) {
       last[c.key] = t;
-      const fix = hunted() ? s.mark.cd?.[c.key] : undefined;
+      const fix = (hunted() ? s.mark.cd?.[c.key] : undefined) ?? (t < (sim.state.zone ?? -1) - 1e-9 ? s.zone.cd[c.key] : undefined);
       if (fix === undefined) delete fixedCd[c.key]; else fixedCd[c.key] = fix;
       return;
     }

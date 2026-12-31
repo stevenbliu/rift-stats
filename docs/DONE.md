@@ -146,3 +146,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Shaco's boxes fire all 10 shots and arm for 2 s mid-fight (RMS gap 48.2 to 22.0); six arrive-with toggles measured on live data, all stay off by default.
 - 2026-12-31: InvadeOrNot: Shaco's clone attacks for 60% beside him and explodes when it ends, not at the cast (RMS gap 26.2, 18.6 with Boxes set).
 - 2026-12-31: InvadeOrNot: Shaco "From behind" toggle (Deceive's crit and Backstab on the attack after Q; RMS gap 26.2 to 22.4).
+- 2026-12-31: InvadeOrNot: Kindred's Wolf bites for 8.5 s, Q comes back faster in his territory, E pounces on the third attack (RMS gap 32.9 to 7.9).

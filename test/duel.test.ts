@@ -568,6 +568,28 @@ describe("conditions: abilities cast before the fight", () => {
     expect(dealt(on)).toBeGreaterThan(dealt(off));
   });
 
+  it("Kindred: Wolf bites for 8.5 s, Q is back in 2 s inside his territory, E's pounce waits for her third attack", () => {
+    const X = D.prepare({ champ: read("champions/Kindred"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 1, R: 1 } }, data);
+    const rate = 0.558 * (1 + 0.027 * 8 * (0.7025 + 0.0175 * 8) + 0.25 * X.me.as.bonus);
+    expect(X.traps.W.every).toBeCloseTo(1 / rate, 9);
+    expect(X.traps.W.shots).toBe(Math.floor(8.5 * rate));
+    const r = E.simulate({ build: X.build, data, target: { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, timed: X.timed, castTimes: X.castTimes, swings: X.swings, zone: X.zone, fight: { seconds: 30, attack: true, casts: X.casts }, endless: true });
+    const at = (k: string) => r.casts.filter((c: any) => c.key === k).map((c: any) => c.t);
+    const [w, w2] = at("W"), q = at("Q"), inside = q.filter((t: number) => t < w + 8.5);
+    expect(w2).toBeGreaterThanOrEqual(w + 8.5 + (17 - 8.5) - 1e-9); // no haste: rank 2's 17 s
+    expect(w2).toBeLessThan(w + 17.5);
+    for (let i = 1; i < inside.length; i++) { expect(q[i] - q[i - 1]).toBeGreaterThanOrEqual(2 - 1e-9); expect(q[i] - q[i - 1]).toBeLessThan(2.6); }
+    expect(inside.length).toBeGreaterThanOrEqual(4);
+    const e = at("E")[0], attacks = r.hits.filter((h: any) => h.kind === "attack" && h.t >= e).map((h: any) => h.t);
+    expect(r.hits.find((h: any) => h.slot === "E").t).toBeCloseTo(attacks[2], 9);
+    // In the duel the bites after the first go on by themselves and their current-health share shrinks with the target.
+    const Y = D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    const bites = D.duel(X, Y, data, { head: 30, seconds: 8.5 }).log.filter((h: any) => h.who === 0 && h.kind === "hit" && h.key === "W").map((h: any) => h.amount);
+    expect(bites.length).toBeGreaterThan(4);
+    expect(bites[3]).toBeLessThan(bites[1]); // the same part, a bite later
+    expect(bites[2]).toBeCloseTo(bites[0], 9); // the flat part doesn't change
+  });
+
   it("Evelynn's Demon Shade: first E empowered (80 + 4% of 1,000 max health = 120 magic before resists, vs 60 + 3% = 90), later Es plain; Sudden Impact armed only from 6", () => {
     const at = (level: number, ranks: any, conditions: string[] = []) => D.prepare({ champ: read("champions/Evelynn"), level, items: [], runes: [8143], shards: [], ranks, conditions }, data);
     const off = at(9, { Q: 5, W: 1, E: 2, R: 1 }), on = at(9, { Q: 5, W: 1, E: 2, R: 1 }, ["shade"]), early = at(3, { Q: 1, W: 1, E: 1, R: 0 }, ["shade"]);
