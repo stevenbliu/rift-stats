@@ -8,16 +8,40 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings under 10+ games live** (check a day after the deploy). Done when the Stats tab ranks jungle CS, CS at 10, mitigation, healing and crowd control with the default filter, and summary rows stay under 1.5 MB.
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
+- [ ] **Count real 1v1 kills between junglers** (proposed, waiting for Steven's yes: "Games won can't grade the duels" in DUELS.md); done when the crawler stores them and the check on the page uses them.
 - [ ] **More arrive-with toggles** (next: one that changes a fight; roots do nothing yet, so Zyra's E from range only saves a 0.25 s cast; Elise's Cocoon from range changes nothing yet, see DUELS.md; Elise's Spiderlings stored, Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike, Xin's Determination, Diana's Moonsilver, Sejuani's Frost Armor, Nunu's rolled snowball, Sion's and Vi's charged Q, Fiddlesticks' Crowstorm from afar, Rek'Sai's Full Fury, Zac's Slingshot from afar, Ekko's Sphere placed, Lillia's Swirlseed lobbed, Wukong's Stone Skin, Jayce's gated Shock Blast, Aatrox's Q edges, Cho'Gath's Rupture from range, Skarner's Open ground, Karthus' Requiem from afar, Taliyah's Worked Ground, Ambessa's Sweep middle, Sylas' Petricite charged, Naafiri's Q from range are in; Vi's, Ekko's and Skarner's every-3rd counts sit on the target or a cast); done when one more is on the page with a test.
 - [ ] **Naafiri's recast waits until she is hurt** (its heal is wasted at full health when an order casts it first); done when a test shows the recast held or the rule justified in DUELS.md.
-- [ ] **Tanks win too many stand-still fights** (Skarner mean gap +28; Sejuani, Sion likewise: ranged and mobile junglers would kite or leave, see DUELS.md); done when researched, with a rule or toggle proposed in DUELS.md.
-- [ ] **Why Lillia still loses to Wukong and Lee Sin** (23-29% of fights vs 52-57% of games with W's center hit on; Prance's speed, her kiting?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Ekko walks into his sphere at the best moment** (now at once: the shield runs out during its own stun, so Sphere placed reads worse); done when a test shows the detonation timed or the rule justified in DUELS.md.
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
-- [ ] **Why Zac loses to Lee Sin, Viego and Jarvan IV** (goo is a toggle now and brings the RMS gap from 33.1 to 16.2; his revive?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Overlapping crowd control is wasted** (Zac's charged E then Q: the 1 s knock-up and Q's overlap, so the toggle reads worse than off); done when a test shows whether the order or the overlap rule is wrong.
 - [ ] **Rek'Sai burrows again mid-fight** (now surfaces once; Burrow 4 s cooldown, knock-up once per 10-6 s); done when a second Un-burrow is timed with a test.
+- [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
+- [ ] **Aatrox's Deathbringer Stance cooldown cut by hits** (2 s per hit, 4 s per Q edge; now 22-10 s untouched); done when timed with a test.
+- [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
+- [ ] **Wukong's Stone Skin in the fight** (a stack per hit he or his clone lands, 5 s, up to 5; now only the toggle's full stacks); done when stacks count from his hits with a test.
+- [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
+- [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.
+- [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
+- [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
+- [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
+- [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
+- [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
+- [ ] **True form with the ultimate down** (now dropped with R's rank; in game it outlasts R's cooldown); done when R down keeps the form with a test.
+- [ ] **Kindred's R** (nobody dies for 4 s, then the heal; now the heal lands at the cast); done when timed with a test.
+- [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
+- [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.
+- [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
+- [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
+- [ ] **Cast times for Diana, Vi, Warwick, Nidalee and Kindred** (wiki infoboxes); done when listed with a test.
+- [ ] **Elise's spider form attacks** (passive's magic damage and heal are off in LABELS; she wins 6-34% of fights vs 47-60% of games even with Spiderlings); done when they count in spider form only, with a test.
+- [ ] **Pets the other side can kill** (Elise's Spiderlings live until she swaps back; 80+ health, area damage kills them); done when their health is read and a test shows one dying, or the rule justified in DUELS.md.
+- [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
+
+### InvadeOrNot: on hold, need real fight data
+These compare fights with games won, which can't tell whether a duel is right (DUELS.md, 2026-12-31).
+- [ ] **Why Lillia still loses to Wukong and Lee Sin** (23-29% of fights vs 52-57% of games with W's center hit on; Prance's speed, her kiting?); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Zac loses to Lee Sin, Viego and Jarvan IV** (goo is a toggle now and brings the RMS gap from 33.1 to 16.2; his revive?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Rek'Sai beats Rengar and Graves** (64% and 61% of fights vs 45-47% of games since she arrives burrowed); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Sion wins too many fights** (RMS gap 28.9: Lillia 100% of fights vs 43% of games, Hecarim 86 vs 46, Qiyana 81 vs 51); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Vi loses to Wukong and Lee Sin** (17% and 24% of fights vs 48-49% of games since her Q counts its minimum only); done when the next cause is fixed or listed in DUELS.md.
@@ -26,39 +50,17 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Why Diana loses to Lee Sin** (17-21% of fights vs 47% of games, every level B at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nidalee beats Hecarim** (74% of fights vs 51% of games, every level at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nocturne beats Jayce and Hecarim** (74% and 63% of fights vs 50% and 45% of games since Umbra Blades); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
-- [ ] **Aatrox's Deathbringer Stance cooldown cut by hits** (2 s per hit, 4 s per Q edge; now 22-10 s untouched); done when timed with a test.
 - [ ] **Why Master Yi beats Hecarim, Talon and Kha'Zix** (69-81% of fights vs 46-49% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Talon loses to Lee Sin, Jarvan IV and Viego** (36-41% of fights vs 49-53% of games, with Rake thrown and melee Q); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
-- [ ] **Wukong's Stone Skin in the fight** (a stack per hit he or his clone lands, 5 s, up to 5; now only the toggle's full stacks); done when stacks count from his hits with a test.
-- [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
-- [ ] **Graves' Grit in the fight** (2 stacks per E toward a champion, 4 s, refreshed by hits; now only the Full Grit toggle); done when E's stacks count from its cast with a test.
-- [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
-- [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
-- [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
 - [ ] **Why Shaco loses to Lee Sin and Jarvan IV** (13-14% of fights vs 61% and 49% of games, 16-23% from behind; 57-71% with Boxes set); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Kha'Zix beats Talon and Hecarim** (70% and 59% of fights vs 47-48% of games since Unseen Threat; 70/67% with evolved Q); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
-- [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
-- [ ] **True form with the ultimate down** (now dropped with R's rank; in game it outlasts R's cooldown); done when R down keeps the form with a test.
-- [ ] **Kindred's R** (nobody dies for 4 s, then the heal; now the heal lands at the cast); done when timed with a test.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
-- [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.
 - [ ] **Why Shyvana now wins too many fights** (54-79% vs 40-53% of games since dragon form; full fury bar assumed, E trail 2 s); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Karthus loses to Qiyana, Lee Sin and Kha'Zix** (23-40% of fights vs 51-60% of games, 29.2 RMS with Requiem's channel); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Taliyah loses to Lee Sin, Qiyana, Talon and Jarvan IV** (6-14% of fights vs 53-55% of games with her 5 rocks; her stones' stun, W's knock-up length?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Ambessa loses to Lee Sin, Talon and Hecarim** (16-36% of fights vs 48-57% of games with full sweep edges; her passive's dash and attack range, E's shield?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Karthus beats Taliyah** (100% of fights vs 59% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
 - [ ] **Why Lee Sin beats Qiyana, Jayce and Graves** (66-74% of fights vs 50-52% of games); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
-- [ ] **Briar E's charge** (up to 1 s, 35% damage reduction, heals, damage grows; now an uncharged release); done when held with a test.
-- [ ] **Cast times for Diana, Vi, Warwick, Nidalee and Kindred** (wiki infoboxes); done when listed with a test.
-- [ ] **Elise's spider form attacks** (passive's magic damage and heal are off in LABELS; she wins 6-34% of fights vs 47-60% of games even with Spiderlings); done when they count in spider form only, with a test.
-- [ ] **Pets the other side can kill** (Elise's Spiderlings live until she swaps back; 80+ health, area damage kills them); done when their health is read and a test shows one dying, or the rule justified in DUELS.md.
-- [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
 
 ### Code health
 - [ ] **Split `public/app.js` into one module per page** (champion, builds, lists), loaded on demand like the calculator and crawler. Done when `app.js` keeps only routing and shared helpers and `npm run check` passes.

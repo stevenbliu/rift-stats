@@ -154,3 +154,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: passives that never landed now do (Skarner, Briar, Vi, Nunu, Sejuani, Zac's goo as a toggle), and Sejuani's stun waits 8 s for new frost; Yun Tal's Flurry lasts 6 s.
 - 2026-12-31: InvadeOrNot: Zaahen's attack damage stacks count (revive as a toggle), and Sejuani's R deals one number, not both (thrown from afar as a toggle).
 - 2026-12-31: InvadeOrNot: Briar's E charges for 1 s and stuns only into a wall (toggle), her R no longer stuns and her casts cost health; Skarner can't attack while dragging and his Q's cooldown restarts.
+- 2026-12-31: InvadeOrNot: checked all 330 usual jungle matchups: games won can't grade the duels (no link); real 1v1 kills proposed instead, and the page's note corrected.

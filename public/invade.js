@@ -136,7 +136,7 @@ export async function viewInvade({ view, params, dd, esc, api, query }) {
       ${trust.map((x) => `<button class="iv-trow" data-opp="${x.id}" data-tip="${esc(`${x.g.toLocaleString()} games against ${name(x.id)}`)}">
         <span class="n">${icon(x.id, "icon xs")}${name(x.id)}</span>${x.model === null ? `<span class="muted">No jungle games</span>` : pill(x.model)}${pill(x.w / x.g, x.g < FEW)}
         <b class="gap">${x.model === null ? "–" : `${x.model >= x.w / x.g ? "+" : "−"}${Math.round(Math.abs(x.model - x.w / x.g) * 100)}`}</b></button>`).join("")}</div>
-      <p class="muted note">Fights won: ${name(S.a)}'s share of the table's fights (this ultimate setting). Games won: real games where both jungled. A big gap is something the model is missing, or few games.</p></div>`;
+      <p class="muted note">Fights won: ${name(S.a)}'s share of the table's fights (this ultimate setting). Games won: real games where both jungled. Real matchups almost all sit near 50%, so a gap doesn't mean the fight is wrong.</p></div>`;
   }
 
   async function check() {

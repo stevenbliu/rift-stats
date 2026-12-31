@@ -1242,6 +1242,43 @@ Rules from the wiki, numbers from the texts; each in its own small table in labe
 - Left for Skarner (mean +28): he is a tank against assassins and skirmishers who stand still and trade: 1,997 health at
   level 6 with his usual two Giant's Belts, against 1,104 for Hecarim and Qiyana. The duel has no kiting or walking away.
 
+## Games won can't grade the duels (2026-12-31)
+
+Started as "do tanks win too many stand-still fights?". Every jungler against its usual opponents, live Master+ data, both
+ultimates up: 330 different matchups, median 106 games.
+
+| | RMS distance from real games won |
+|---|---|
+| The model's fights won | 21.4 |
+| Always saying 50% | 5.9 |
+| Pure luck, had we known every true rate | 5.2 |
+
+- **No link**: correlation of fights won with games won -0.06 (weighted by games -0.07, 95% -0.17 to 0.04). Where the model
+  says 80% or more of fights, real games are 50.2% (16 matchups); under 20%, 51.5% (39 matchups).
+- **Why**: real jungle matchups hardly differ. Beyond luck they spread about 3 points around 50%, the model's fights 20.
+  A game is ten players and 25+ minutes; who wins a stand-still 1v1 barely shows in it.
+- **So an RMS gap says nothing about whether a duel is right.** It falls whenever fights get closer to even. Every "RMS gap"
+  and "fights vs games" above this section is to be read that way. The changes themselves stand: they follow the
+  texts, the wiki and the game files, not the gap.
+- **Tanks**: the model does favor health (correlation of its fights won with effective health 0.46) and melee (-0.38 with
+  range). Whether real fights do too can't be told from games won.
+- Softening the result (a share by health left instead of win or lose) brings the RMS gap down to 6.6, still with no link
+  to the real rates. It would only look better. Not done.
+
+**Proposed (not confirmed): count real 1v1 kills between the two junglers.** A kill of one jungler by the other with no
+assists, from the match timelines the crawler already fetches (66% of jungle games: 104,991 of 159,474, from 748 for Zaahen;
+median jungler 2,000). Options:
+
+| Option | For | Against |
+|---|---|---|
+| Solo kills per matchup in the jungle row (recommended) | a real fight result, no extra Riot requests or rows | needs a deploy and some weeks; how often they happen is unknown; includes ganks on a hurt jungler and fights that end with someone walking away don't count |
+| The same, only at equal levels | closest to the table | far fewer kills |
+| Per jungler, not per matchup | enough kills soonest | hides matchups |
+| Keep games won | nothing to build | measures nothing, see above |
+
+Plan: store kills and deaths per opponent and level gap (behind, even, ahead), a few keys on rows already written; compare per
+jungler first, per matchup once there are 30 or more. Until then, take work from the rules (texts, wiki, game files) only.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

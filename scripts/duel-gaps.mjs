@@ -1,4 +1,5 @@
 // InvadeOrNot: the usual-opponents check on live data, headless, for several junglers at once. Read-only GETs to the live site.
+// Games won can't grade the duels (docs/DUELS.md, 2026-12-31): always saying 50% beats the model. Use it to spot changes, not errors.
 // Usage: node scripts/duel-gaps.mjs [ult setting 0-3] [Champion ...]   (default: Both ultimates; Lee Sin, Jarvan IV, Graves, Hecarim, Viego, Kha'Zix)
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -64,5 +65,5 @@ for (const self of pick.length ? pick : ["LeeSin", "JarvanIV", "Graves", "Hecari
 }
 out.sort((x, y) => Math.abs(y.gap) - Math.abs(x.gap));
 const rms = (k) => Math.sqrt(out.reduce((s, x) => s + x[k] ** 2, 0) / out.length) * 100, toward = out.filter((x) => Math.abs(x.tgap) < Math.abs(x.gap)).length;
-console.log(`pairs ${out.length}  rms gap equal ${rms("gap").toFixed(1)}  time-weighted ${rms("tgap").toFixed(1)}  closer with time ${toward}`);
+console.log(`pairs ${out.length}  rms gap equal ${rms("gap").toFixed(1)}  time-weighted ${rms("tgap").toFixed(1)}  closer with time ${toward}  always 50% ${(Math.sqrt(out.reduce((s, x) => s + (0.5 - x.real) ** 2, 0) / out.length) * 100).toFixed(1)}`);
 for (const x of out) console.log(`${x.a.padEnd(9)} vs ${x.b.padEnd(10)} games ${String(x.g).padStart(5)} real ${(x.real * 100).toFixed(0).padStart(3)}% model ${(x.model * 100).toFixed(0).padStart(3)}% gap ${(x.gap * 100).toFixed(0).padStart(4)} timed ${(x.timed * 100).toFixed(0).padStart(3)}% gap ${(x.tgap * 100).toFixed(0).padStart(4)}  even: ${x.even}`);
