@@ -291,6 +291,16 @@ export const SWARMS = {
 export const DELAYS = {
   Ekko: { W: 3 },
   Chogath: { Q: 1.127 },
+  Shaco: { W: 2 }, // the box arms for 2 s ("armtime") before it can go off
+};
+
+/**
+ * Duels only: casts that leave something firing by itself. The cast's hit is the first of `shots`, one every `every`
+ * seconds, whatever happens to the caster. Shaco's box: "fires at all nearby enemies for 5 seconds", every 0.5 s (wiki,
+ * 2026-12-31). Assumed: the first shot comes as it goes off, and the enemy fights Shaco rather than the box or its range.
+ */
+export const TRAPS = {
+  Shaco: { W: { every: 0.5, shots: 10 } },
 };
 
 /**

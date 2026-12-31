@@ -738,6 +738,20 @@ describe("Shaco's boxes set (CONDITIONS)", () => {
     expect(Math.min(...r.log.filter((e: any) => e.who === 1).map((e: any) => e.t))).toBeCloseTo(0.5, 9);
   });
 
+  it("a box fires 10 times, every 0.5 s, on through Shaco's own stuns; one cast in the fight arms for 2 s first", () => {
+    const tough = () => { const Y = lee(); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } }; return Y; };
+    const w = (X: any) => D.duel(X, tough(), data, { seconds: 9 }).log.filter((e: any) => e.who === 0 && e.key === "W");
+    const set = w(shaco(["boxes"])).filter((e: any) => e.kind === "hit" && e.t < 5);
+    expect(set.map((e: any) => +e.t.toFixed(2))).toEqual(Array.from({ length: 10 }, (_, i) => [i / 2, i / 2]).flat());
+    expect(new Set(set.map((e: any) => e.amount.toFixed(6))).size).toBe(1);
+    const X = shaco(), cast = E.simulate({ build: X.build, data, target: { ...X.me, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, castTimes: X.castTimes, fight: { seconds: 9, attack: true, casts: X.casts }, endless: true }).casts.find((c: any) => c.key === "W").t;
+    const thrown = w(shaco()), hits = thrown.filter((e: any) => e.kind === "hit");
+    expect(hits).toHaveLength(10);
+    expect(hits[0].t).toBeGreaterThanOrEqual(cast + 2);
+    expect(thrown.find((e: any) => e.kind === "cc").t).toBeCloseTo(hits[0].t, 9);
+    expect(hits[9].t - hits[0].t).toBeCloseTo(4.5, 9);
+  });
+
   it("W is back 10 s in (15 s cooldown, set 5 s before), not cast in the opening", () => {
     const X = shaco(["boxes"]), target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
     const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, before: X.before, set: X.set, fight: { seconds: 12, attack: false, casts: X.casts }, endless: true }); // no attacks: W the moment it is ready

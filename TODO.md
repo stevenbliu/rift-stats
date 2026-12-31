@@ -9,7 +9,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
 - [ ] **More arrive-with toggles** (next: one that changes a fight; roots do nothing yet, so Zyra's E from range only saves a 0.25 s cast; Elise's Cocoon from range changes nothing yet, see DUELS.md; Elise's Spiderlings stored, Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike, Xin's Determination, Diana's Moonsilver, Sejuani's Frost Armor, Nunu's rolled snowball, Sion's and Vi's charged Q, Fiddlesticks' Crowstorm from afar, Rek'Sai's Full Fury, Zac's Slingshot from afar, Ekko's Sphere placed, Lillia's Swirlseed lobbed, Wukong's Stone Skin, Jayce's gated Shock Blast, Aatrox's Q edges, Cho'Gath's Rupture from range, Skarner's Open ground, Karthus' Requiem from afar, Taliyah's Worked Ground, Ambessa's Sweep middle, Sylas' Petricite charged, Naafiri's Q from range are in; Vi's, Ekko's and Skarner's every-3rd counts sit on the target or a cast); done when one more is on the page with a test.
-- [ ] **Measure Naafiri's Q from range on live data** (`COND=qrange duel-gaps.mjs 0 Naafiri`); done when the gap change is in DUELS.md.
 - [ ] **Naafiri's recast waits until she is hurt** (its heal is wasted at full health when an order casts it first); done when a test shows the recast held or the rule justified in DUELS.md.
 - [ ] **Why Skarner loses to Lee Sin** (1-3% of fights vs 56% of games, every level B, pinned or not); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Lillia still loses to Wukong and Lee Sin** (23-29% of fights vs 52-57% of games with W's center hit on; Prance's speed, her kiting?); done when the next cause is fixed or listed in DUELS.md.
@@ -39,16 +38,12 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
-- [ ] **Shaco's box fires for 5 s** (one shot counted, in the fight and when set); done when the shots' count and spacing are found and tested.
-- [ ] **Measure Shaco's Boxes set on live data** (`COND=boxes duel-gaps.mjs 0 Shaco`); done when the gap change is in DUELS.md.
+- [ ] **Shaco's clone** (R: 18 s, 60% of his damage per attack, explodes into 3 mini boxes; only the explosion is counted; he wins 19% of fights vs Lee Sin and Jarvan IV vs 61% and 49% of games); done when its attacks count from the cast with a test.
 - [ ] **Why Kha'Zix beats Talon and Hecarim** (70% and 59% of fights vs 47-48% of games since Unseen Threat; 70/67% with evolved Q); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
-- [ ] **Measure Evelynn's Demon Shade on live data** (`COND=shade duel-gaps.mjs 0 Evelynn`); done when the gap change is in DUELS.md.
-- [ ] **Measure Bel'Veth's true form on live data** (`COND=trueform duel-gaps.mjs 0 Belveth`); done when the gap change is in DUELS.md.
 - [ ] **True form with the ultimate down** (now dropped with R's rank; in game it outlasts R's cooldown); done when R down keeps the form with a test.
-- [ ] **Measure Sylas' Petricite charged on live data** (`COND=charged duel-gaps.mjs 0 Sylas`); done when the gap change is in DUELS.md.
-- [ ] **Measure Kindred's 4 Marks on live data** (`COND=marks duel-gaps.mjs 0 Kindred`); done when the gap change is in DUELS.md.
+- [ ] **Why Kindred loses to nearly everyone** (11-31% of fights vs 47-59% of games, 20-37% with 4 Marks); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Wukong, Briar and Jarvan IV now win too many fights** (56-89%, 67-79%, 57-80% vs ~50% of games, after their timed buffs); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
 - [ ] **Best order per head start** (now picked once at an even start); done when a test shows a head start changing the pick, if timing allows.

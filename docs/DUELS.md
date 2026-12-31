@@ -499,6 +499,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Unstated shield length | `SHIELD_SECONDS` duel.js | 2.5 s | estimate | the game files per ability |
 | Opening from range | `DISTANCE` labels.js | Nidalee Q, Hecarim E at half way | estimate (the toggles show full range) | none in match data; stays a named assumption |
 | Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in; Cho'Gath's Q hits and knocks up 1.127 s after its cast starts | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
+| Shaco's box | `TRAPS`, `DELAYS` labels.js | 10 shots 0.5 s apart, 2 s to arm | wiki and game text; first shot at once is assumed | none |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -692,8 +693,8 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   hit. Duels counted none at the start; the toggle starts him with 3, as straight off a camp he cleared with spells.
   The charges' lifetime (a few seconds out of combat) isn't in the text and isn't modeled. Known answers (level 3, no
   items, vs Lee Sin 42.6375 armor, 35.02 magic resist): whirl 1.3 x 65.425 x 100/135.02 = 62.99, plain 45.87; his combo
-  (E Q W) whirls attacks 1-4 off and 1-5 on, as E's first charge lands on a full store. Off by default; not yet
-  measured on live data (queued).
+  (E Q W) whirls attacks 1-4 off and 1-5 on, as E's first charge lands on a full store. Live Master+ (2026-12-31, 8 pairs):
+  RMS gap 18.7 off, 18.3 on; off by default, too small to change that.
 - Naafiri's Q recast and Q from range (2026-12-05, `RECASTS` Naafiri, `keep` in a condition). Darkin Daggers had no
   recast entry, so every Q dealt the first cast, the bleed and the recast's missing-health damage and heal at once, and
   the combo's second Q waited out the 9-7 s cooldown. Now the first cast deals 35-55 + 20% bonus AD and the bleed (still
@@ -706,11 +707,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   cast 35 x 100/142.6375 = 24.54 twice (hit and bleed); on, the recast after W (22% of 57.95 AD as bonus) =
   (30 + 0.4 x 12.749) x (1 + 49.08/804.3) x 100/142.6375 = 26.11 at 0.25 s; off, it comes at 0.5 s, Q again at 9 s
   (8 s on). Best orders, no items, even start, Lee/Jarvan/Viego/Graves/Kha'Zix/Talon at levels 3 and 6: on is never
-  worse; it flips Jarvan at 6 and Viego at 3 to Naafiri. Off by default; not measured on live data (queued).
+  worse; it flips Jarvan at 6 and Viego at 3 to Naafiri. Live Master+ (2026-12-31, 8 pairs):
+  RMS gap 13.8 off, 21.6 on (Talon 67 to 76% of fights vs 38% of games), so it stays off by default.
 - Kindred's 4 Marks (2026-12-04, `counts` in a condition): sets the abilities' "stacks" counter `{64290302}` to 4,
   read by buffs (abilityBuffs) and parts (simulate's `stacks`) alike; off, duels count 0 Marks as before. Known answers:
   Q's attack speed 35% to 55%, E's pounce 5% to 7% of missing health, W's bites 1.5% to 5.5% of current health. Four is a
   round mid-game count, not measured; the range Marks give (75 at 4) isn't modeled, as duels don't model range.
+  Live Master+ (2026-12-31, 8 pairs): RMS gap 32.9 off, 28.1 on; she still wins only 20-37% of fights vs 47-59% of games,
+  so Marks are not the main cause.
 - Hecarim's Full charge and Nidalee's Long javelin (2026-12-04, `distance` in a condition): the opening cast's share of
   the way from minimum to maximum damage, over DISTANCE's halfway. Hecarim runs in from afar and lands E fully charged;
   Nidalee opens with a javelin from full range (1,300 units). Known answers (level 1, rank 1, 0 resists): Hecarim's E 45
@@ -728,8 +732,14 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   it until then. Known answers (level 3, rank 1, no AP, vs Lee Sin level 3): two hits of 25 x 100/(100 + MR) at 0, a
   0.5 s fear, Lee's first act at 0.5 (his W shield moved from 0 to 0.5); with no attacks W is cast at 0, 0 and 10.
   Left out: the boxes go off on Shaco's clock, so with the other side's head start they wait for it (in game a box goes
-  off as soon as the enemy walks in); the box fires for 5 s but one shot is counted, as for W cast in the fight.
-  Off by default: boxes are set only when Shaco picks the fight's spot.
+  off as soon as the enemy walks in). Off by default: boxes are set only when Shaco picks the fight's spot.
+- Shaco's box fires for 5 s (2026-12-31, `TRAPS` and `DELAYS` in labels.js). One shot was counted; the wiki has one every
+  0.5 s for the text's 5 s, so 10. The shots after the first go on by themselves, through Shaco's own stuns. A box cast in
+  the fight arms for 2 s first ("armtime"), so its fear and shots come 2 s later; boxes set before have armed already.
+  Assumed: the first shot comes as the box goes off (not stated), and the enemy neither kills it nor walks out of its range,
+  which favours Shaco. Live Master+ (8 pairs), RMS gap: 48.2 to 22.0; with Boxes set, 40.1 to 22.3 (he then wins 59-89% of
+  fights vs 46-61% of games, two whole boxes being a lot, so the toggle stays off). Still low without it: Lee Sin 19% of
+  fights vs 61% of games, Jarvan IV 19 vs 49. Next suspect: his clone's attacks (60% of his damage) aren't counted.
 - Rengar's Ferocity, Q ready (2026-12-04, a second Rengar condition, excludes Full Ferocity): Q, W and E cast 6 s
   before (Q's cooldown is 6-4 s), so Q is back at the start and his first Q, right after R's leap or the bush leap,
   is the empowered one; W and E stay on cooldown (E 10 s, W 16-10 s). Known answer: level 9 (Q5 W1 E2 R1), no attacks:
@@ -746,6 +756,7 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   items, 10 Lavender): health 1,287.7 to 1,387.7, attack speed 0.7169 to 0.7649, unchanged before R. Left out: the
   25/75/125 range (duels don't model range); "ultimate down" removes R's rank, so it also drops true form, though in
   game the form outlasts R's cooldown; the 3 s attack speed after a cast (P0, a timed buff) adds after the multiplier.
+  Live Master+ (2026-12-31, 8 pairs): RMS gap 14.9 off, 11.6 on. Off by default still: it needs a Void Coral.
 - Evelynn's Demon Shade (2026-12-04, `empower` and `armed` in a condition): she arrives after 4 s without attacking or
   casting, as an invader usually does. Her first E is empowered: it deals part 1 (80/120/160/200/240 + 4% + 2.5% per 100
   AP of max health, magic) instead of part 0 (60-180 + 3% + 1.5% per 100 AP); later Es are plain, since taking champion
@@ -753,6 +764,7 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   leaving it arms Sudden Impact at the start. Known answers (level 9, E1, 1,000-health target, 0 MR, no runes): E hits 120
   then 90 with the toggle, 90 and 90 without; Sudden Impact armed at level 9 only, not at 3. Left out: the empowered E's
   dash arming Sudden Impact before 6 (the rune's cooldown would then matter), the E's move speed, Demon Shade's healing.
+  Live Master+ (2026-12-31, 8 pairs): RMS gap 13.5 off, 14.8 on (time-weighted 14.3 and 12.3): about even, so it stays off.
 - Kayn's Darkin Slayer (2026-12-04, `form`, `parts` and `drain` in a condition): he arrives transformed into Rhaast.
   Q deals part 1 (65% AD + 6% + 3.5% per 100 bonus AD of max health, per hit, twice) instead of part 0; R deals part 1
   (15% + 0.1% per bonus AD of max health) instead of part 0; Q, W and R heal the passive's 25% (+5% per 100 bonus health,
