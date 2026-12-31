@@ -13,6 +13,20 @@ const yes = (key, label, on = true) => ({ key, label, type: "toggle", default: o
 const stacks = (key, label, max, o = {}) => ({ key, label, type: "stacks", max, default: 0, ...o });
 const on = (sim, f, key, d = 1) => (sim.opt[`${f.id}.${key}`] ?? d) > 0;
 const champOnly = (sim) => sim.champion;
+/**
+ * Hail of Blades now: { left: fast attacks to come, from: its first one, last, more: those added by attack resets, now }. It ends with
+ * its last attack or Duration after one, and is back Cooldown after its first (assumed; the wiki doesn't say, 2026-12-31).
+ */
+const hail = (sim, f) => {
+  const key = `${f.id}.as`, { NumHits, Duration, Cooldown } = f.vals;
+  const fresh = () => ({ left: NumHits, more: 0 });
+  let h = (sim.state[f.id] ??= fresh());
+  if (h.last !== undefined && sim.t - h.last > Duration + 1e-9) h.left = 0;
+  if (h.left <= 0 && h.from !== undefined && sim.t >= h.from + Cooldown - 1e-9) h = sim.state[f.id] = fresh();
+  const on = h.left > 0 ? 1 : 0;
+  if (sim.build.opt?.[key] !== 0 && (sim.opt[key] ?? 1) !== on) { sim.opt[key] = on; sim.recompute(); }
+  return h;
+};
 const monster = (sim) => ["camp", "dragon", "epic"].includes(sim.target.kind);
 const isAbility = (hit) => hit.kind === "ability" || hit.kind === "dot";
 
@@ -221,7 +235,14 @@ export const RUNE_RULES = {
   // Domination
   8112: { damaged(sim, hit, f) { if (!champOnly(sim) || hit.kind === "proc" || hit.kind === "onhit" || hit.burn || (hit.kind !== "attack" && !hit.first)) return; if (sim.count(f.id) === 3 && sim.ready(`${f.id}p`, f.vals.Cooldown)) sim.deal("adaptive", f.n("TotalDamage", sim), f.name, "proc"); } },
   8128: { controls: [stacks("souls", "Souls", 100)], damaged(sim, hit, f) { if (champOnly(sim) && hit.label !== f.name && sim.target.currentHp < sim.target.hp.total * f.vals.HarvestThreshold && sim.target.currentHp > 0 && sim.ready(f.id, f.vals.Cooldown)) sim.deal("adaptive", f.n("TotalDamage", sim) + (sim.opt[`${f.id}.souls`] ?? 0) * f.vals.DamagePerSoulEssence, f.name, "proc"); } },
-  9923: { controls: [yes("as", "Attack speed")], stats(b, f) { if (b.opt(`${f.id}.as`, 1)) b.add("as", b.melee ? f.vals.ASBoost : f.vals.ASBoostRanged); }, onHit(sim, f, share) { if (champOnly(sim) && sim.count(f.id) <= f.vals.NumHits) sim.deal("true", f.n("BonusDamage", sim) * share, f.name, "onhit"); } },
+  9923: {
+    controls: [yes("as", "Attack speed")], stats(b, f) { if (b.opt(`${f.id}.as`, 1)) b.add("as", b.melee ? f.vals.ASBoost : f.vals.ASBoostRanged); },
+    tick: (sim, f) => { hail(sim, f); },
+    beforeAttack(sim, f) { const h = hail(sim, f); if (!champOnly(sim)) h.left = 0; else if (h.left > 0) { h.from ??= sim.t; h.now = true; } },
+    onHit(sim, f, share) { if (sim.state[f.id]?.now) sim.deal("true", f.n("BonusDamage", sim) * share, f.name, "onhit"); },
+    afterAttack(sim, f) { const h = hail(sim, f); if (h.now) { h.left--; h.last = sim.t; h.now = false; } hail(sim, f); },
+    onCast(sim, f, slot) { const h = hail(sim, f); if (h.from !== undefined && h.left > 0 && h.more < f.vals.MaxBonusHits && sim.swings?.includes(slot)) { h.left++; h.more++; } },
+  },
   8126: { controls: [yes("on", "Target is slowed or immobilized", false)], damaged(sim, hit, f) { if (on(sim, f, "on", 0) && champOnly(sim) && hit.label !== f.name && sim.ready(f.id, f.vals.Cooldown)) sim.deal("true", lerp(f.vals.DamageIncMin, f.vals.DamageIncMax, sim.me.level), f.name, "proc"); } },
   // Sudden Impact: armed for its 4 s from the start (a dash or stealth just before) or from a dash cast (sim.state.dashed).
   8143: { controls: [yes("on", "Just dashed or left stealth", false)], damaged(sim, hit, f) { const armed = (from) => from !== undefined && sim.t - from < f.vals.ArmedDuration - 1e-9;

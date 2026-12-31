@@ -1179,6 +1179,19 @@ RMS gap, live Master+ (8 pairs): 25.1 by default (mean about +17), 36.0 with Rup
 only part of it. He still wins too many against Talon, Hecarim and Kha'Zix (+34 to +39), who in games can leave his
 reach; the duel keeps both in range. Not counted either way: Feast stacks he already has (up to 6 from monsters, 80-160 health each, and E's +0.5% each), which would make him stronger.
 
+## Hail of Blades ends after its attacks (2026-12-31)
+
+Why Cho'Gath beat Talon, Hecarim and Kha'Zix so often: the rune's 90% attack speed counted for the whole fight (1.30
+attacks a second at level 4, others 0.71). Its text and the wiki: three attacks against a champion, one more for each
+attack reset (at most two), gone 3 s after the last one. Now so in fights and calculator combos (`hail` in effects.js); its
+true damage lands on those attacks only. Assumed: the 10 s cooldown runs from the first fast attack (the wiki doesn't
+say). The calculator's stats panel still shows the attack speed while it is up.
+
+RMS gap, live Master+ (8 pairs each): Cho'Gath 25.1 to 19.3 (36.0 to 30.1 with Rupture landing), Master Yi 15.0 to 10.2; no
+other jungler's usual page takes it. The other runes and items with a switch were looked over: only Yun Tal's Flurry is likewise
+counted for the whole fight by default (queued). Left for Cho'Gath: too few wins against Lee Sin and Jarvan IV (-31, -26),
+still too many against Talon and Kha'Zix (+26, +20).
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

@@ -766,6 +766,24 @@ describe("summons that fight by themselves (SUMMONS)", () => {
   });
 });
 
+describe("Hail of Blades", () => {
+  it("speeds up three attacks, one more per attack reset, then stops until 10 s after the first", () => {
+    const side = (id: string, runes: number[]) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes, shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data);
+    const Y = side("LeeSin", []); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } };
+    const times = (opening: string[]) => {
+      const log = D.duel({ ...side("Chogath", [9923]), opening, casts: [] }, Y, data, { seconds: 13, head: 13 }).log;
+      return [...new Set<number>(log.filter((e: any) => e.who === 0 && e.key === "A").map((e: any) => e.t))];
+    };
+    const slow = side("Chogath", []).me.as.total, fast = side("Chogath", [9923]).me.as.total;
+    const gaps = (t: number[]) => t.slice(1).map((x, i) => +(1 / (x - t[i])).toFixed(3)), at = (n: number) => +n.toFixed(3);
+    expect(gaps(times(["A"])).slice(0, 4)).toEqual([at(fast), at(fast), at(slow), at(slow)]);
+    const t = times(["A"]), again = t.findIndex((x) => x >= 10);
+    expect(gaps(t)[again]).toBe(at(fast));
+    const reset = gaps(times(["A", "A", "E", "A", "A"])); // E right after the second attack brings the third at once, and a fourth fast one
+    expect([reset[0], reset[2], reset[3]]).toEqual([at(fast), at(fast), at(slow)]);
+  });
+});
+
 describe("abilities that hit more than once", () => {
   const side = (id: string, more: any = {}) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, ...more }, data);
   const dummy = () => { const Y = side("LeeSin"); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } }; return Y; };

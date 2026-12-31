@@ -483,7 +483,7 @@ export function simulate(s) {
   const opt = { ...build.opt };
   const sim = {
     t: 0, hits: [], heals: [], shields: [], casts: [], state: { ...s.primed }, opt, target: { ...s.target }, champion: s.target.kind === "champion" || s.target.kind === "dummy",
-    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, lifts: {}, boosts: {}, done: {}, action: "", build, data, crits: s.crits ?? "average",
+    cut: { armor: {}, mr: {} }, flatCut: { armor: {}, mr: {} }, ends: {}, lifts: {}, boosts: {}, done: {}, action: "", build, data, crits: s.crits ?? "average", swings: s.swings,
     recompute() {
       // Stats given on a timer (timed give, other than attack speed) count while they last.
       const extra = { ...build.extra };
