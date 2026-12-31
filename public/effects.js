@@ -13,6 +13,16 @@ const yes = (key, label, on = true) => ({ key, label, type: "toggle", default: o
 const stacks = (key, label, max, o = {}) => ({ key, label, type: "stacks", max, default: 0, ...o });
 const on = (sim, f, key, d = 1) => (sim.opt[`${f.id}.${key}`] ?? d) > 0;
 const champOnly = (sim) => sim.champion;
+/** Yun Tal's Flurry now: from an attack on a champion for ASDuration, then ready again after Cooldown, which later attacks shorten. */
+const flurry = (sim, f, attack = false) => {
+  const key = `${f.id}.flurry`, { ASDuration, Cooldown, AACDR, CritCDR } = f.vals;
+  const y = (sim.state[f.id] ??= { until: -1, ready: 0 });
+  if (attack && champOnly(sim)) {
+    if (sim.t >= y.ready - 1e-9) { y.until = sim.t + ASDuration; y.ready = sim.t + Cooldown; } else y.ready -= AACDR + sim.me.crit.total * (CritCDR - AACDR);
+  }
+  const on = sim.t < y.until - 1e-9 ? 1 : 0;
+  if (sim.build.opt?.[key] !== 0 && (sim.opt[key] ?? 1) !== on) { sim.opt[key] = on; sim.recompute(); }
+};
 /**
  * Hail of Blades now: { left: fast attacks to come, from: its first one, last, more: those added by attack resets, now }. It ends with
  * its last attack or Duration after one, and is back Cooldown after its first (assumed; the wiki doesn't say, 2026-12-31).
@@ -129,7 +139,8 @@ export const ITEM_RULES = {
   6657: { controls: [stacks("n", "Minutes charged", 10, { default: 10 })], stats(b, f) { const n = b.opt(`${f.id}.n`, 10); b.add("hp", n * f.vals.HealthPerStack); b.add("mana", n * f.vals.ManaPerStack); b.add("ap", n * f.vals.APPerStack); } },
   6665: { controls: [yes("on", "5 seconds in combat", false)], convert(b, f) { if (b.opt(`${f.id}.on`, 0)) { b.mult("armorBonus", 1 + f.vals.BonusResistPercentage); b.mult("mrBonus", 1 + f.vals.BonusResistPercentage); } } },
   4401: { controls: [yes("on", "Fully stacked", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) { b.add("mr", f.vals.BonusMagicResist); b.add("msPct", f.vals.MoveSpeed); } } },
-  3032: { controls: [stacks("crit", "Crit chance built up (%)", 25, { default: 25 }), yes("flurry", "Flurry attack speed")], stats(b, f) { b.add("crit", b.opt(`${f.id}.crit`, 25) / 100); if (b.opt(`${f.id}.flurry`, 1)) b.add("as", f.vals.ASMod); } },
+  3032: { controls: [stacks("crit", "Crit chance built up (%)", 25, { default: 25 }), yes("flurry", "Flurry attack speed")], stats(b, f) { b.add("crit", b.opt(`${f.id}.crit`, 25) / 100); if (b.opt(`${f.id}.flurry`, 1)) b.add("as", f.vals.ASMod); },
+    tick: (sim, f) => { flurry(sim, f); }, beforeAttack(sim, f) { flurry(sim, f, true); } },
   3073: { controls: [yes("on", "After casting the ultimate", false)], stats(b, f) { b.add("ultHaste", f.vals.UltimateHaste); if (b.opt(`${f.id}.on`, 0)) { b.add("as", (b.melee ? f.vals.BonusASMelee : f.vals.BonusASRanged) / 100); b.add("msPct", (b.melee ? f.vals.BonusMSMelee : f.vals.BonusMSRanged) / 100); } } },
   6697: { controls: [yes("on", "After a takedown", false), stacks("kills", "Champions killed", 30)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) b.add("ad", (f.vals.BaseADBonusMelee + f.vals.ADPerStatueMelee * b.opt(`${f.id}.kills`, 0)) * (b.melee ? 1 : f.vals.BaseADRangedMult)); } },
   3504: { controls: [yes("on", "Just healed or shielded an ally", false)], stats(b, f) { if (b.opt(`${f.id}.on`, 0)) b.add("as", f.vals.AttackSpeedMin); }, onHit(sim, f, share) { if (on(sim, f, "on", 0)) sim.deal("magic", f.vals.OnHitMin * share, f.name, "onhit"); } },

@@ -784,6 +784,17 @@ describe("Hail of Blades", () => {
   });
 });
 
+describe("Yun Tal Wildarrows", () => {
+  it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
+    const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
+    const Y = side([]); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } };
+    const X = side([3032]), t = D.duel(X, Y, data, { seconds: 12, head: 12 }).log.filter((e: any) => e.who === 0 && e.key === "A").map((e: any) => e.t);
+    const rate = (i: number) => 1 / (t[i + 1] - t[i]), late = t.findIndex((x: number) => x >= 6);
+    expect(rate(0)).toBeCloseTo(X.me.as.total, 6);
+    expect(rate(0) - rate(late)).toBeCloseTo(0.3 * read("champions/Kindred").stats.asRatio, 6);
+  });
+});
+
 describe("abilities that hit more than once", () => {
   const side = (id: string, more: any = {}) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, ...more }, data);
   const dummy = () => { const Y = side("LeeSin"); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } }; return Y; };
