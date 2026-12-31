@@ -809,7 +809,7 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   one on switches the other off. Known answers (level 9, Q5 W1 E2 R1, no items, 0 armor and MR): Q 390 physical + 114.71
   magic; in an 8 s fight (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56) bonus hits land at 0.25-2.78 and 3.03-5.56, none at 6.57 or
   7.84. Left out: W cast while moving and longer ranges (W, R), E's slow immunity, the 8 s
-  out-of-combat rule (the duel starts out of combat). R's damage still lands on the cast, not 2.5 s later on exit.
+  out-of-combat rule (the duel starts out of combat). R's damage landed on the cast (changed 2026-12-31).
   E's cooldown (2026-12-04, `cdTo` in a condition): 10 s at every rank (`AssassinCDReduction`, before haste) instead of
   21-13 s, so his E heal comes again at 10 s in a long fight (known answer: E2, no haste: 19 s off, E at 0 and 10 in a
   12 s fight on).
@@ -1387,6 +1387,19 @@ Every jungler's texts were checked for healing that never showed in a fight. Fix
 - **Jayce's gate** has a 16 s cooldown at every rank (game files and wiki; "16-10 s" above was wrong) and stands 4 s, against 8 s
   for Shock Blast: at most every other one is gated (`gate` in a condition and the engine, ability haste counted). The first
   cannon Q of a fight finds the gate ready. Fights won with the toggle: 35.7% to 32.9% (27.1% without it).
+
+## Kayn's forms and ultimate (2026-12-31)
+
+- **His forms count from level 9** (`from` in a condition). An estimate, not a measurement: the wiki has how orbs fill the bar
+  (500 points, worth more each minute until 13:00) but no usual time; the one figure found is a Mobafire guide writer's "around
+  11 minutes" (9 to 15), and a jungler is level 9 at about 10.8 minutes (`LEVEL_MINUTE`). Below 9 the toggles change nothing.
+  Proposed: measure it, since Riot's match timelines have an event for the transformation.
+- **R lands as he comes out**, 1.35 s after the cast (`HELD`, `HIDES`; wiki: 0.25 s in, 0.5 s before he can come out, 0.1 s to
+  recast, 0.5 s until the damage). Nothing hits him inside. He comes out as soon as he can: staying the full time (2 s of channel)
+  would only wait for cooldowns, and the model stops the other side's cooldowns while it can't act, which would favour him.
+  The Shadow Assassin's bonus window starts as he comes out. Not modeled: R's cooldown starting after it (80-120 s, no matter here).
+- Fights won against the six opponents above: blue Kayn 64.8% to 69.5%, Darkin Slayer 93.3% to 90.0%, Shadow Assassin 84.3% to
+  86.2% (levels 3 and 6 now play blue Kayn). It shows the size of the change, not whether it is right.
 
 ## Cast times (2026-12-05)
 

@@ -258,6 +258,7 @@ export const RECOVERS = {
  * attacks and casts wait until it ends; damage over time already on the caster keeps ticking. Naafiri W.
  */
 export const HIDES = {
+  Kayn: { R: { seconds: 1.35 } }, // inside the target until the damage (HELD)
   Naafiri: { W: { seconds: "untargetableduration" } },
   Zed: { R: { seconds: 0.95 } }, // CAST_TIMES
 };
@@ -495,6 +496,8 @@ export const HELD = {
   // refund: that share of the cooldown left comes back after a full channel.
   Fiddlesticks: { W: { over: 2, refund: 0.6, breaks: true }, R: { before: "channeltime", breaks: true } },
   Garen: { E: { over: "duration" } },
+  // 0.25 s in, 0.5 s before he can come out, 0.1 s to recast and 0.5 s until the damage: out as soon as he can (wiki, 2026-12-31).
+  Kayn: { R: { before: 1.35 } },
   Karthus: { R: { before: 3, breaks: true } }, // "channels for 3 seconds" (a plain number in the text)
   Katarina: { R: { over: "duration" } },
   Lucian: { R: { over: "duration" } },

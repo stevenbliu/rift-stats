@@ -162,3 +162,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: stuns end Karthus' R, Fiddlesticks' R, Bel'Veth's E and set off Nunu's R early; suggested combos no longer repeat an ultimate.
 - 2026-12-31: InvadeOrNot: checked every jungler for kill-only effects (none counted); combo steps still on cooldown no longer cost 0.25 s.
 - 2026-12-31: InvadeOrNot: Jayce's gate boosts one Shock Blast per 16 s; Rengar has one Full Ferocity toggle (stacked at a camp, Q ready).
+- 2026-12-31: InvadeOrNot: Kayn's forms count from level 9 (estimate) and his ultimate lands as he comes out, 1.35 s later, untouchable inside.

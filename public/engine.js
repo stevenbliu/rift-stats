@@ -849,7 +849,6 @@ export function simulate(s) {
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
     const copies = 1 + (s.shadows?.copies.includes(slot) ? Object.values(shadows).filter((u) => u > sim.t + 1e-9).length : 0);
     if (!recast && s.shadows?.by[slot]) shadows[slot] = sim.t + s.shadows.by[slot];
-    if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
     if (!recast || recast.spec.rearm) rearm(slot); // a recast that re-enters stealth arms Unseen Threat again
@@ -862,6 +861,7 @@ export function simulate(s) {
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
     }
     sim.chan = chan;
+    if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t; // as it lands (Kayn coming out of R)
     let first = true;
     const low = sim.x(rank).low; // parts marked low count only against a target below half health when the cast starts
     if (D && slot === D.by && !recast) transform();

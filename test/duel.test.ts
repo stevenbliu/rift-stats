@@ -623,6 +623,22 @@ describe("Kayn's Darkin Slayer (CONDITIONS)", () => {
   });
 });
 
+describe("Kayn's R and the level of his forms", () => {
+  const at = (id: string, level: number, conditions: string[] = [], ranks: any = { Q: 3, W: 1, E: 1, R: 1 }) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks, conditions }, data);
+
+  it("a form counts from level 9 only", () => {
+    expect(at("Kayn", 8, ["assassin"]).burst).toBeNull();
+    expect(at("Kayn", 9, ["assassin"]).burst).not.toBeNull();
+  });
+
+  it("R lands 1.35 s after he goes in, and nothing hits him until then", () => {
+    const log = D.duel(at("Kayn", 6), at("LeeSin", 6), data, { seconds: 12 }).log;
+    const inside = log.find((e: any) => e.who === 0 && e.kind === "hide").t, out = log.find((e: any) => e.who === 0 && e.kind === "hit" && e.key === "R").t;
+    expect(out).toBeCloseTo(inside + 1.35, 6);
+    expect(log.filter((e: any) => e.who === 1 && e.kind === "hit" && e.t > inside + 1e-9 && e.t < out - 1e-9)).toEqual([]);
+  });
+});
+
 describe("Kayn's Shadow Assassin (CONDITIONS)", () => {
   const at = (conditions: string[] = []) => D.prepare({ champ: read("champions/Kayn"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions }, data);
   // Level 9: 20% + 20% x 8/17 = 29.41% of what each hit dealt, as magic damage. Target: 4,000 health, no armor or magic resist.
@@ -639,12 +655,12 @@ describe("Kayn's Shadow Assassin (CONDITIONS)", () => {
     expect(q(at(["assassin"]))).toEqual([["physical", 390], ["magic", 114.71]]);
   });
 
-  it("only for 3 s from the first hit, and again for 3 s from R (E 0, Q 0.5, W 1.77, R 3.03, Q 5.56: attacks at 6.57 and 7.84 get none)", () => {
+  it("only for 3 s from the first hit, and again for 3 s as he comes out of R (in at 3.03, out at 4.38, so until 7.38: the attack at 7.41 gets none)", () => {
     const X = at(["assassin"]);
     const r = run(X, X.opening, { seconds: 8, attack: true, casts: X.casts });
     const bursts = r.hits.filter((h: any) => h.burst).map((h: any) => +h.t.toFixed(2));
-    expect(bursts).toEqual([0.25, 0.5, 1.51, 1.77, 2.78, 3.03, 4.04, 5.31, 5.56]);
-    expect(r.hits.filter((h: any) => !h.burst && h.t > 6.1).length).toBe(2);
+    expect(bursts).toEqual([0.25, 0.5, 1.51, 1.77, 2.78, 4.38, 4.88, 5.5, 6.15]);
+    expect(r.hits.filter((h: any) => !h.burst && h.t > 6.2).length).toBe(1);
   });
 
   it("sets E's cooldown to the text's 10 s (19 s at rank 2 without); cast again at 10 s in a 12 s fight", () => {
@@ -3062,7 +3078,7 @@ describe("cast times (CAST_TIMES, from the wiki)", () => {
     // Worked by hand: a 0.5 s cast (like Ekko R) then E (none) then Q: casts at 0, 0.5, 0.5.
     expect(at(E.simulate({ ...base, actions: ["W", "E", "Q"], castTimes: { W: 0.5, E: 0 } }))).toEqual([0, 0.5, 0.5]);
     // Kayn's W: 0.55 in base form and as Darkin Slayer, none as the Shadow Assassin (wiki).
-    const kayn = (conditions: string[]) => D.prepare({ champ: read("champions/Kayn"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions }, data).castTimes.W;
+    const kayn = (conditions: string[]) => D.prepare({ champ: read("champions/Kayn"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions }, data).castTimes.W;
     expect(kayn([])).toBe(0.55);
     expect(kayn(["darkin"])).toBe(0.55);
     expect(kayn(["assassin"])).toBe(0);

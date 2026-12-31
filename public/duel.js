@@ -114,7 +114,7 @@ export function prepare(side, data) {
   for (const a of abilities) if (a.slot === "R" && !basic) ranks[a.key] = form ? Math.min(a.ranks ?? 4, 1 + ranks[a.key]) : side.ult === false ? 0 : ranks[a.key];
   for (const k of RANKED_BY_R[champ.id] ?? []) if (k in ranks) ranks[k] = ranks.R;
   // Conditions the page can switch on (CONDITIONS): counters they set (Kindred's Marks) count in buffs and parts alike.
-  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && (!c.need || (ranks[c.need] ?? 0) > 0) && (!c.learned || (side.ranks?.[c.learned] ?? 0) > 0));
+  const conditions = (CONDITIONS[champ.id] ?? []).filter((c) => (side.conditions ?? []).includes(c.key) && level >= (c.from ?? 0) && (!c.need || (ranks[c.need] ?? 0) > 0) && (!c.learned || (side.ranks?.[c.learned] ?? 0) > 0));
   const relabel = (key) => {
     const l = isolated(champ.id, key);
     for (const c of conditions) for (const [i, o] of Object.entries(c.parts?.[key] ?? {})) l[key][i] = { ...l[key][i], ...o };
@@ -450,6 +450,7 @@ export function countsAt(id, minute) {
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
  * crit: { Q: token } the next attack after that cast surely crits, for the multiplier its text names (Shaco from behind);
  * revive: true lets GROWS' revive happen;
+ * from: the first level it counts at (Kayn's forms);
  * gate: a cast that deals other parts once per that cooldown (engine gate: Jayce's Shock Blast);
  * procs: PROCS entries while on (Zac's goo);
  * swarm: true the side's SWARMS pets stored to their cap before the fight (Elise's Spiderlings from a camp).
@@ -459,8 +460,8 @@ export const CONDITIONS = {
   Rengar: [{ key: "ferocity", label: "Full Ferocity", tip: "Comes from a camp with full Ferocity: Q, W and E cast 6 s earlier, so Q is back as the fight starts (its cooldown is 6 s at most) and his first Q after the leap is empowered; W and E are still on cooldown", cast: ["Q", "W", "E"], ago: 6, stacks: true }],
   Belveth: [{ key: "trueform", label: "True form", tip: "Ate a Void Coral before the fight (R learned): max health and total attack speed from R's true form, which outlasts any duel (45 s), and 1 more Lavender stack", need: "R", buffs: { R0: 1, P1: 1 } }],
   Evelynn: [{ key: "shade", label: "Demon Shade", tip: "Arrives in Demon Shade (4 s without attacking or casting): her first E is empowered (dashes in, 80-240 + 4% max health instead of 60-180 + 3%); from 6 she is camouflaged too, which arms Sudden Impact", empower: { max: 1, start: 1, gain: 0, by: ["E"], parts: { E: [1] } }, armed: "R" }],
-  Kayn: [{ key: "darkin", label: "Darkin Slayer", excludes: ["assassin"], tip: "Transformed into Rhaast (blue Kayn otherwise): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
-    { key: "assassin", label: "Shadow Assassin", excludes: ["darkin"], castTimes: { W: 0 }, tip: "Transformed into the Shadow Assassin: for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
+  Kayn: [{ key: "darkin", label: "Darkin Slayer", from: 9, excludes: ["assassin"], tip: "Transformed into Rhaast from level 9 (about 11 minutes, an estimate; blue Kayn before that): Q hits for 65% AD + 6% max health, W knocks up for 1 s, R takes 15% max health, and he heals 25% of his abilities' physical damage (+75% on R)", form: "Darkin Slayer", parts: { Q: { 0: { times: 0 }, 1: { times: 2 } }, R: { 0: { times: 0 }, 1: { times: 1, alternative: 0 } } }, drain: { by: "P", share: "kaynslayerhealing", parts: { Q: [[1, 0]], W: [[0, 0]], R: [[1, 0.75]] } } },
+    { key: "assassin", label: "Shadow Assassin", from: 9, excludes: ["darkin"], castTimes: { W: 0 }, tip: "Transformed into the Shadow Assassin from level 9 (about 11 minutes, an estimate): for 3 s after his first hit, and again after R, his attacks and abilities deal 20-40% (by level) of their damage again as magic damage, and E's cooldown is 10 s", form: "Shadow Assassin", burst: { by: "P", share: "kaynassbonusdamage", seconds: "pampdurationass", again: ["R"] }, cdTo: { E: "assassincdreduction" } }],
   Khazix: [{ key: "evolvedq", label: "Evolved Q", tip: "Evolved Taste Their Fear (from 6, his usual first evolution): on an isolated target, as in a 1v1, its cooldown is 45% shorter (4 s to 2.2 s before haste); kept with his ultimate down", learned: "R", cdLess: { Q: "effect4amount" } },
     { key: "evolvedr", label: "Evolved R", tip: "Evolved Void Assault: R can be recast twice instead of once, so he goes invisible three times and lands Unseen Threat (magic damage on his next attack) once more", need: "R", recasts: { R: [{ parts: [], rearm: true }] }, more: ["R", "AA"] }],
   LeeSin: [{ key: "q1", label: "Q1 landed", tip: "Opens with Sonic Wave from range: Q1 hits as the fight starts (cast 1 s before, cooldown running) and he flies in with Q2 first", need: "Q", landed: ["Q"], ago: 1 }],

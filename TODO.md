@@ -14,8 +14,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
-- [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
-- [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
+- [ ] **Measure when Kayn transforms** (proposed; level 9 is an estimate; needs the crawler to read the timelines' transformation event); done when the level comes from real games.
 - [ ] **True form with the ultimate down** (now dropped with R's rank; in game it outlasts R's cooldown); done when R down keeps the form with a test.
 - [ ] **Kindred's R** (nobody dies for 4 s, then the heal; now the heal lands at the cast); done when timed with a test.
 - [ ] **Buffs set off by attacks** (Vi W every 3rd hit, Sylas P, Diana P, Skarner Q, Ambessa P) and AD on a timer (Aatrox R); done when Vi W is timed with a test.
