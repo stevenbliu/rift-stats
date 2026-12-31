@@ -8,22 +8,22 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Role rankings under 10+ games live** (check a day after the deploy). Done when the Stats tab ranks jungle CS, CS at 10, mitigation, healing and crowd control with the default filter, and summary rows stay under 1.5 MB.
 
 ### InvadeOrNot: jungler 1v1s (design: docs/DUELS.md)
-- [ ] **Yun Tal's Flurry counts for the whole fight** (attack speed always on, like Hail of Blades was); done when it lasts its text's seconds and cooldown, with a test.
 - [ ] **More arrive-with toggles** (next: one that changes a fight; roots do nothing yet, so Zyra's E from range only saves a 0.25 s cast; Elise's Cocoon from range changes nothing yet, see DUELS.md; Elise's Spiderlings stored, Kha'Zix's evolved E only adds range; Lee's Q1, Graves' Grit, Viego's W, Talon's Rake, Qiyana's Q, Jarvan's flag, Hecarim's Rampage, Nocturne's Blades, Nidalee's javelin, Yi's Double Strike, Xin's Determination, Diana's Moonsilver, Sejuani's Frost Armor, Nunu's rolled snowball, Sion's and Vi's charged Q, Fiddlesticks' Crowstorm from afar, Rek'Sai's Full Fury, Zac's Slingshot from afar, Ekko's Sphere placed, Lillia's Swirlseed lobbed, Wukong's Stone Skin, Jayce's gated Shock Blast, Aatrox's Q edges, Cho'Gath's Rupture from range, Skarner's Open ground, Karthus' Requiem from afar, Taliyah's Worked Ground, Ambessa's Sweep middle, Sylas' Petricite charged, Naafiri's Q from range are in; Vi's, Ekko's and Skarner's every-3rd counts sit on the target or a cast); done when one more is on the page with a test.
 - [ ] **Naafiri's recast waits until she is hurt** (its heal is wasted at full health when an order casts it first); done when a test shows the recast held or the rule justified in DUELS.md.
-- [ ] **Why Skarner loses to Lee Sin** (1-3% of fights vs 56% of games, every level B, pinned or not); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Zaahen's stacks and revive** (up to 12 stacks of attack damage, doubled when full, and a revive: neither counted; RMS gap 20.0); done when the stacks count with a test and the revive is counted or a toggle.
+- [ ] **Why Skarner and Briar win too many fights** (mean gaps +28 and +27 points); done when the next cause of each is fixed or listed in DUELS.md.
+- [ ] **Does Sejuani's R deal both numbers?** (the direct hit's 125-175 and the storm's 200-400 are added; the game files may mean one or the other); done when sourced and fixed or noted.
 - [ ] **Why Lillia still loses to Wukong and Lee Sin** (23-29% of fights vs 52-57% of games with W's center hit on; Prance's speed, her kiting?); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Other passives applied by abilities** (`PROCS`: Lillia only; e.g. Brand's Blaze); done when the junglers' passives are checked, with a test per fix.
 - [ ] **Ekko walks into his sphere at the best moment** (now at once: the shield runs out during its own stun, so Sphere placed reads worse); done when a test shows the detonation timed or the rule justified in DUELS.md.
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
-- [ ] **Why Zac loses to Lee Sin, Viego and Jarvan IV** (9-16% of fights vs 49-58% of games; Cell Division's goo heals and revive?); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Zac loses to Lee Sin, Viego and Jarvan IV** (goo is a toggle now and brings the RMS gap from 33.1 to 16.2; his revive?); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Overlapping crowd control is wasted** (Zac's charged E then Q: the 1 s knock-up and Q's overlap, so the toggle reads worse than off); done when a test shows whether the order or the overlap rule is wrong.
 - [ ] **Rek'Sai burrows again mid-fight** (now surfaces once; Burrow 4 s cooldown, knock-up once per 10-6 s); done when a second Un-burrow is timed with a test.
 - [ ] **Why Rek'Sai beats Rengar and Graves** (64% and 61% of fights vs 45-47% of games since she arrives burrowed); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Sion wins too many fights** (RMS gap 28.9: Lillia 100% of fights vs 43% of games, Hecarim 86 vs 46, Qiyana 81 vs 51); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Vi loses to Wukong and Lee Sin** (17% and 24% of fights vs 48-49% of games since her Q counts its minimum only); done when the next cause is fixed or listed in DUELS.md.
-- [ ] **Why Sejuani wins too many fights** (RMS gap 31.9: Qiyana and Talon 91% of fights vs 44-45% of games, Graves 94% vs 63%); done when the next cause is fixed or listed in DUELS.md.
+- [ ] **Why Sejuani wins too many fights** (RMS gap 27.6 since her stun waits 8 s: Graves 87% of fights vs 38% of games, Talon 81% vs 48%); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Xin Zhao loses to Lee Sin** (27-29% of fights vs 51% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Diana loses to Lee Sin** (17-21% of fights vs 47% of games, every level B at an even start); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Nidalee beats Hecarim** (74% of fights vs 51% of games, every level at an even start); done when the next cause is fixed or listed in DUELS.md.

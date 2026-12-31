@@ -107,6 +107,8 @@ export const ISOLATED = {
 export const SET_UP = {
   Ambessa: { E: { 0: { times: 2 } } }, // she dashes out of E, which strikes again for the same damage (wiki, 2026-12-31)
   Ivern: { W: { 0: everyAttack } },
+  // Frozen: her next hit after E or R stuns deals 10% max health (Fury of the North).
+  Sejuani: { P: { 0: { on: "first", times: 1, reset: ["E", "R"], start: false } } },
   Talon: { Q: { 0: off, 1: { times: 1 }, 2: off } }, // melee Q: critical strike; heal and refund on a kill only
   Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
@@ -135,7 +137,7 @@ export const MARKS = {
  */
 export const NEEDS = {
   Belveth: { R: { never: true } },
-  Sejuani: { E: { stacks: 4, from: { A: 1, W: 2 } } },
+  Sejuani: { E: { stacks: 4, from: { A: 1, W: 2 }, lock: 8 } }, // lock: no new stacks for 8 s once spent (wiki; PerChampionCD in the game files, 2026-12-31)
 };
 
 /**
@@ -392,10 +394,19 @@ export const CLONES = {
  * Duels only: passives whose own parts each ability hit applies, by: the slots that apply them. Lillia's Dream Dust
  * (her abilities apply 5% (+1.25% per 100 AP) max health magic damage over 3 s and heal her over that time against
  * champions). seconds (a name in the passive's text, or a number): a new application within that time refreshes the
- * last, so it adds only the time since; the burn and heal are counted at the application.
+ * last, so it adds only the time since; the burn and heal are counted at the application. "A" in by: attacks too.
+ * stacks: { from, max, more }: nothing below from stacks, then more on top per stack past it, up to max; they all go once
+ * seconds pass without one. heal: that share of the damage before resists healed. cd: its own cooldown (by level), with
+ * cut: { W: 4 } seconds off each time that slot's every-nth part lands.
+ * Skarner's Quaking: 5-9% max health over 4 s at 3 stacks. Briar's bleed: 25% more a stack past the first, up to 5, healing 25%
+ * (the extra healing from her missing health isn't counted). Vi's shield: 16-12 s cooldown, 4 s off per Denting Blows. (Texts
+ * and wiki, 2026-12-31.) Zac's goo is a toggle (CONDITIONS): he has to walk over it.
  */
 export const PROCS = {
   Lillia: { P: { by: ["Q", "W", "E", "R"], seconds: "duration" } },
+  Skarner: { P: { by: ["A", "Q", "W", "E"], seconds: "duration", stacks: { from: 3, max: 3, more: 0 } } },
+  Briar: { P: { by: ["A", "Q", "W", "E", "R"], seconds: "bleedduration", stacks: { from: 1, max: 5, more: 0.25 }, heal: 0.25 } },
+  Vi: { P: { by: ["Q", "E", "R"], cd: [16, 12], cut: { W: 4 } } },
 };
 
 /**
@@ -483,6 +494,7 @@ export const BUFFS = {
   Nidalee: { E: [as("bonusas*100", { cast: "asduration" })] },
   Nilah: { Q: [as("bonusattackspeedcalc")] },
   Nocturne: { W: [pas(as("activeas")), as("activeas*2", { less: "activeas" })] },
+  Nunu: { P: [{ ...as("asincrease*100"), always: 1 }] }, // for 4 s after dealing damage: always in a fight
   Olaf: { Q: [shred("shredamount*100")], W: [as("attackspeed*100")], R: [pas(armorMr("resists")), { give: { ad: "ad" } }] },
   Pantheon: { E: [armorMr("resistscalc")] },
   Poppy: { W: [pas(armorMr("bonusarmor", "bonusmr"))] },

@@ -239,16 +239,16 @@ describe("abilities that wait for what they need", () => {
     expect(D.countsAt("LeeSin", 10)).toEqual({});
   });
 
-  it("Sejuani casts E only after four frost stacks: Q AA W AA E in her combo, then every four attacks or W + two", () => {
+  it("Sejuani casts E only after four frost stacks: Q AA W AA E in her combo, then not for 8 s (no new frost)", () => {
     const s = prep("Sejuani", { Q: 1, W: 5, E: 3, R: 1 });
-    expect(s.needs).toEqual({ E: { stacks: 4, from: { A: 1, W: 2 } } });
+    expect(s.needs).toEqual({ E: { stacks: 4, from: { A: 1, W: 2 }, lock: 8 } });
     const t = E.simulate({
       build: s.build, data, target: { ...s.me, kind: "champion" }, ranks: s.ranks, parts: s.parts, onHit: s.onHit,
       opening: s.opening, recasts: s.recasts, fight: { seconds: 30, attack: true, casts: s.casts }, endless: true, needs: s.needs,
     }).casts ?? [];
     const es = t.filter((c: any) => c.key === "E").length;
     expect(es).toBeGreaterThan(0);
-    expect(es).toBeLessThan(12); // cast every 1.5 s it was about 20
+    expect(es).toBeLessThan(5); // 8 s without frost after each
   });
 });
 
@@ -781,6 +781,37 @@ describe("Hail of Blades", () => {
     expect(gaps(t)[again]).toBe(at(fast));
     const reset = gaps(times(["A", "A", "E", "A", "A"])); // E right after the second attack brings the third at once, and a fourth fast one
     expect([reset[0], reset[2], reset[3]]).toEqual([at(fast), at(fast), at(slow)]);
+  });
+});
+
+describe("passives that land by themselves (PROCS)", () => {
+  const side = (id: string, more: any = {}) => D.prepare({ champ: read(`champions/${id}`), level: 1, items: [], runes: [], shards: [], ranks: { Q: 1, W: 0, E: 0, R: 0 }, ...more }, data);
+  const fight = (X: any, opening: string[], seconds = 6) => {
+    const Y = side("LeeSin"); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 100000 } };
+    const log = D.duel({ ...X, opening, casts: [] }, Y, data, { seconds, head: seconds }).log.filter((e: any) => e.who === 0);
+    return { Y, p: log.filter((e: any) => e.key === "P"), a: [...new Set<number>(log.filter((e: any) => e.key === "A").map((e: any) => e.t))] };
+  };
+
+  it("Skarner's quake: nothing for two hits, 5% max health at the third, then the share of 4 s since the last", () => {
+    const { Y, p, a } = fight(side("Skarner", { ranks: { Q: 0, W: 0, E: 0, R: 0 } }), ["A"]);
+    const full = 5000 * 100 / (100 + Y.me.mr.total);
+    expect(p[0].t).toBe(a[2]);
+    expect(p[0].amount).toBeCloseTo(full, 6);
+    expect(p[1].amount).toBeCloseTo(full * (a[3] - a[2]) / 4, 6);
+  });
+
+  it("Briar's bleed: 10 (+50% bonus AD) over 5 s, a quarter more per stack, minus what the last one had left", () => {
+    const X = side("Briar", { ranks: { Q: 0, W: 0, E: 0, R: 0 } }), { Y, p, a } = fight(X, ["A"]);
+    const full = (10 + 0.5 * X.me.ad.bonus) * 100 / (100 + Y.me.armor.total), h = p.filter((e: any) => e.kind === "hit");
+    expect(h[0].amount).toBeCloseTo(full, 6);
+    expect(h[1].amount).toBeCloseTo(full * (1.25 - (1 - (a[1] - a[0]) / 5)), 6);
+  });
+
+  it("Vi's shield is 10% of her max health, not again within 16 s; Sejuani's Frozen hit only after a stun; Zac's goo with its toggle", () => {
+    const vi = side("Vi"), s = fight(vi, ["Q", "A", "Q"], 5).p.filter((e: any) => e.kind === "shield");
+    expect(s.map((e: any) => e.amount)).toEqual([expect.closeTo(vi.me.hp.total / 10, 6)]);
+    expect(side("Sejuani").parts.P[0]).toMatchObject({ on: "first", reset: ["E", "R"], start: false });
+    expect([side("Zac").procs, side("Zac", { conditions: ["goo"] }).procs?.P.by]).toEqual([null, ["Q", "W", "E", "R"]]);
   });
 });
 

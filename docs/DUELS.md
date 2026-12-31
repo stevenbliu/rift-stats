@@ -1192,6 +1192,26 @@ other jungler's usual page takes it. The other runes and items with a switch wer
 counted for the whole fight by default (queued). Left for Cho'Gath: too few wins against Lee Sin and Jarvan IV (-31, -26),
 still too many against Talon and Kha'Zix (+26, +20).
 
+## Passives that never landed (2026-12-31)
+
+Why Skarner lost to Lee Sin: his passive's damage was read from its text but nothing set it off, as with Lillia's (above).
+All 46 junglers' passives were then checked for parts that never land in a duel. Numbers from the texts, rules from the wiki.
+
+- `PROCS` now also takes attacks ("A"), stacks, healing back and a cooldown. When a new application refreshes a burn, what
+  the last one had left is taken off, so it is the plain burn over the time it ran; the last one is counted whole.
+- **Skarner**: at three hits, 5-9% max health over 4 s, kept up by attacks, Q's attacks, W and E. **Briar**: bleed over 5 s,
+  +25% a stack up to five, healing 25% of it before resists (left out: up to 40% more from her missing health). **Vi**: a
+  10% max health shield on Q, E or R, 16-12 s cooldown, 4 s off per Denting Blows. **Nunu**: 20% attack speed, always on.
+- **Sejuani**: 10% max health on her first hit after E or R stuns. That showed her E coming far too often: no frost for 8 s
+  after it is spent (wiki, and PerChampionCD in the game files), `lock` in `NEEDS`. Without the lock she was at 45.3.
+- **Zac's goo** is a toggle, "Goo picked up" (off by default): he has to reach each chunk and the enemy can step on it. One a cast (R drops up to four).
+- Not counted: Wukong's regeneration (0.35% max health per 5 s, up to 2.1%: too small to matter), Rek'Sai's burrowed
+  healing, Evelynn's Demon Shade, Ivern's groves. Zaahen's attack damage stacks and revive are queued.
+
+RMS gap, live Master+ (8 pairs each), before to after: Vi 11.5 to 13.7, Nunu 32.4 to 29.9, Sejuani 31.8 to 27.6, Zac 33.1
+unchanged, 16.2 with goo; worse: Skarner 34.3 to 36.1 (Lee Sin 13 to 37% of fights, 58% of games, but he already
+beat Shaco, Qiyana and Hecarim too often, mean gap now +28), Briar 24.7 to 30.9 (mean +27). Kept: these are the rules.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

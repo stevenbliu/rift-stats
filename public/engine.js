@@ -448,7 +448,7 @@ export function plainTarget(t, hpPct = 100) {
  *   swings: ["Q"] casting Q resets the attack timer: the next attack can come right after it (Rengar; SWINGS in labels.js).
  *   timed entries with strong count only for an empowered cast (empower), with weak only for a plain one.
  *   needs: { E: { stacks: 4, from: { A: 1, W: 2 } } } the ability waits until the caster's attacks (A) and casts put that
- *     many stacks on the target, and spends them (Sejuani's frost; NEEDS in labels.js). In an opening it is skipped.
+ *     many stacks on the target, and spends them; with lock, none can be put for that many seconds after (Sejuani's frost; NEEDS in labels.js). In an opening it is skipped.
  *   mark: { by: ["Q"], seconds, more: { Q2: 0.3 }, cd: { W2: 2.5 } } an ability in by that deals damage marks the target
  *     for seconds; while marked, the abilities in more deal that fraction more, and those in cd are ready again after
  *     that many seconds instead of their cooldown (Nidalee's Hunted; MARKS in labels.js).
@@ -637,7 +637,7 @@ export function simulate(s) {
   const rearm = (from) => {
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       const key = partKey(slot, p);
-      if (p.on === "first" && p.reset === from) spent.delete(key);
+      if (p.on === "first" && [p.reset].flat().includes(from)) spent.delete(key);
       if (p.on === "first" && p.arm === from && !armed.has(key)) { armed.add(key); spent.delete(key); }
     }
   };
@@ -666,6 +666,7 @@ export function simulate(s) {
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || (p.low && !under(p.low)) || !due(slot, p)) continue;
       if (p.rest && !sim.ready(`rest${slot}`, p.rest)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
+      if (p.every) for (const [k, o] of Object.entries(s.procs ?? {})) if (o.cut?.[slot]) sim.state[`procReady${k}`] = (sim.state[`procReady${k}`] ?? 0) - o.cut[slot];
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
       const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat || keep ? pileOf(slot, p) : pile(slot, p));
       if (p.type === "heal") sim.heal(amount, slot); else if (p.type === "shield") sim.shield(amount, slot);
@@ -756,6 +757,7 @@ export function simulate(s) {
     }
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
+    procs("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += swing();
   };
@@ -862,9 +864,18 @@ export function simulate(s) {
   const procs = (from) => {
     for (const [slot, o] of Object.entries(s.procs ?? {})) {
       if (!o.by.includes(from)) continue;
+      if (o.cd > 0) {
+        if (sim.t < (sim.state[`procReady${slot}`] ?? 0) - 1e-9) continue;
+        sim.state[`procReady${slot}`] = sim.t + o.cd;
+      }
       const last = sim.state[`proc${slot}`];
       sim.state[`proc${slot}`] = sim.t;
-      const share = last === undefined || !(o.seconds > 0) ? 1 : Math.min(1, (sim.t - last) / o.seconds);
+      const lost = last === undefined || !(o.seconds > 0) ? 0 : Math.max(0, 1 - (sim.t - last) / o.seconds); // of the last one's time
+      const key = `procs${slot}`, before = lost > 0 || last === sim.t ? sim.state[key] ?? 0 : 0;
+      const n = o.stacks ? Math.min(o.stacks.max, before + 1) : 1;
+      const power = (k) => (o.stacks ? (k < o.stacks.from ? 0 : 1 + (k - o.stacks.from) * o.stacks.more) : 1);
+      const share = power(n) - (o.stacks ? power(before) : 1) * lost;
+      sim.state[key] = n;
       if (share <= 0) continue;
       const was = sim.action;
       sim.action = slot;
@@ -872,7 +883,10 @@ export function simulate(s) {
         const amount = partAmount(p, sim.x(1)) * p.times * share;
         if (p.type === "heal") sim.heal(amount, slot);
         else if (p.type === "shield") sim.shield(amount, slot);
-        else sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first: false });
+        else {
+          sim.deal(p.type, amount, p.dot ? "Damage over time" : "Ability", p.dot || o.stacks ? "dot" : "ability", { slot, first: false });
+          if (o.heal && sim.champion) sim.heal(amount * o.heal, slot);
+        }
       }
       sim.action = was;
     }
@@ -921,7 +935,7 @@ export function simulate(s) {
   /** When c can be cast again. last[key]: the last cast's time, or with charges the times each spent charge is back. */
   const stacked = (key) => !s.needs?.[key] || (sim.state[`need${key}`] ?? 0) >= s.needs[key].stacks - 1e-9;
   /** Stacks the attacks and casts put on the target for abilities that need them. */
-  const gain = (from) => { for (const [k, n] of Object.entries(s.needs ?? {})) if (n.from?.[from]) sim.state[`need${k}`] = (sim.state[`need${k}`] ?? 0) + n.from[from]; };
+  const gain = (from) => { for (const [k, n] of Object.entries(s.needs ?? {})) if (n.from?.[from] && !(sim.t < sim.state[`lock${k}`] - 1e-9)) sim.state[`need${k}`] = (sim.state[`need${k}`] ?? 0) + n.from[from]; };
   const readyAt = (c, last) => {
     const l = last[c.key];
     if (l === undefined) return 0;
@@ -937,7 +951,7 @@ export function simulate(s) {
    * like Bel'Veth's Q directions). Abilities it resets are ready again; one with charges gets back its latest one.
    */
   const spend = (c, last, t) => {
-    if (s.needs?.[c.key]) sim.state[`need${c.key}`] = 0;
+    if (s.needs?.[c.key]) { sim.state[`need${c.key}`] = 0; sim.state[`lock${c.key}`] = t + (s.needs[c.key].lock ?? 0); }
     for (const [k, n] of Object.entries(s.refunds?.[c.key] ?? {})) if (typeof last[k] === "number") last[k] -= n;
     // zone: { by, seconds, cd: { Q: 4 } } while the area is up those abilities have that cooldown; its cast cuts a longer one running.
     if (s.zone?.by === c.key) {
