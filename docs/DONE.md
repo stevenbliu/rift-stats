@@ -164,3 +164,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Jayce's gate boosts one Shock Blast per 16 s; Rengar has one Full Ferocity toggle (stacked at a camp, Q ready).
 - 2026-12-31: InvadeOrNot: Kayn's forms count from level 9 (estimate) and his ultimate lands as he comes out, 1.35 s later, untouchable inside.
 - 2026-12-31: Jungle tab: "Watch the clear", YouTube full clear guides for 80 champions by start.
+- 2026-12-31: Champion pages: Combos tab with a YouTube combo guide (126 champions), Riot's ability clips, and junglers' 1v1 combos played step by step.

@@ -1,8 +1,12 @@
-// Video clips on champion pages: embedded from YouTube, never copied, with the player loaded only when someone presses play (the poster image comes from YouTube too).
+// Video clips on champion pages, played from their owners (YouTube creators, Riot), never copied, with the player loaded only when someone presses play (the poster image comes from YouTube too).
 // To add or swap a video, edit CLEARS; an entry with its own creator takes a fifth item, a key of CREATORS.
+
+import { abilityIcon, gameData, keyed } from "./abilities.js";
+import { COMBOS } from "./combos.js";
 
 const CREATORS = {
   bart1n: { name: "bart1n", url: "https://www.youtube.com/playlist?list=PLGh4smwhdKliRIUHuf-UHLEt9sljZ83PA" },
+  bavbros: { name: "Bav Bros", url: "https://www.youtube.com/@BavBros98" },
 };
 
 /**
@@ -92,15 +96,65 @@ export const CLEARS = {
   Zyra: [["blue", "MqySKbCVRuo", "2:11", "2026-11"]],
 };
 
+/**
+ * Combo guides: [YouTube id, year uploaded], the newest per champion from Bav Bros' combo playlists (read 2026-12-31;
+ * all allow embedding). Yuumi and Rell are left out: their abilities were reworked around or after their videos.
+ */
+export const COMBO_VIDEOS = {
+  Aatrox: ["88XkUqg93K0", 2023], Ahri: ["G8rTkHjhKiY", 2024], Akali: ["0ACFdnEYcP8", 2022], Akshan: ["kp1Mnvl-lfg", 2022],
+  Alistar: ["fIL8E_PTDQo", 2024], Amumu: ["sTKsKJ7gUDE", 2021], Anivia: ["AaHY0Wba_oQ", 2021], Annie: ["dUKliuHZ_-g", 2022],
+  AurelionSol: ["qka6uuSukPA", 2023], Aurora: ["ndv54AchVOQ", 2024], Azir: ["0sA_r93IfUs", 2021], Bard: ["pWzEEm-Dp9Q", 2023],
+  Blitzcrank: ["UCtNO1lbXaI", 2021], Brand: ["umJu9jqd5oY", 2026], Braum: ["4YkBtzBoRLo", 2021], Briar: ["RkzAe_H5pT4", 2025],
+  Caitlyn: ["ifBtc5jbFaI", 2020], Camille: ["nqNA0y4FGN8", 2026], Cassiopeia: ["K9Gs7tO4EQY", 2022], Chogath: ["Qiooz-D4eAo", 2021],
+  Corki: ["YSVYcEuB3bo", 2023], Darius: ["hCHEOsIXYPA", 2023], Diana: ["ewxRmz7tKe4", 2024], Draven: ["RcnCCaXscCQ", 2022],
+  Ekko: ["1dtJalee8Ok", 2020], Ezreal: ["8bTuewCXRBw", 2020], Fiddlesticks: ["9kNTHkkctUc", 2026], Fiora: ["-ElhhngEMhU", 2026],
+  Fizz: ["hXB7jB-hK5o", 2020], Galio: ["BlsFaONLocA", 2021], Garen: ["mbiSuq3hRdg", 2025], Gnar: ["WjX2uP40Y7s", 2023],
+  Gragas: ["guMz8DGNYDM", 2022], Graves: ["JnEBNPqyAAo", 2024], Gwen: ["7uhlqvPalWA", 2026], Irelia: ["PzZWul451gk", 2025],
+  JarvanIV: ["AgPFydMLgo4", 2024], Jax: ["MA17c7zBnJ8", 2020], Jayce: ["Fe_syHnDZZg", 2024], Jhin: ["Nv6aufQjEiE", 2025],
+  Jinx: ["L-Ruf9155x0", 2022], KSante: ["wblnii1LUwc", 2022], Kaisa: ["9glDpuiWnBc", 2024], Kassadin: ["YYOjE2axPc4", 2021],
+  Katarina: ["LnyZ6WARuTY", 2020], Kayle: ["Sz7KdKrOCAE", 2021], Kayn: ["x3pkIFO2pgg", 2021], Kennen: ["fx-vFrgl5L4", 2021],
+  Khazix: ["NcDYTbviuzM", 2022], KogMaw: ["FsTmy5TPAbM", 2021], Leblanc: ["ffJq191FeBw", 2022], LeeSin: ["UPNwT8gD7dU", 2026],
+  Leona: ["RBuaq6bKmbc", 2021], Lillia: ["LgfgDFUIu_I", 2020], Lissandra: ["vtYXEap18EU", 2023], Lucian: ["69h0tylBVU0", 2023],
+  Lulu: ["goJzmGD76ek", 2022], Lux: ["9JZ24mBLy-A", 2024], Malphite: ["GHXFCNtqtIE", 2025], Malzahar: ["O__GRdi34vY", 2023],
+  Maokai: ["0bMGoaF6iqo", 2021], MasterYi: ["nTB1jhEm2f8", 2023], Mel: ["Sv-mI7AXI8U", 2025], MissFortune: ["ZzmnRcmaJ5U", 2024],
+  MonkeyKing: ["l2w6OEtavhY", 2021], Mordekaiser: ["Qxqg96PiJ78", 2022], Morgana: ["aunLnR6c-j8", 2023], Naafiri: ["QtcjBlRSzyc", 2023],
+  Nami: ["j6MyTP7-VBo", 2022], Nasus: ["W-9Yi6ugwrA", 2021], Nautilus: ["GEFBIrE0s9Q", 2022], Nilah: ["OiZWm5DLAu4", 2022],
+  Nunu: ["Tih18We70gg", 2020], Orianna: ["mGp7XqDbWOA", 2026], Ornn: ["GR7FQ3Pa--o", 2020], Pantheon: ["mh5t0SKdYTU", 2025],
+  Poppy: ["oDZ57TXmUB0", 2023], Pyke: ["AH_-weI-E-w", 2021], Qiyana: ["PrfXWIOKPqI", 2024], Quinn: ["0TlVZuIQnQk", 2022],
+  Rakan: ["XldXq4XP4ww", 2023], RekSai: ["6kHkhs1wS0E", 2022], Renekton: ["-LJciVPtw_4", 2024], Rengar: ["4cTTbSwu_ZQ", 2026],
+  Riven: ["caCNCUMpnNI", 2020], Rumble: ["QsScrMxn5ns", 2021], Ryze: ["6KfWYWpEKZI", 2026], Samira: ["Xr2qEUN99CQ", 2025],
+  Sejuani: ["yBgW5WxrzbM", 2022], Senna: ["T6cKpXeqmNI", 2020], Seraphine: ["tCadH4CV674", 2022], Sett: ["FN4QC8x717M", 2020],
+  Shaco: ["Q7t8ehepi-g", 2022], Shen: ["It3mlBcTZfc", 2022], Sion: ["Z9pIonv0uNc", 2022], Sivir: ["Gdan1LHZE38", 2022],
+  Smolder: ["i0XXAk4q1Q8", 2024], Sona: ["7mFTc51lod8", 2022], Swain: ["7LZYckN1Hzw", 2023], Syndra: ["xFKELAxWVC0", 2022],
+  Talon: ["A5N8Y7UgWrA", 2024], Taric: ["24yz29apn6g", 2023], Thresh: ["tDlpd0Cmnf0", 2025], Trundle: ["Z3MW1nm1Zms", 2025],
+  TwistedFate: ["-Xm5BgOQKkE", 2021], Varus: ["V67MDfygiO0", 2023], Vayne: ["by46PL04FxA", 2026], Veigar: ["fNtTjOououo", 2020],
+  Velkoz: ["Tx5Ke0AFOk8", 2021], Vex: ["zEMa-VCTUqE", 2021], Vi: ["rEt6TmIIs8s", 2022], Viego: ["y4zIzPWxIDk", 2023],
+  Viktor: ["GrwhfjVI_js", 2024], Vladimir: ["oDf97TjBmGk", 2021], Volibear: ["rHRzL4yaVG0", 2025], Warwick: ["Cz1XZiQkVQw", 2022],
+  Xayah: ["2JtboXLCvhA", 2024], Xerath: ["uj1u_Gu3drQ", 2021], Yasuo: ["BgnvbpeUPq0", 2023], Yone: ["_RNBH3XzUXo", 2021],
+  Yorick: ["QLvZftnm16k", 2023], Zed: ["JqyNL28277k", 2024], Zeri: ["VAsO1k53qLs", 2022], Ziggs: ["YQ5ZNOz5RPI", 2023],
+  Zoe: ["-5EXFxXfsM8", 2022], Zyra: ["queZYrMzfFM", 2022],
+};
+
 const START = { red: "Red start", blue: "Blue start", raptors: "Raptor start", recall: "Raptors, then recall" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const month = (ym) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`;
 
-/** The one place that knows the video host. */
+/** The one place that knows the video hosts. */
 const video = {
+  /** Riot's clip of one ability, from its champion pages. Not a documented address, so a missing clip is skipped. */
+  ability: (key, slot, type) => {
+    const k = String(key).padStart(4, "0");
+    return `https://d28xe8vt774jo5.cloudfront.net/champion-abilities/${k}/ability_${k}_${slot}1.${type}`;
+  },
   poster: (id) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
   player: (id) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
 };
+
+/** The poster with a play button, or the player once pressed. */
+const youtube = (vid, playing, label) => `<div class="clip">${playing
+  ? `<iframe src="${video.player(vid)}" title="${label}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+  : `<button class="play" aria-label="Play ${label}"><img src="${video.poster(vid)}" alt="" loading="lazy"><i></i></button>`}</div>`;
+const credit = (by) => `Guide by <a class="link" href="${CREATORS[by].url}" target="_blank" rel="noopener">${CREATORS[by].name}</a> on YouTube`;
 
 /** Fills el with a champion's clear videos, the start junglers use most first (usual: "red" or "blue"); hides it without any. */
 export function showClears(el, id, name, usual) {
@@ -109,17 +163,81 @@ export function showClears(el, id, name, usual) {
   if (!list) return;
   let at = Math.max(0, list.findIndex(([start]) => start === usual)), playing = false;
   const draw = () => {
-    const [start, vid, time, when, by = "bart1n"] = list[at], c = CREATORS[by];
+    const [start, vid, time, when, by = "bart1n"] = list[at];
     el.innerHTML = `<div class="cardhead"><h2>Watch the clear</h2><div class="tabs" aria-label="Start">${list.map(([s, , t], i) => `<button data-clear="${i}" aria-pressed="${i === at}">${START[s]} <span class="muted">${t}</span></button>`).join("")}</div></div>
-      <div class="clip">${playing
-        ? `<iframe src="${video.player(vid)}" title="${name} ${START[start].toLowerCase()} full clear" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`
-        : `<button class="play" aria-label="Play ${name} ${START[start].toLowerCase()} full clear, ${time}"><img src="${video.poster(vid)}" alt="" loading="lazy"><i></i></button>`}</div>
-      <p class="muted note">Guide by <a class="link" href="${c.url}" target="_blank" rel="noopener">${c.name}</a> on YouTube, ${month(when)}. Camps may have changed since.</p>`;
+      ${youtube(vid, playing, `${name} ${START[start].toLowerCase()} full clear, ${time}`)}
+      <p class="muted note">${credit(by)}, ${month(when)}. Camps may have changed since.</p>`;
   };
   el.onclick = (e) => {
     const tab = e.target.closest("button[data-clear]");
     if (tab) { at = Number(tab.dataset.clear); draw(); el.querySelector(`button[data-clear="${at}"]`)?.focus(); } // keeps playing if it was
     else if (e.target.closest("button.play")) { playing = true; draw(); }
   };
+  el.stop = () => { if (playing) { playing = false; draw(); } };
   draw();
+}
+
+/** Fills el with a champion's combo guide; hides it without one. */
+export function showComboVideo(el, id, name) {
+  const [vid, year] = COMBO_VIDEOS[id] ?? [];
+  el.hidden = !vid;
+  if (!vid) return;
+  const draw = (playing) => {
+    el.innerHTML = `<h2>Combo guide</h2>${youtube(vid, playing, `${name} combo guide`)}
+      <p class="muted note">${credit("bavbros")}, ${year}.${year < 2025 ? " Abilities may have changed since." : ""}</p>`;
+  };
+  el.onclick = (e) => { if (e.target.closest("button.play")) draw(true); };
+  el.stop = () => { if (el.querySelector("iframe")) draw(false); };
+  draw(false);
+}
+
+/** Fills el with Riot's clip of each ability and, for junglers, their 1v1 combos played through step by step. */
+export async function showAbilityClips(el, id, name, version) {
+  const data = await gameData(`champions/${id}`), abilities = keyed(data);
+  const own = COMBOS[id] ?? [];
+  const lines = own[0] && own[0] === own[1] ? [["At every level", own[0].split(" ")]]
+    : own.map((text, i) => [i ? "From level 6" : "Before level 6", text.split(" ")]);
+  const each = lines.length; // the last line: single abilities, no combo
+  lines.push(["Each ability", ["P", "Q", "W", "E", "R"]]);
+  const plays = (k) => /^[PQWER]$/.test(k);
+  let line = -1, at = -1;
+  const chip = (k, l, i) => {
+    if (!plays(k)) return `<span class="key aa">${k === "EAA" ? "AA+" : k}</span>`;
+    const a = abilities.find((x) => x.key === k);
+    return `<button data-step="${l},${i}" title="${(a?.name ?? k).replaceAll('"', "&quot;")}" aria-label="Play ${k}">${a ? abilityIcon(data, a, version) : ""}<b>${k}</b></button>`;
+  };
+  el.innerHTML = `<h2>Step by step</h2><div class="clip"><video muted playsinline controls hidden></video><p class="muted">Pick an ability${each ? ", or play a combo through" : ""}</p></div>
+    ${lines.map(([label, keys], l) => `<div class="cseq"><span>${label}</span><div class="abar">${l === each ? "" : `<button class="go" data-step="${l},${keys.findIndex(plays)}" aria-label="Play the combo ${label.toLowerCase()}"><i></i></button>`}${keys.map((k, i) => chip(k, l, i)).join("")}</div></div>`).join("")}
+    <p class="muted note">${each ? "1v1 openers, the ones InvadeOrNot starts from. AA is an attack, AA+ an empowered one. " : ""}Clips by Riot Games show one ability at a time, not the timing between them.</p>`;
+  const v = el.querySelector("video"), hint = el.querySelector(".clip p");
+  const play = (l, i) => {
+    line = l; at = i;
+    for (const b of el.querySelectorAll("button[data-step]:not(.go)")) b.setAttribute("aria-pressed", b.dataset.step === `${l},${i}`);
+    hint.hidden = true;
+    v.hidden = false;
+    v.src = video.ability(data.key, lines[l][1][i], v.canPlayType("video/webm") ? "webm" : "mp4");
+    v.play()?.catch(() => {}); // interrupted by the next pick
+  };
+  /** In a combo, on to the next ability not shown yet: a recast would only repeat its clip. Single abilities stop. */
+  const next = () => {
+    if (line === each) return false;
+    const keys = lines[line][1];
+    const i = keys.findIndex((k, n) => n > at && plays(k) && !keys.slice(0, n).includes(k));
+    if (i < 0) return false;
+    play(line, i);
+    return true;
+  };
+  v.onended = next;
+  v.onerror = () => {
+    const k = lines[line]?.[1][at];
+    if (!k || next()) return;
+    v.hidden = true;
+    hint.hidden = false;
+    hint.textContent = `Riot has no clip of this ${k === "P" ? "passive" : "ability"}`;
+  };
+  el.onclick = (e) => {
+    const b = e.target.closest("button[data-step]");
+    if (b) play(...b.dataset.step.split(",").map(Number));
+  };
+  el.stop = () => v.pause();
 }

@@ -1052,11 +1052,13 @@ async function viewChampion(slug, params) {
   let tab = params.get("tab") || "build";
   let pick = {}; // chosen tree pair and keystone
   let vsSort = "games", vsFind = ""; // how lane matchups are sorted, and the name searched for
+  let clips = []; // the cards with videos, stopped when their section is hidden
   let drawVs = () => {}; // redraws the matchup list after a new sort, set by draw
   const remember = () => history.replaceState(null, "", `#/champion/${c.id}?role=${role}${tab === "build" ? "" : `&tab=${tab}`}`);
   const showTab = () => {
     for (const x of $("#sections").children) x.setAttribute("aria-pressed", x.dataset.tab === tab);
     for (const x of $("#cbody").children) x.hidden = x.dataset.panel !== tab;
+    for (const x of clips) if (x.closest("[data-panel]")?.hidden) x.stop?.(); // no sound from a hidden section
   };
   const load = async () => {
     $("#cbody").innerHTML = `<p class="empty">Loading…</p>`;
@@ -1086,7 +1088,7 @@ async function viewChampion(slug, params) {
     const r = roles.find((x) => x.role === role);
     const all = roles.reduce((n, x) => n + x.games, 0);
     const roleName = ROLE_NAME[role] || role;
-    const tabs = [["build", "Build"], ["matchups", "Matchups"], ...(role === "JUNGLE" ? [["jungle", "Jungle"]] : []), ["stats", "Stats"]];
+    const tabs = [["build", "Build"], ["matchups", "Matchups"], ...(role === "JUNGLE" ? [["jungle", "Jungle"]] : []), ["combos", "Combos"], ["stats", "Stats"]];
     if (!tabs.some(([k]) => k === tab)) tab = "build";
     $("#sections").innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("");
     $("#croles").innerHTML = roles
@@ -1205,6 +1207,10 @@ async function viewChampion(slug, params) {
         </div>
       </div>` : ""}
 
+      <div data-panel="combos">
+        <div class="grid2"><div class="card" id="combovid" hidden></div><div class="card" id="abilityclips" hidden></div></div>
+      </div>
+
       <div data-panel="stats">
         <div class="card gap"><h2>Over the game <span class="muted">what ${esc(c.name)} gains each minute, in 3-minute steps</span></h2>
           <div class="rategrid">${Object.keys(RATE_KINDS).map((k) => `<div class="ratecell">${rateChart(rateWindows({ rt: r.rt, cc: r.m.cc, secs: r.m.secs }, k), k, RATE_KINDS[k][0], true)}</div>`).join("")}</div>
@@ -1238,8 +1244,15 @@ async function viewChampion(slug, params) {
         </div>
         ${self ? `<p class="muted note">Each number is compared with the ${roleName.toLowerCase()} average, weighted by games: the difference first, then where ${esc(c.name)} stands among ${roleName.toLowerCase()} picks. The bar runs from the lowest to the highest, the tick is the average. Higher isn't always better.${["all", "g10"].includes(state.players) ? "" : " Mitigation, healing, crowd control, CS at 10, objectives and jungle numbers are only compared for any or 10+ games, without a win rate filter."}${freshness()}</p>` : ""}
       </div>`;
-    const clip = $("#clearvid"); // the video guides load apart; without them the card stays hidden
-    if (clip) import("/clips.js").then((m) => m.showClears(clip, c.id, esc(c.name), usualStart(r))).catch(() => {});
+    const clear = $("#clearvid"), guide = $("#combovid"), steps = $("#abilityclips");
+    clips = [clear, guide, steps].filter(Boolean);
+    // The videos load apart; without them their cards stay hidden.
+    import("/clips.js").then(async (m) => {
+      if (clear) m.showClears(clear, c.id, esc(c.name), usualStart(r));
+      m.showComboVideo(guide, c.id, esc(c.name));
+      await m.showAbilityClips(steps, c.id, esc(c.name), dd.v);
+      steps.hidden = false;
+    }).catch(() => {});
     drawVs = () => {
       $("#vs").innerHTML = matchups();
       $("#vssort").innerHTML = vsTabs();

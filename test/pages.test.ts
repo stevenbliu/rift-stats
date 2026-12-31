@@ -281,7 +281,7 @@ describe("champion page", () => {
     ok(page);
     expect(page.title).toBe("Lee Sin · Rift Stats");
     expect(heads(page)).toEqual(expect.arrayContaining(["Builds", "Skill order ? all builds", "Spells all builds", "Item builds ?", "Per game ?", "First clear times", "Fighting", "Damage"]));
-    expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Stats"]);
+    expect(tabs(page)).toEqual(["Build", "Matchups", "Jungle", "Combos", "Stats"]);
     expect(text(page)).toContain("2:52"); // fastest clear
     for (const sel of [".bcard", ".rpage .rn.on", ".lanes .mk", ".lane .over", ".shardgrid .rn.on", ".lanes .step.start", ".sk .skc", ".maxes .seq", ".hrow", ".mrow .line", "#headline .grade", ".key-legend"]) $(page, sel);
     expect(text(page)).not.toMatch(/recorded yet|Not enough games yet|measured yet/);
@@ -334,7 +334,7 @@ describe("champion page", () => {
     const page = await open("#/champion/LeeSin?role=JUNGLE");
     const shown = () => page.querySelectorAll("[data-panel]").filter((x) => !x.hidden).map((x) => x.dataset.panel);
     expect(shown()).toEqual(["build"]);
-    for (const tab of ["matchups", "jungle", "stats"]) {
+    for (const tab of ["matchups", "jungle", "combos", "stats"]) {
       $(page, `button[data-tab="${tab}"]`).click();
       ok(page);
       expect(shown()).toEqual([tab]);
@@ -492,11 +492,11 @@ describe("champion page", () => {
     expect($(page, ".starts").textContent).toContain("Red buff start 74%");
   });
 
-  it("lists clear videos under real champions only", async () => {
-    const { CLEARS } = await import("../public/clips.js");
+  it("lists videos under real champions only", async () => {
+    const { CLEARS, COMBO_VIDEOS } = await import("../public/clips.js");
     const { readdirSync } = await import("node:fs");
     const known = readdirSync("public/data/champions").map((f) => f.replace(".json", ""));
-    expect(Object.keys(CLEARS).filter((id) => !known.includes(id))).toEqual([]);
+    expect([...Object.keys(CLEARS), ...Object.keys(COMBO_VIDEOS)].filter((id) => !known.includes(id))).toEqual([]);
     const all = Object.values(CLEARS).flat() as string[][];
     expect(all.filter(([, id, time]) => !/^[\w-]{11}$/.test(id) || !/^\d:\d\d$/.test(time))).toEqual([]);
     expect(new Set(all.map(([, id]) => id)).size).toBe(all.length);
