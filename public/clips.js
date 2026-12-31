@@ -7,6 +7,10 @@ import { COMBOS } from "./combos.js";
 const CREATORS = {
   bart1n: { name: "bart1n", url: "https://www.youtube.com/playlist?list=PLGh4smwhdKliRIUHuf-UHLEt9sljZ83PA" },
   bavbros: { name: "Bav Bros", url: "https://www.youtube.com/@BavBros98" },
+  kingkonglol: { name: "KingKongLoL", url: "https://www.youtube.com/@kingkonglol" },
+  chainedup: { name: "ChainedUp", url: "https://www.youtube.com/@ChainedUp.content" },
+  // Its clips look like another site's combo clips under a new logo (not confirmed), so it isn't named as their maker.
+  onlychallengers: { name: "Only Challengers", url: "https://www.youtube.com/@onlychallengers01", from: true },
 };
 
 /**
@@ -97,8 +101,9 @@ export const CLEARS = {
 };
 
 /**
- * Combo guides: [YouTube id, year uploaded], the newest per champion from Bav Bros' combo playlists (read 2026-12-31;
- * all allow embedding). Yuumi and Rell are left out: their abilities were reworked around or after their videos.
+ * Combo guides: [YouTube id, year uploaded, creator (bavbros)], all allowing embedding, read 2026-12-31. The newest
+ * per champion from Bav Bros' combo playlists, except Yuumi and Rell, reworked around or after theirs; then others for
+ * the champions Bav Bros has none of.
  */
 export const COMBO_VIDEOS = {
   Aatrox: ["88XkUqg93K0", 2023], Ahri: ["G8rTkHjhKiY", 2024], Akali: ["0ACFdnEYcP8", 2022], Akshan: ["kp1Mnvl-lfg", 2022],
@@ -133,6 +138,19 @@ export const COMBO_VIDEOS = {
   Xayah: ["2JtboXLCvhA", 2024], Xerath: ["uj1u_Gu3drQ", 2021], Yasuo: ["BgnvbpeUPq0", 2023], Yone: ["_RNBH3XzUXo", 2021],
   Yorick: ["QLvZftnm16k", 2023], Zed: ["JqyNL28277k", 2024], Zeri: ["VAsO1k53qLs", 2022], Ziggs: ["YQ5ZNOz5RPI", 2023],
   Zoe: ["-5EXFxXfsM8", 2022], Zyra: ["queZYrMzfFM", 2022],
+  Ambessa: ["1CjPa4_TvOY", 2025, "onlychallengers"], Aphelios: ["5pKagX-uEIA", 2025, "onlychallengers"], Belveth: ["o2p27CQ0b10", 2025, "onlychallengers"],
+  DrMundo: ["QlwMK7GGf-M", 2025, "onlychallengers"], Elise: ["TVRQzzq_iZI", 2025, "onlychallengers"], Evelynn: ["zO-iUF9AbUU", 2025, "onlychallengers"],
+  Gangplank: ["sqbLZfKOJV4", 2025, "onlychallengers"], Hecarim: ["cgDv5bP1sPc", 2025, "onlychallengers"], Heimerdinger: ["UNL3gPg9eXU", 2025, "onlychallengers"],
+  Hwei: ["obge5zkfcM0", 2025, "onlychallengers"], Illaoi: ["Je-ms2vmC5o", 2025, "onlychallengers"], Ivern: ["yIU1qAh1c9g", 2025, "onlychallengers"],
+  Janna: ["Z_ljURdmTPE", 2025, "onlychallengers"], Kalista: ["3zAxXP60kzg", 2025, "onlychallengers"], Karma: ["YNIUuzsufbo", 2025, "onlychallengers"],
+  Karthus: ["Epbff5RGw-s", 2025, "onlychallengers"], Kled: ["r3NyYhcAYe8", 2025, "onlychallengers"], Milio: ["K8IJxun7iTQ", 2025, "onlychallengers"],
+  Neeko: ["9eox-q09d6A", 2025, "onlychallengers"], Nidalee: ["gpCCXbCIStU", 2025, "onlychallengers"], Nocturne: ["zmGPryxaj-Y", 2025, "onlychallengers"],
+  Olaf: ["1h-2PJDRuC0", 2025, "onlychallengers"], Rammus: ["kFauG5Jfnrk", 2026, "onlychallengers"], Rell: ["SK222Qx7OXQ", 2026, "chainedup"],
+  Renata: ["Z7ln7kFlnz4", 2026, "onlychallengers"], Skarner: ["9L3E0a-2mvc", 2026, "onlychallengers"], Sylas: ["KD7r4pE3aAk", 2026, "onlychallengers"],
+  Taliyah: ["IYaWtROv-kI", 2026, "onlychallengers"], Teemo: ["ofOK823o3QI", 2026, "onlychallengers"], Tristana: ["LhixqJQpXWc", 2026, "onlychallengers"],
+  Tryndamere: ["4IBk2OD-7U0", 2025, "onlychallengers"], Twitch: ["R389I0GVvhs", 2026, "onlychallengers"], Udyr: ["7yrDiY5vf7o", 2026, "onlychallengers"],
+  Urgot: ["9MueGBUa32o", 2026, "onlychallengers"], Yunara: ["PIR4Z7WSDmg", 2025, "onlychallengers"], Zaahen: ["1x-LnqMEyCU", 2025, "kingkonglol"],
+  Zac: ["FIntMf8NNLc", 2025, "onlychallengers"],
 };
 
 const START = { red: "Red start", blue: "Blue start", raptors: "Raptor start", recall: "Raptors, then recall" };
@@ -154,7 +172,7 @@ const video = {
 const youtube = (vid, playing, label) => `<div class="clip">${playing
   ? `<iframe src="${video.player(vid)}" title="${label}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`
   : `<button class="play" aria-label="Play ${label}"><img src="${video.poster(vid)}" alt="" loading="lazy"><i></i></button>`}</div>`;
-const credit = (by) => `Guide by <a class="link" href="${CREATORS[by].url}" target="_blank" rel="noopener">${CREATORS[by].name}</a> on YouTube`;
+const credit = (by) => `${CREATORS[by].from ? "Video from" : "Guide by"} <a class="link" href="${CREATORS[by].url}" target="_blank" rel="noopener">${CREATORS[by].name}</a> on YouTube`;
 
 /** Fills el with a champion's clear videos, the start junglers use most first (usual: "red" or "blue"); hides it without any. */
 export function showClears(el, id, name, usual) {
@@ -179,12 +197,12 @@ export function showClears(el, id, name, usual) {
 
 /** Fills el with a champion's combo guide; hides it without one. */
 export function showComboVideo(el, id, name) {
-  const [vid, year] = COMBO_VIDEOS[id] ?? [];
+  const [vid, year, by = "bavbros"] = COMBO_VIDEOS[id] ?? [];
   el.hidden = !vid;
   if (!vid) return;
   const draw = (playing) => {
     el.innerHTML = `<h2>Combo guide</h2>${youtube(vid, playing, `${name} combo guide`)}
-      <p class="muted note">${credit("bavbros")}, ${year}.${year < 2025 ? " Abilities may have changed since." : ""}</p>`;
+      <p class="muted note">${credit(by)}, ${year}.${year < 2025 ? " Abilities may have changed since." : ""}</p>`;
   };
   el.onclick = (e) => { if (e.target.closest("button.play")) draw(true); };
   el.stop = () => { if (el.querySelector("iframe")) draw(false); };

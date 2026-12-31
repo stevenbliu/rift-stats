@@ -51,7 +51,7 @@ These compare fights with games won, which can't tell whether a duel is right (D
 
 ### Video clips
 - [ ] **Both sides for every clear** (Steven asked 2026-12-31): 39 of the 84 junglers checked lack a red or a blue start video (`CLEARS` in `public/clips.js`), mostly red; Kindred, Bel'Veth, Zac and Skarner have none. Look in bart1n's other playlist and channel, then other creators; done when each has both, or the card says which side has no video.
-- [ ] **Combo guides for the other champions** (47, `COMBO_VIDEOS` in `public/clips.js`; junglers first: Hecarim, Nidalee, Sylas, Kindred, Taliyah, Nocturne, Elise, Bel'Veth, Evelynn, Xin Zhao), and newer ones where the video is from before 2023; done when the 40 most played junglers have one.
+- [ ] **Combo guides, the rest** (`COMBO_VIDEOS` in `public/clips.js`): none for Xin Zhao, Kindred, Shyvana, Ashe, Tahm Kench, Locke, Zilean, Singed, Soraka and Yuumi; 67 are from before 2023; and find out whether Only Challengers (35 champions) made its clips or put its logo on Mobalytics' (their page can't be read by a script); done when Xin Zhao, Kindred and Shyvana have one and the source is settled.
 
 ### Code health
 - [ ] **Split `public/app.js` into one module per page** (champion, builds, lists), loaded on demand like the calculator and crawler. Done when `app.js` keeps only routing and shared helpers and `npm run check` passes.

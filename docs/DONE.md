@@ -165,3 +165,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Kayn's forms count from level 9 (estimate) and his ultimate lands as he comes out, 1.35 s later, untouchable inside.
 - 2026-12-31: Jungle tab: "Watch the clear", YouTube full clear guides for 80 champions by start.
 - 2026-12-31: Champion pages: Combos tab with a YouTube combo guide (126 champions), Riot's ability clips, and junglers' 1v1 combos played step by step.
+- 2026-12-31: Combo guides for 37 more champions (163 of 173).
