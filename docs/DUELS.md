@@ -673,8 +673,7 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   74 to 90% of fights vs 47% of games, Hecarim 79 to 90 vs 50): he already wins too many fights, so off by default.
 - Jayce's Shock Blast gated (2026-12-05, `parts` in a condition, needs E): every cannon Q goes through Acceleration Gate,
   dealing the text's EmpoweredDamage (1.4x) instead of Damage. The gate itself isn't cast: it has no cannon key in the
-  combo (dropped after the swap), so its cast time and 16-10 s cooldown aren't counted, and a second Shock Blast inside
-  that cooldown is still gated (overstated; queued). The gate's speed boost isn't modeled. Known answer: level 6, Q3,
+  combo (dropped after the swap), so its cast time isn't counted; its cooldown is since 2026-12-31 (below). The gate's speed boost isn't modeled. Known answer: level 6, Q3,
   no bonus AD, 162 to 226.8, x 100/200 against 100 armor = 81 to 113.4. Live Master+ (`COND=gate duel-gaps.mjs 0 Jayce`),
   RMS gap 12.9 off to 9.9 on (Lee 27 to 30% of fights vs 48% of games, Jarvan 31 to 36 vs 49, Talon 44 to 50 vs 43). Off
   by default like the other toggles, though it brings him closer.
@@ -1377,6 +1376,17 @@ Every jungler's texts were checked for healing that never showed in a fight. Fix
 - **A combo step still on cooldown is skipped** and costs no time, unless the ability's text has a recast (Zed's W, Nunu's E,
   Skarner's Q): that press is real and takes its cast time. Before, each took 0.25 s (Lillia's, Kha'Zix's and Rengar's second Q).
   Fights won barely move (Rengar 32.9% to 31.9%, eleven others the same): the next attack was waiting for attack speed anyway.
+
+## One Full Ferocity toggle, one Shock Blast per gate (2026-12-31)
+
+- **Rengar's Full Ferocity** is now the 6 s version alone (it was "Ferocity, Q ready"); the 2 s version is dropped. The wiki has
+  the missing rule: Ferocity can't run out for 10 s after dealing or taking damage, so coming from a camp with full stacks and Q
+  back is what a player would do, while starting with Q, W and E all on cooldown is a fight he'd wait out. Fights won against the six
+  opponents above: 31.9% without, 15.2% with the 2 s version, 31.9% with this one (W and E being on cooldown costs him as much
+  as the empowered Q gives). An address with `a:ready` now opens without the toggle.
+- **Jayce's gate** has a 16 s cooldown at every rank (game files and wiki; "16-10 s" above was wrong) and stands 4 s, against 8 s
+  for Shock Blast: at most every other one is gated (`gate` in a condition and the engine, ability haste counted). The first
+  cannon Q of a fight finds the gate ready. Fights won with the toggle: 35.7% to 32.9% (27.1% without it).
 
 ## Cast times (2026-12-05)
 

@@ -833,7 +833,10 @@ export function simulate(s) {
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
     const moved = recast ? null : (s.recasts?.[slot] ?? []).filter((r) => r.moved).flatMap((r) => r.parts ?? []);
-    const skip = (i) => (recast ? !!recast.spec.parts && !recast.spec.parts.includes(i) : moved.includes(i));
+    // gate: { key: "Q2", cd, parts, instead } that cast deals parts instead of its usual ones, at most once per cd (Jayce's Acceleration Gate).
+    const g = !recast && s.gate?.key === slot ? s.gate : null, gated = g && sim.t >= (sim.state.gate ?? 0) - 1e-9;
+    if (gated) sim.state.gate = sim.t + cdOf({ key: "gate", cd: g.cd });
+    const skip = (i) => (g && (gated ? g.instead : g.parts).includes(i)) || (recast ? !!recast.spec.parts && !recast.spec.parts.includes(i) : moved.includes(i));
     const strong = !recast && s.empower?.by.includes(slot) ? empowered() : false;
     // Casts that only feed stacks, never empowered themselves (Rek'Sai's Prey Seeker and Un-burrow: 25 Fury each).
     if (!recast && s.empower?.feed?.includes(slot)) sim.state.empower = Math.min(s.empower.max, (sim.state.empower ?? s.empower.start ?? 0) + (s.empower.gain ?? 1));

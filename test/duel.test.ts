@@ -526,26 +526,11 @@ describe("conditions: abilities cast before the fight", () => {
     expect(cast({ before: { Q: 2 }, c: { charges: 1 } })).toEqual([8]); // one charge, refreshing in 10
   });
 
-  it("Rengar's Full Ferocity: Q, W and E learned and cast 2 s before, 1 + 3 = 4 stacks, so his first one is empowered", () => {
-    const at = (level: number, ranks: any, conditions: string[] = []) => D.prepare({ champ: read("champions/Rengar"), level, items: [], runes: [], shards: [], ranks, conditions }, data);
-    const off = at(9, { Q: 5, W: 1, E: 2, R: 1 }), on = at(9, { Q: 5, W: 1, E: 2, R: 1 }, ["ferocity"]);
-    expect([off.empower.start, on.empower.start]).toEqual([1, 4]);
-    expect(on.before).toEqual({ Q: 2, W: 2, E: 2 });
-    expect(at(2, { Q: 1, W: 0, E: 1, R: 0 }, ["ferocity"]).empower.start).toBe(3); // two learned: not full
-    // In a fight the first Q, W or E cast is the empowered one, and none comes before its cooldown is back.
-    const r = D.duel(on, D.prepare({ champ: read("champions/LeeSin"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 } }, data), data);
-    const casts = (E.simulate({ build: on.build, data, target: { ...on.me, kind: "champion" }, ranks: on.ranks, parts: on.parts, onHit: on.onHit, opening: on.opening, recasts: on.recasts, before: on.before, empower: on.empower, fight: { seconds: 10, attack: true, casts: on.casts }, endless: true }).casts ?? []).filter((c: any) => ["Q", "W", "E"].includes(c.key));
-    expect(casts[0].empowered).toBe(true);
-    expect(casts[0].t).toBeGreaterThan(1.9);
-    expect(r.log.length).toBeGreaterThan(0);
-  });
-
-  it("Rengar's Ferocity, Q ready: cast 6 s before, level 9 (Q5 refresh 4 s, W1 16 s, E2 10 s): the empowered Q comes right after R, E not before 4, W at 10", () => {
+  it("Rengar's Full Ferocity: cast 6 s before, level 9 (Q5 refresh 4 s, W1 16 s, E2 10 s): the empowered Q comes right after R, E not before 4, W at 10", () => {
     const at = (conditions: string[]) => D.prepare({ champ: read("champions/Rengar"), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, conditions }, data);
-    const on = at(["ready"]);
+    const on = at(["ferocity"]);
     expect(on.empower.start).toBe(4);
     expect(on.before).toEqual({ Q: 6, W: 6, E: 6 });
-    expect(D.CONDITIONS.Rengar.map((c: any) => [c.key, c.excludes])).toEqual([["ferocity", ["ready"]], ["ready", ["ferocity"]]]);
     const casts = (E.simulate({ build: on.build, data, target: { ...on.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" }, ranks: on.ranks, parts: on.parts, onHit: on.onHit, opening: on.opening, recasts: on.recasts, before: on.before, empower: on.empower, fight: { seconds: 11, attack: false, casts: on.casts }, endless: true }).casts ?? []).filter((c: any) => ["Q", "W", "E"].includes(c.key));
     expect(casts[0]).toMatchObject({ key: "Q", empowered: true });
     expect(casts[0].t).toBeCloseTo(0.25, 9); // right after R's 0.25 s cast
@@ -3164,14 +3149,19 @@ describe("Wukong's Stone Skin stacked (CONDITIONS)", () => {
 describe("Jayce's Shock Blast gated (CONDITIONS)", () => {
   // Level 6, ranks Q3 W1 E1 R1, no items, no bonus AD: Shock Blast 162, through the gate 1.4 x 162 = 226.8.
   const J = (conditions: string[] = []) => D.prepare({ champ: read("champions/Jayce"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 }, conditions }, data);
-  const q2 = (X: any) => E.simulate({
+  const q2 = (X: any, seconds = 1) => E.simulate({
     build: X.build, data, target: E.plainTarget({ hp: 100000, armor: 100, mr: 100, kind: "champion" }), ranks: X.ranks, parts: X.parts,
-    onHit: X.onHit, opening: ["Q2"], timed: X.timed, fight: { seconds: 1, attack: false, casts: X.casts }, endless: true,
+    onHit: X.onHit, opening: ["Q2"], timed: X.timed, gate: X.gate, fight: { seconds, attack: false, casts: X.casts.filter((c: any) => c.key === "Q2").map((c: any) => ({ ...c, form: undefined })) }, endless: true,
   }).hits.filter((h: any) => h.slot === "Q2").map((h: any) => h.dealt);
 
   it("1.4x damage: 226.8 x 100/200 instead of 162 x 100/200, one hit either way", () => {
     expect(q2(J())).toEqual([expect.closeTo(81, 6)]);
     expect(q2(J(["gate"]))).toEqual([expect.closeTo(113.4, 6)]);
+  });
+
+  it("one gate per 16 s: of Shock Blasts every 8 s, only every other one is gated", () => {
+    const amounts = q2(J(["gate"]), 26);
+    expect(amounts).toEqual([113.4, 81, 113.4, 81].map((n) => expect.closeTo(n, 6)));
   });
 
   it("needs E learned and keeps the combo", () => {
