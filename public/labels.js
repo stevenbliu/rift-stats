@@ -42,7 +42,7 @@ export const RECASTS = {
  * time at base attack speed (0.198 and 0.35). Kayn W: 0.55 in his base form (none as Shadow Assassin: that condition's castTimes in duel.js).
  * Qiyana's Elemental Wrath (Q after W) has no cast time on the wiki: it takes Q's 0.25. Rengar's empowered Q (none) takes
  * his Q's 0.25. Elise: human Q 0.25, W 0.125, E 0.25; spider Q (Q2) and R none (spider W and E aren't cast in duels).
- * Briar E: charging starts with no cast time, the release takes 0.15 (the charge itself isn't modeled); R: the kick's 1 s
+ * Briar E: charging starts with no cast time, the release takes 0.15 (after the 1 s charge: HELD); R: the kick's 1 s
  * plus the 1.25 s cast before the dash once it hits (wiki "1 • 1.25"), 2.25 in all; the flight and dash aren't counted.
  */
 export const CAST_TIMES = {
@@ -65,6 +65,7 @@ export const CAST_TIMES = {
   Chogath: { Q: 0.5, W: 0.5, E: 0 }, // wiki 2026-12-05 and 12-31; R 0.25
   Zed: { W: 0, E: 0, R: 0.95 }, // wiki 2026-12-31; Q 0.25; R: gone 0.6 s, then a 0.35 s dash
   Kindred: { Q: 0, W: 0 }, // wiki 2026-12-31; E, R 0.25
+  Skarner: { Q: 0.35, W: 0.3, E: 0, R: 2.25 }, // wiki 2026-12-31; R: 0.75 s, then he can't attack for the 1.5 s he drags them (W, which he could cast, waits too)
 };
 
 /**
@@ -105,6 +106,7 @@ export const ISOLATED = {
  * in his Brush (45 s, half a second between casts), so its on-hit magic damage counts on every attack.
  */
 export const SET_UP = {
+  Briar: { E: { 1: { times: 1 }, 2: off } }, // the full scream; into a wall: CONDITIONS
   Ambessa: { E: { 0: { times: 2 } } }, // she dashes out of E, which strikes again for the same damage (wiki, 2026-12-31)
   Ivern: { W: { 0: everyAttack } },
   // Frozen: her next hit after E or R stuns deals 10% max health (Fury of the North).
@@ -186,7 +188,26 @@ export const SWINGS = {
   Chogath: ["E"], // "Vorpal Spikes resets Cho'Gath's basic attack timer" (wiki, 2026-12-31)
   Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
+  Briar: ["Q"], Skarner: ["Q"], // both "resets" the timer (wiki, 2026-12-31)
 };
+
+/** Duels only: recasts that are the next attack themselves, so the one after waits a full swing (Briar's Snack Attack). */
+export const STRIKES = { Briar: ["W"] };
+
+/** Duels only: cooldowns that start again with each empowered attack. Skarner's Q (wiki, 2026-12-31; since 25.22). */
+export const RESTARTS = { Skarner: ["Q"] };
+
+/** Duels only: casts that end what other abilities gave (attack speed, GUARDS). Briar's E ends W's frenzy and R's. */
+export const ENDS = { Briar: { E: ["W", "R"] } };
+
+/** Duels only: an ability that also starts another's timed attack speed, for this long. Briar's R: "an empowered Blood Frenzy". */
+export const ALSO = { Briar: { R: { from: "W", seconds: 999 } } };
+
+/**
+ * Duels only: a champion who pays with health. cost: percent of current health a cast (recasts free); missing: percent more
+ * healing at no health left, by the name of a number in the passive's text, in step with missing health.
+ */
+export const BLOOD = { Briar: { P: { cost: "currenthealthpercentcost*100", missing: "totalhealpermissinghppercenttooltip" } } };
 
 /**
  * Duels only: casts that heal back a share of the damage taken just before them, by the names of numbers in the text.
@@ -237,10 +258,12 @@ export const DRAGON = {
  */
 // stance: 1 for a form's own resists: on from the start (form 0) and after each cast of this ability (the swap back),
 // off at each swap away (R). Jayce's hammer stance.
+// steal: percent of attacks' damage healed back (life steal).
 // linger: seconds it stays after the side first takes damage, for one that's never cast but up as the fight starts when a
 // condition (rested in CONDITIONS) says so: Sejuani's Frost Armor (wiki, 2026-12-05: "lingers for 3 seconds after taking damage").
 export const GUARDS = {
   Belveth: { E: { cut: "drpercent*100", leech: "totallifesteal", seconds: "totalduration" } },
+  Briar: { E: { cut: "drpercent", seconds: 1 }, R: { armor: "totalresists", mr: "totalresists", steal: "lifestealpercent*100", seconds: 999 } }, // R: until either dies
   Hecarim: { W: { armor: "resistamount", mr: "resistamount", leech: "leechamount", seconds: "buffduration" } },
   Jayce: { R2: { armor: "spell.jaycestancehtg:resists", mr: "spell.jaycestancehtg:resists", stance: 1 } },
   Sejuani: { P: { armor: "totalarmortooltip", mr: "totalmrtooltip", linger: 3 } },
@@ -294,6 +317,7 @@ export const CC_SECONDS = {
  */
 export const CC_IF = {
   Aatrox: { Q: "edges" },
+  Briar: { E: "wall", R: "never" }, // E stuns against a wall; R's fear is for everyone but her prey
 };
 
 /**
@@ -412,8 +436,8 @@ export const CLONES = {
  * stacks: { from, max, more }: nothing below from stacks, then more on top per stack past it, up to max; they all go once
  * seconds pass without one. heal: that share of the damage before resists healed. cd: its own cooldown (by level), with
  * cut: { W: 4 } seconds off each time that slot's every-nth part lands.
- * Skarner's Quaking: 5-9% max health over 4 s at 3 stacks. Briar's bleed: 25% more a stack past the first, up to 5, healing 25%
- * (the extra healing from her missing health isn't counted). Vi's shield: 16-12 s cooldown, 4 s off per Denting Blows. (Texts
+ * Skarner's Quaking: 5-9% max health over 4 s at 3 stacks. Briar's bleed: 25% more a stack past the first, up to 5, healing 25%.
+ * Vi's shield: 16-12 s cooldown, 4 s off per Denting Blows. (Texts
  * and wiki, 2026-12-31.) Zac's goo is a toggle (CONDITIONS): he has to walk over it.
  */
 export const PROCS = {
@@ -430,6 +454,7 @@ export const PROCS = {
 export const HELD = {
   Akshan: { R: { before: "channelduration" } },
   Belveth: { E: { over: "totalduration" } },
+  Briar: { E: { before: 1 } }, // charged in full (wiki: 1 s, can't be interrupted); let go at once it deals a fortieth
   Fiddlesticks: { W: { over: 2 }, R: { before: "channeltime" } },
   Garen: { E: { over: "duration" } },
   Karthus: { R: { before: 3 } }, // "channels for 3 seconds" (a plain number in the text)
@@ -526,7 +551,7 @@ export const BUFFS = {
   Shyvana: { P: [pas(armorMr("calc_bonus_armor", "calc_bonus_mr"))] },
   Sion: { E: [shred("armorshred", null, { cast: "armorshredduration" })] },
   Sivir: { W: [as("ricochetattackspeed*100")] },
-  Skarner: { Q: [as("attackspeed*100")] },
+  Skarner: { Q: [as("attackspeed*100", { cast: 5, hits: 3 })] },
   Sylas: { P: [as("passiveattackspeed*100")] },
   Syndra: { P: [{ give: { ap: "capstoneapperc*100" }, of: 1 }] },
   Taric: { W: [pas({ give: { armor: "bonusarmor" } })] },
@@ -666,7 +691,6 @@ export const GAPS = {
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
   Rengar: [["P", "Bonetooth stacks"], ["W", "cleanse"], ["R", "leap"]],
   Shyvana: [["R", "fury from the clear (full bar assumed)"], ["E", "dragon trail (2 s in it assumed)"]],
-  Skarner: [["Q", "buff set off by attacks"]],
   Sylas: [["P", "attacks after spells"], ["R", "stolen ultimate"]],
   Vi: [["W", "every third hit's buff"]],
 };

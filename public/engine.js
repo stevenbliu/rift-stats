@@ -471,6 +471,8 @@ export function plainTarget(t, hpPct = 100) {
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   shadows: { by: { W: 5 }, copies: ["Q"] } a cast in by leaves a shadow for its seconds; each one up repeats the casts in copies.
  *   misses: ["Q"] those casts hit no one (not the ones in set).
+ *   restarts: ["Q"] that cooldown starts again with each of its next-attack charges used; strikes: ["W"] its recast is an attack;
+ *   stops: { E: ["W"] } casting E ends the attack speed W gave; timed entries with the same `same` don't add up.
  *   refunds: { E: { W: 3 } } casting E takes 3 s off W's running cooldown.
  *   low on a part: only against a target under half health (or that share of it, when below 1). rest: seconds between two of it.
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
@@ -665,6 +667,7 @@ export function simulate(s) {
       if (repeat && (p.once || p.after || p.cool)) continue;
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || (p.low && !under(p.low)) || !due(slot, p)) continue;
       if (p.rest && !sim.ready(`rest${slot}`, p.rest)) continue;
+      if (p.after && s.restarts?.includes(slot)) sim.state[`restart${slot}`] = sim.t;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       if (p.every) for (const [k, o] of Object.entries(s.procs ?? {})) if (o.cut?.[slot]) sim.state[`procReady${k}`] = (sim.state[`procReady${k}`] ?? 0) - o.cut[slot];
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
@@ -787,7 +790,7 @@ export function simulate(s) {
       if (!(t.by ?? [t.slot]).includes(slot) || (t.strong && !strong) || (t.weak && strong)) continue;
       const key = `timed${i}`;
       for (const [k, v] of Object.entries(t.take ?? {})) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
-      if (t.give?.as) fast[key] = { as: t.give.as, until: sim.t + t.seconds, hits: t.hits ?? Infinity };
+      if (t.give?.as) fast[t.same ?? key] = { as: t.give.as, until: Math.max(sim.t + t.seconds, t.same ? fast[t.same]?.until ?? 0 : 0), hits: t.hits ?? Infinity };
       const { as: _, ...stats } = t.give ?? {};
       if (Object.keys(stats).length) { sim.lifts[key] = { give: stats, until: sim.t + t.seconds }; sim.recompute(); }
       if (t.more || t.pack) sim.boosts[key] = { more: t.more, pack: t.pack, until: sim.t + t.seconds };
@@ -810,7 +813,8 @@ export function simulate(s) {
     const strongParts = strong ? s.empower.parts?.[slot] ?? [] : null;
     // An empowered cast with a shorter cooldown (Taliyah's boulder on Worked Ground: 50% less); a plain one, the full one.
     if (!recast && s.empower?.cdLess?.[slot] !== undefined) cutCd[slot] = strong ? s.empower.cdLess[slot] : 0;
-    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
+    for (const k of recast ? [] : s.stops?.[slot] ?? []) for (const [i, t] of (s.timed ?? []).entries()) if (t.slot === k && fast[t.same ?? `timed${i}`]) fast[t.same ?? `timed${i}`].until = sim.t;
+    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(held?.before && !recast && { wait: held.before }), ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
     const copies = 1 + (s.shadows?.copies.includes(slot) ? Object.values(shadows).filter((u) => u > sim.t + 1e-9).length : 0);
     if (!recast && s.shadows?.by[slot]) shadows[slot] = sim.t + s.shadows.by[slot];
@@ -958,7 +962,7 @@ export function simulate(s) {
     if (l === undefined) return 0;
     // An area's own cooldown (zone): haste cuts only what is left once it ends.
     if (s.zone?.by === c.key) return l + s.zone.seconds + cooldown(Math.max(0, c.cd - s.zone.seconds), hasteOf(c));
-    if (!c.charges) return l + (fixedCd[c.key] ?? cdOf(c) * (1 - (cutCd[c.key] ?? 0)));
+    if (!c.charges) return Math.max(l, sim.state[`restart${c.key}`] ?? -Infinity) + (fixedCd[c.key] ?? cdOf(c) * (1 - (cutCd[c.key] ?? 0)));
     const back = l.length < c.charges ? 0 : l[l.length - c.charges];
     // gap: seconds between two casts whatever the charges (Bel'Veth's Q between directions)
     return c.gap && last[`${c.key}@`] !== undefined ? Math.max(back, last[`${c.key}@`] + cooldown(c.gap, hasteFor(sim.me, c.key))) : back;
@@ -1006,6 +1010,7 @@ export function simulate(s) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
         if (s.swings?.includes(ready.key)) next = Math.min(next, sim.t);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) cast(ready.key, null, seconds, { spec, n: i + 1 });
+        if (s.strikes?.includes(ready.key) && s.recasts?.[ready.key]?.length) next = sim.t + swing();
       }
       else if (attacks && next <= t + 1e-9) {
         sim.action = "A";
@@ -1047,7 +1052,7 @@ export function simulate(s) {
       if (waiting.has(a)) { if (c && sim.t < readyAt(c, seed.last) - 1e-9) continue; waiting.delete(a); } // cast before the fight, not back yet
       if (c && seed.last[a] !== undefined && sim.t < readyAt(c, seed.last) - 1e-9) { // a recast
         const n = (recasts[a] = (recasts[a] ?? 0) + 1), spec = s.recasts?.[a]?.[n - 1];
-        if (spec) cast(a, null, seconds, { spec, n }); else sim.t += castTime(a, true);
+        if (spec) { cast(a, null, seconds, { spec, n }); if (s.strikes?.includes(a)) seed.next = sim.t + swing(); } else sim.t += castTime(a, true);
         continue;
       }
       if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it

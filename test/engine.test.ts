@@ -217,7 +217,7 @@ describe("a fight on a clock", () => {
         const seconds = Object.values(E.heldFor(a, slots, 1) ?? {})[0] as number;
         expect(seconds, `${id} ${slot}`).toBeGreaterThan(0);
         expect(seconds, `${id} ${slot}`).toBeLessThan(6);
-        if (typeof v === "number") expect(a.text, `${id} ${slot}`).toContain(`${v} seconds`);
+        if (typeof v === "number") expect(a.text, `${id} ${slot}`).toMatch(new RegExp(`\\b${v} seconds?\\b`));
       }
     }
     expect(E.heldFor({ slot: "R", nums: { d: { e: ["rank", 1, 2, 3] } } }, { R: { over: "d" } }, 2)).toEqual({ over: 2 });

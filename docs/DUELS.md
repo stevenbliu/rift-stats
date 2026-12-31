@@ -1200,7 +1200,7 @@ All 46 junglers' passives were then checked for parts that never land in a duel.
 - `PROCS` now also takes attacks ("A"), stacks, healing back and a cooldown. When a new application refreshes a burn, what
   the last one had left is taken off, so it is the plain burn over the time it ran; the last one is counted whole.
 - **Skarner**: at three hits, 5-9% max health over 4 s, kept up by attacks, Q's attacks, W and E. **Briar**: bleed over 5 s,
-  +25% a stack up to five, healing 25% of it before resists (left out: up to 40% more from her missing health). **Vi**: a
+  +25% a stack up to five, healing 25% of it before resists. **Vi**: a
   10% max health shield on Q, E or R, 16-12 s cooldown, 4 s off per Denting Blows. **Nunu**: 20% attack speed, always on.
 - **Sejuani**: 10% max health on her first hit after E or R stuns. That showed her E coming far too often: no frost for 8 s
   after it is spent (wiki, and PerChampionCD in the game files), `lock` in `NEEDS`. Without the lock she was at 45.3.
@@ -1224,6 +1224,23 @@ beat Shaco, Qiyana and Hecarim too often, mean gap now +28), Briar 24.7 to 30.9 
 - RMS gap, live Master+ (8 pairs): 20.0 to 18.8, 24.3 with the revive (he already wins too often against Hecarim and Graves).
 - **Sejuani's R** dealt both its numbers. The wiki has one replacing the other: 125-175 and a 1 s stun, or 200-400 and 1.5 s
   once the bola flew 425 units. Up close is the default; "Bola from afar" opens with the larger. RMS gap 27.6 to 25.5, 24.8 from afar.
+
+## Why Briar and Skarner won too often (2026-12-31)
+
+Rules from the wiki, numbers from the texts; each in its own small table in labels.js.
+
+- **Briar's E** landed at once, as a full charge into a wall with its stun. Now she charges for 1 s (`HELD`; 35% less damage
+  taken and the heal meanwhile), which ends W's and R's frenzy (`ENDS`), and it deals its own damage only. "Wall behind"
+  (off by default) adds the wall's damage and the 1.5 s stun. Skarner's wall stays on by default: he steers into it.
+- **Briar's R** stunned its target; the text says enemies "who are not her prey" flee. What it does give was missing: W's
+  attack speed (`ALSO`), 20% of her attack damage as resists and 10-20% life steal until either dies or she casts E.
+- **Her casts cost** 5% of her current health, and her healing grows by up to 40% (more with bonus health) as she loses it (`BLOOD`).
+- Snack Attack is the next attack itself, so the one after waits a full swing (`STRIKES`); her Q resets the attack timer.
+- **Skarner's R**: 0.75 s to wind up, then 1.5 s dragging, when he can't attack; he attacked straight through. **His Q's**
+  cooldown starts again with each empowered attack (`RESTARTS`). On his side, its 20-40% attack speed and attack reset now count.
+- RMS gap, live Master+ (8 pairs): Briar 30.9 to 20.5 (34.6 with a wall every time), Skarner 36.1 to 35.8 (33.3 in the open).
+- Left for Skarner (mean +28): he is a tank against assassins and skirmishers who stand still and trade: 1,997 health at
+  level 6 with his usual two Giant's Belts, against 1,104 for Hecarim and Qiyana. The duel has no kiting or walking away.
 
 ## Cast times (2026-12-05)
 

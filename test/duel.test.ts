@@ -843,6 +843,43 @@ describe("Zaahen's Determination (GROWS)", () => {
   });
 });
 
+describe("Briar's frenzy and scream, Skarner's Q and R", () => {
+  const side = (id: string, ranks: any, conditions: string[] = []) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks }, conditions }, data);
+  const fight = (X: any, opening: string[], seconds = 9, casts: any[] = X.casts.map((c: any) => ({ ...c, combo: true }))) => {
+    const Y = side("LeeSin", {}); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 100000 } };
+    return { Y, log: D.duel({ ...X, opening, casts }, Y, data, { seconds, head: seconds }).log.filter((e: any) => e.who === 0) };
+  };
+  const at = (log: any[], key: string, kind = "hit") => [...new Set<number>(log.filter((e) => e.key === key && e.kind === kind).map((e) => e.t))];
+
+  it("Briar's E lands after 1 s, stuns only into a wall, and ends W's attack speed; R never stuns her prey", () => {
+    const X = side("Briar", { W: 1, E: 1, R: 1 }), { log } = fight(X, ["W", "A", "A", "E"]);
+    const a = at(log, "A"), e = at(log, "E")[0], per = 1 / X.me.as.total;
+    expect(a[1] - a[0]).toBeCloseTo(1 / (X.me.as.total + 0.55 * 0.669), 6);
+    expect(e - (a[1] + (a[1] - a[0]) / 5)).toBeCloseTo(1, 6);
+    expect(a[4] - a[3]).toBeCloseTo(per, 6);
+    expect(log.filter((x: any) => x.kind === "cc")).toEqual([]);
+    const wall = fight(side("Briar", { E: 1 }, ["wall"]), ["E"]).log;
+    expect(at(wall, "E", "cc")).toEqual(at(wall, "E"));
+    expect(at(fight(X, ["R"]).log, "R", "cc")).toEqual([]);
+  });
+
+  it("her casts cost 5% of her current health", () => {
+    const X = side("Briar", { Q: 1 }), Y = side("LeeSin", {});
+    Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 100000 } };
+    const r = D.duel({ ...X, opening: ["Q"], casts: X.casts.map((c: any) => ({ ...c, combo: true })) }, Y, data, { seconds: 0.1, head: 1 });
+    expect(r.left[0]).toBeCloseTo(X.me.hp.total * 0.95, 6);
+  });
+
+  it("Skarner's Q comes back its cooldown after the third empowered attack; he can't attack while R drags", () => {
+    const X = side("Skarner", { Q: 5 }), log = fight(X, ["Q", "A"], 14, X.casts).log;
+    const q = log.filter((e: any) => e.key === "A").reduce((m: any, e: any) => m.set(e.t, (m.get(e.t) ?? 0) + 1), new Map());
+    const strong = [...q].filter(([, n]: any) => n > 1).map(([t]: any) => t), cd = 3 * 100 / (100 + X.me.haste.total);
+    expect(strong[3] - strong[2]).toBeGreaterThanOrEqual(cd);
+    const r = fight(side("Skarner", { R: 1 }), ["R", "A"]).log;
+    expect(at(r, "A")[0] - at(r, "R")[0]).toBeCloseTo(2.25, 6);
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
@@ -2961,15 +2998,15 @@ describe("Jayce's Shock Blast gated (CONDITIONS)", () => {
 
 describe("Skarner's Impale in the open (CONDITIONS noCc)", () => {
   // Level 3, ranks Q1 W1 E1, no items: 792.25 health, 0 bonus AD; the pin 30 + 0.06 x 792.25 = 77.535 physical,
-  // and a 1.1 s stun. Lee Sin's armor at 3: 42.6375. E is cast at 0.5 (after Q, Q).
+  // and a 1.1 s stun. Lee Sin's armor at 3: 42.6375. E is cast at 0.7 (after Q, Q: 0.35 s each).
   const skarner = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Skarner"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
   const es = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "E");
 
-  it("off (a wall near): the pin hits for 77.535 x 100/142.6375 and stuns 1.1 s at 0.5", () => {
+  it("off (a wall near): the pin hits for 77.535 x 100/142.6375 and stuns 1.1 s at 0.7", () => {
     expect(skarner().me.hp.total).toBeCloseTo(792.25, 6);
     const log = es(skarner());
-    expect(log.map((e: any) => [e.kind, e.t])).toEqual([["hit", 0.5], ["cc", 0.5]]);
+    expect(log.map((e: any) => [e.kind, e.t])).toEqual([["hit", 0.7], ["cc", 0.7]]);
     expect(log[0].amount).toBeCloseTo(77.535 * 100 / 142.6375, 6);
     expect(log[1]).toMatchObject({ word: "stuns", amount: 1.1 });
   });
