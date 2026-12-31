@@ -155,3 +155,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Zaahen's attack damage stacks count (revive as a toggle), and Sejuani's R deals one number, not both (thrown from afar as a toggle).
 - 2026-12-31: InvadeOrNot: Briar's E charges for 1 s and stuns only into a wall (toggle), her R no longer stuns and her casts cost health; Skarner can't attack while dragging and his Q's cooldown restarts.
 - 2026-12-31: InvadeOrNot: checked all 330 usual jungle matchups: games won can't grade the duels (no link); real 1v1 kills proposed instead, and the page's note corrected.
+- 2026-12-31: InvadeOrNot: Wukong's and Graves' armor stacks build up in the fight, Graves' E comes back sooner with each bullet, late recasts are dropped.

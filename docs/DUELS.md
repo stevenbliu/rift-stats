@@ -1279,6 +1279,20 @@ median jungler 2,000). Options:
 Plan: store kills and deaths per opponent and level gap (behind, even, ahead), a few keys on rows already written; compare per
 jungler first, per matchup once there are 30 or more. Until then, take work from the rules (texts, wiki, game files) only.
 
+## Armor that builds up, Graves' E, recast windows (2026-12-31)
+
+- **`PLATES`**: resists that grow during the fight. Wukong's Stone Skin: 4.5-10 armor for each attack or ability that lands
+  (his clone's too), 5 times, 5 s. Graves' True Grit: 2 stacks an E (he dashes at a champion), 7-19 armor and half as much
+  magic resist each, up to 8, 4 s, refreshed by his hits. The toggles "Stone Skin stacked" and "Full Grit" still start
+  them full. Assumed: one stack a cast, however often it hits (the wiki doesn't say for his R's ticks). Simplified:
+  Wukong's stacks all go after 5 s without a hit, not one a second; his regeneration (up to 2.1% in 5 s) isn't counted.
+- **Graves' E** comes back 0.5 s sooner for each bullet that hits (`CUTS`): 2 s an attack up close, 3 s on a crit. It also
+  resets his attack timer. His two shells and reload are still not modeled.
+- **Recast windows** (`until`, `from` in `RECASTS`): Lee's Q2 is dropped later than 3 s after Q1; Naafiri's Q2 comes 0.5 to 4 s after.
+- **Naafiri's recast isn't held until she is hurt**, on purpose: each side plays the best of its opening orders, judged by the
+  health left at the end, so an order that wastes the heal at full health already loses to one that recasts later in the
+  window. After the opening she is hurt anyway.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

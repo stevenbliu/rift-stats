@@ -24,14 +24,14 @@ const next = (after = 1, max = after) => ({ on: "attack", times: 1, after, max }
 export const RECASTS = {
   Aatrox: { Q: [{ scale: 1.25 }, { scale: 1.5625 }] }, // each 25% more than the one before
   Evelynn: { Q: [{ parts: [0] }, { parts: [0] }, { parts: [0] }] }, // more spikes
-  LeeSin: { Q: [{ parts: [1], moved: true }] }, // Resonating Strike
+  LeeSin: { Q: [{ parts: [1], moved: true, until: 3 }] }, // Resonating Strike; until: seconds after the cast it can still be recast
   Sylas: { E: [{ parts: [0], moved: true }] }, // Abduct
   MonkeyKing: { R: [{}] }, // a second spin
   Nocturne: { R: [{ parts: [0], moved: true }] }, // the dash
   Briar: { W: [{ parts: [1, 2], moved: true }] }, // Snack Attack
   Ambessa: { Q: [{ parts: [1], moved: true }] }, // Sundering Slam
   Zaahen: { Q: [{ parts: [2], moved: true }] }, // the second attack, with the knock-up
-  Naafiri: { Q: [{ parts: [2, 3, 4], moved: true }] }, // the recast: missing-health damage and the heal (the bleed comes with the first cast)
+  Naafiri: { Q: [{ parts: [2, 3, 4], moved: true, from: 0.5, until: 4 }] }, // the recast: missing-health damage and the heal (the bleed comes with the first cast)
   Khazix: { R: [{ parts: [], rearm: true }] }, // invisible again: Unseen Threat on his next attack (evolved: one more, CONDITIONS)
 };
 
@@ -188,8 +188,26 @@ export const SWINGS = {
   Chogath: ["E"], // "Vorpal Spikes resets Cho'Gath's basic attack timer" (wiki, 2026-12-31)
   Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
+  Graves: ["E"], // his attacks' reload isn't modeled, so only the timer (wiki, 2026-12-31)
   Briar: ["Q"], Skarner: ["Q"], // both "resets" the timer (wiki, 2026-12-31)
 };
+
+/**
+ * Duels only: resists that build up in the fight, by the names of numbers in the text: armor and mr a stack, max stacks,
+ * seconds they last. hits: stacks for each attack or ability that lands; cast: for each cast of it; every hit refreshes.
+ * Not counted when a condition starts them full. Wukong's Stone Skin (one a cast, whatever it hits with; his clone's too),
+ * Graves' True Grit (2 for a dash at a champion, as he faces one). After seconds without a hit all go at once (Wukong's go one a second).
+ */
+export const PLATES = {
+  Graves: { E: { armor: "armorperstack", mr: "mrgrant", max: "maxstacks", seconds: "buffduration", cast: 2 } },
+  MonkeyKing: { P: { armor: "bonusarmor", max: "maxstacks", seconds: "stackduration", hits: 1 } },
+};
+
+/**
+ * Duels only: seconds an attack takes off a running cooldown, the name of a number times bullets (more on a crit). Graves' E:
+ * 0.5 s a bullet, all 4 up close, 6 on a crit.
+ */
+export const CUTS = { Graves: { E: { by: "cooldownperhit", bullets: 4, crit: 6 } } };
 
 /** Duels only: recasts that are the next attack themselves, so the one after waits a full swing (Briar's Snack Attack). */
 export const STRIKES = { Briar: ["W"] };

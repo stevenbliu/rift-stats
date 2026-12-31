@@ -880,6 +880,41 @@ describe("Briar's frenzy and scream, Skarner's Q and R", () => {
   });
 });
 
+describe("resists that build up (PLATES), bullets that cut E (CUTS), recast windows", () => {
+  const side = (id: string, ranks: any, conditions: string[] = []) => D.prepare({ champ: read(`champions/${id}`), level: 1, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks }, conditions }, data);
+  const tough = (X: any) => ({ ...X, me: { ...X.me, hp: { ...X.me.hp, total: 100000 } } });
+
+  it("Wukong's armor grows 4.5 a hit up to 5 times; Graves' by 2 x 7 at each E", () => {
+    const taken = (X: any, opening: string[], casts: any[] = []) => {
+      const Y = tough(side("LeeSin", {})), r = D.duel({ ...tough(X), opening, casts }, Y, data, { seconds: 14, head: 0.1 });
+      const hits = r.log.filter((e: any) => e.who === 1 && e.key === "A").map((e: any) => e.amount);
+      return { hits, raw: Y.me.ad.total, armor: hits.map((h: number) => Y.me.ad.total * 100 / h - 100 - X.me.armor.total) };
+    };
+    const w = taken(side("MonkeyKing", {}), ["A"]).armor;
+    expect(w[0]).toBeCloseTo(4.5, 6);
+    expect(w.at(-1)).toBeCloseTo(22.5, 6);
+    const g = side("Graves", { E: 1 });
+    expect(taken(g, ["E", "A"], g.casts.map((c: any) => ({ ...c, combo: true }))).armor[0]).toBeCloseTo(14, 6);
+    expect(side("Graves", { E: 1 }, ["grit"]).plates).toEqual([]);
+  });
+
+  it("Graves' E comes back 2 s sooner for each attack (4 bullets of 0.5 s)", () => {
+    const X = tough(side("Graves", { E: 1 })), Y = tough(side("LeeSin", {}));
+    const r = E.simulate({ build: X.build, data, target: { ...Y.me, kind: "champion" }, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: ["E"], recasts: {}, castTimes: X.castTimes, cuts: X.cuts, swings: X.swings, fight: { seconds: 30, attack: true, casts: X.casts }, endless: true } as any);
+    const [a, b] = r.casts.filter((c: any) => c.key === "E").map((c: any) => c.t);
+    const n = new Set(r.hits.filter((h: any) => h.action === "A" && h.t >= a && h.t < b).map((h: any) => h.t)).size;
+    expect(b - a).toBeGreaterThanOrEqual(16 - 2 * n - 1e-6);
+    expect(b - a).toBeLessThan(16 - 2 * (n - 1) + 1e-6);
+  });
+
+  it("a recast past its window is dropped (Lee's Q2, 3 s), one before its delay waits (Naafiri's Q2, 0.5 s)", () => {
+    const at = (id: string, opening: string[]) => { const X = side(id, { Q: 1 }); return D.duel({ ...tough(X), opening, casts: X.casts.map((c: any) => ({ ...c, combo: true })) }, tough(side("LeeSin", {})), data, { seconds: 9, head: 9 }).log.filter((e: any) => e.who === 0 && e.key === "Q" && e.kind === "hit").map((e: any) => +e.t.toFixed(2)); };
+    expect(new Set(at("LeeSin", ["Q", "wait2", "Q"])).size).toBe(2);
+    expect(new Set(at("LeeSin", ["Q", "wait3", "Q"])).size).toBe(1);
+    expect([...new Set(at("Naafiri", ["Q", "Q"]))]).toEqual([0, 0.5]);
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
@@ -1693,8 +1728,8 @@ describe("Naafiri's Q recast (RECASTS) and Q from range (CONDITIONS)", () => {
     expect(q.slice(0, 2)).toEqual([["hit", 0, +first.toFixed(2)], ["hit", 0, +first.toFixed(2)]]); // no recast damage or heal on the first cast
     expect(q[2][0]).toBe("hit");
     expect(q[2][1]).toBe(0.5); // Q 0.25 s, W 0.25 s, then the recast, not 9 s later
-    expect(q.filter((e: any) => e[0] === "heal").map((e: any) => e[1])).toEqual([0.5, 9.25]); // once per recast
-    expect(q.find((e: any) => e[0] === "heal" && e[1] === 9.25)[2]).toBe(55);
+    expect(q.filter((e: any) => e[0] === "heal").map((e: any) => e[1])).toEqual([0.5, 9.5]); // once per recast, 0.5 s after the cast
+    expect(q.find((e: any) => e[0] === "heal" && e[1] === 9.5)[2]).toBe(55);
   });
 
   it("on: the first cast and bleed land at 0 (cast 1 s before), the recast stays after W: 26.11 by hand; Q unlearned: nothing", () => {
