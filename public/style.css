@@ -320,7 +320,7 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
   font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ic + .pg { margin-top: 4px; }
 /* Builds to choose from, one card each. */
-.bcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 8px 16px 12px; }
+.bcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 8px 16px 10px; }
 .bcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; padding: 8px 12px; text-align: left; color: var(--text); background: none;
   border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; transition: background 0.12s ease; }
 .bcard:hover, .bcard[aria-pressed="true"] { background: var(--panel-2); }
@@ -341,13 +341,24 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 /* The chosen build: its rune page beside its lanes. */
 .bmain { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; padding: 2px 16px 4px; }
 .lanes { align-self: center; }
-.lrow { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; padding: 5px 0; }
+.lrow { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; padding: 4px 0; }
 .lrow + .lrow { border-top: 1px solid var(--line); }
 .lrow:first-child { padding-bottom: 2px; }
 .lrow .what { font-weight: 600; }
 .lrow .what small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
 .lrow .what .tkey { display: flex; flex-wrap: wrap; gap: 0 10px; }
-.lrow.items .lane { min-height: 56px; }
+.lrow.items .lane { min-height: 82px; }
+/* The items' lane has two lines: the build, and under each item the others picked at that point. */
+.branches .mk { top: 0; transform: translate(-20px, 0); }
+.branches .mk.small { top: 6px; transform: translate(-14px, 0); }
+.ors { position: absolute; top: 43px; display: grid; gap: 1px; transform: translateX(-20px); }
+.ors > span { display: flex; gap: 4px; }
+.ors > .made { gap: 1px; min-height: 17px; align-items: center; color: var(--muted); }
+.ors .made .icon { width: 17px; height: 17px; border-radius: 4px; box-shadow: 0 0 0 1px var(--panel); }
+.ors button { display: flex; gap: 2px; align-items: center; padding: 1px 2px 1px 1px; border: 0; border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; }
+.ors button:hover { background: var(--track); color: var(--text); }
+.ors .icon { width: 21px; height: 21px; border-radius: 5px; }
+.ors small { font: 600 11px/1 var(--display); font-variant-numeric: tabular-nums; }
 .lrow .steps { flex-wrap: nowrap; gap: 6px; }
 .lrow .step { min-width: 0; }
 /* The rune page as in the game: every rune in its place, the picked ones ringed. */
@@ -391,7 +402,7 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .lv { position: absolute; top: 50%; width: 23px; transform: translate(-50%, -50%); padding: 2px 0; border-radius: 6px; background: var(--track); text-align: center; font: 700 14px/1.1 var(--display); }
 .lv i { display: block; font: 400 10px/1 system-ui, sans-serif; color: var(--muted); }
 .lv.kR { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.lane.trinkets { min-height: 50px; }
+.lane.trinkets { min-height: 44px; }
 .trinkets .mk { top: 0; align-items: flex-start; transform: translate(-14px, 0); }
 .trinkets .mk .icon { width: 28px; height: 28px; }
 .trinkets .mk .tx { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
@@ -404,8 +415,8 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .buildtab[hidden] { display: none; }
 .buildtab .cardhead { padding-right: 16px; }
 .buildtab .cardhead .key-legend { margin: 12px 0 0; font-size: 12px; gap: 4px 16px; }
-.b-foot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.3fr); gap: 12px; }
-.b-foot.levels { grid-template-columns: minmax(0, 2.5fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.1fr); }
+.b-foot { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1.2fr); gap: 12px; }
+.b-foot.levels { grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.1fr); }
 .b-foot h2 .muted { font: 400 12px system-ui, sans-serif; }
 .b-foot .card > h2 { font-size: 16px; padding-top: 10px; }
 .skwrap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
@@ -416,8 +427,15 @@ svg .mid { stroke: var(--bar); stroke-width: 1; }
 .mini .val { text-align: right; }
 .mini .icons { display: flex; gap: 2px; align-items: center; }
 .mini .icons i { font-style: normal; font-size: 11px; color: var(--muted); }
-.ibuilds > div { padding: 2px 0; }
+.b-foot .card:has(.ibuilds) { position: relative; }
+.ibuilds .more { position: absolute; top: 9px; right: 12px; font-size: 12px; }
+.ibuilds > button:not(.link) { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; gap: 6px; align-items: center; width: calc(100% + 12px); margin: 0 -6px; padding: 1px 5px; border: 1px solid transparent; border-radius: 8px;
+  background: none; color: var(--text); font-size: inherit; text-align: left; cursor: pointer; }
+.ibuilds > button:not(.link):hover { background: var(--panel-2); }
+.ibuilds > button[aria-pressed="true"] { border-color: var(--accent); }
 .ibuilds .icon { width: 24px; height: 24px; }
+.ibuilds .then { display: flex; gap: 2px; align-items: center; }
+.ibuilds .then .icon { width: 19px; height: 19px; opacity: 0.75; }
 .step .t { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .brow { grid-template-columns: minmax(0, 1fr) auto 40px 48px; min-height: 34px; }
 .brow > span:first-child { display: flex; gap: 6px; align-items: center; }
@@ -754,6 +772,13 @@ main#view { container-type: inline-size; }
   .lane { margin: 0 22px; min-height: 74px; }
   .mk, .mk.small { flex-direction: column; gap: 2px; transform: translate(-50%, -50%); }
   .mk .icon { width: 32px; height: 32px; }
+  .lrow.items .lane { min-height: 220px; }
+  .branches .mk, .branches .mk.small { top: 0; transform: translateX(-50%); }
+  .ors { top: 74px; justify-items: center; transform: translateX(-50%); }
+  .ors > span, .ors > .made { flex-direction: column; justify-content: flex-start; }
+  .ors > .made { min-height: 72px; }
+  .ors button { flex-direction: column; padding: 1px; }
+  .ors small { font-size: 9px; }
   .mk .tx { justify-items: center; }
   .mk .tx b { font-size: 11px; }
   .mk .wrp { min-width: 34px; padding: 0 2px; font-size: 11px; }

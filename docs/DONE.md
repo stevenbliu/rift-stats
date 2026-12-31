@@ -141,3 +141,4 @@ One line per finished queue item, newest first.
 - 2026-12-23: Build tab is a timeline: build rows as lanes on one game clock, with skills (junglers) and trinket swaps on it; shards, spells and per-game numbers in cards below.
 - 2026-12-23: Level times recorded for every role, so laners get the Skills lane too (sample patch 11.9 to 13.0 MB).
 - 2026-12-28: Build tab: builds are cards to choose from; the chosen one shows its full rune page as in the game, and its own spells, skill order and item builds (recorded per build; sample patch 13.0 to 15.0 MB).
+- 2026-12-31: Build timeline shows component orders and other items at each point, which can be followed; item builds go past the third item and list other orders.

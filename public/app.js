@@ -455,28 +455,41 @@ const legend = () => `<div class="key-legend" role="note" aria-label="Legend">
   <span><b>48%</b> Pick rate</span><span><span class="wrp win s3">58%</span><span class="wrp win s1">53%</span><span class="wrp">50%</span><span class="wrp loss s1">47%</span><span class="wrp loss s3">42%</span> Win rate: stronger color, further from even</span>
   <span><span class="wrp few">60%</span> Win rate from under ${MANY} games</span><span><i class="ring"></i> Most picked</span></div>`;
 
-/** The most common path as steps with their games and wins: the biggest first item, then the biggest after it, and so on. */
-function mainPath(path, keystone) {
-  const merged = {};
+const ANY_ORDER = 3; // finished items after which their order no longer matters for what comes next
+/**
+ * The most common path as steps with their games and wins: the biggest first item, then the biggest after it, and so on.
+ * Few games share the exact order of many items, so from the fourth on a step counts every game with the same items before
+ * it in any order. follow ("a>b") goes down that branch first. from: games that got this far. others: what else is finished
+ * at each step, most picked first.
+ */
+function mainPath(path, keystone, follow = "") {
+  const nodes = [], want = follow ? follow.split(">") : [], setOf = (ids) => [...ids].sort().join(">");
   for (const [full, [g, w]] of Object.entries(path || {})) {
     const [ks, key] = full.split("|");
-    if (keystone && Number(ks) !== keystone) continue;
-    const p = (merged[key] ??= { key, items: key.split(">"), g: 0, w: 0 });
-    p.g += g; p.w += w;
+    if (!keystone || Number(ks) === keystone) nodes.push({ items: key.split(">"), g, w });
   }
-  const steps = [];
-  for (let at = "", from = Object.values(merged).filter((x) => x.items.length === 1).reduce((n, x) => n + x.g, 0); ;) {
-    const next = Object.values(merged).filter((x) => x.items.length === steps.length + 1 && (!at || x.key.startsWith(`${at}>`))).sort((a, b) => b.g - a.g)[0];
-    if (!next) return steps;
-    steps.push({ id: next.items.at(-1), g: next.g, w: next.w, from });
-    at = next.key;
-    from = next.g;
+  const steps = [], ids = [];
+  for (;;) {
+    const n = ids.length, same = n < ANY_ORDER ? (x) => x.join(">") : setOf, now = same(ids);
+    const next = {};
+    let from = 0;
+    for (const x of nodes) {
+      if (x.items.length === n && same(x.items) === now) from += x.g;
+      if (x.items.length !== n + 1 || same(x.items.slice(0, n)) !== now) continue;
+      const id = x.items[n], c = (next[id] ??= { id, key: [...ids, id].join(">"), g: 0, w: 0 });
+      c.g += x.g; c.w += x.w;
+    }
+    const list = Object.values(next).sort((a, b) => b.g - a.g), best = next[want[n]] || list[0];
+    if (!best) return steps;
+    steps.push({ ...best, from: n ? from : list.reduce((t, c) => t + c.g, 0), others: list.filter((c) => c !== best && !SUPPORT_ITEMS.has(Number(c.id))) });
+    ids.push(best.id);
   }
 }
 
 /**
  * The most common builds for a keystone, told apart by their first three finished items that aren't boots, in order.
  * A game counts once, at the path node where its third such item was finished. games: all games that got that far.
+ * key: the most common path to it, boots and support item included.
  */
 function topBuilds(path, keystone, n) {
   const builds = {};
@@ -486,17 +499,30 @@ function topBuilds(path, keystone, n) {
     if (keystone && Number(ks) !== keystone) continue;
     const ids = key.split(">"), core = ids.filter((id) => !dd.items[id]?.boots && !SUPPORT_ITEMS.has(Number(id)));
     if (core.length !== 3 || core[2] !== ids.at(-1)) continue;
-    const b = (builds[core.join(">")] ??= { ids: core, g: 0, w: 0 });
+    const b = (builds[core.join(">")] ??= { ids: core, g: 0, w: 0, top: 0 });
+    if (g > b.top) { b.top = g; b.key = key; }
     b.g += g; b.w += w; games += g;
   }
   return { games, list: Object.values(builds).sort((a, b) => b.g - a.g).slice(0, n) };
 }
 
-/** The most common component order of an item finished first (1), second (2) or third (3). */
+/** The most common component order of an item finished nth; from every position when that one has few games. */
 function mainParts(r, nth, item) {
-  const list = byGames(Object.fromEntries(Object.entries(r.cmp || {}).filter(([k]) => k.startsWith(`${nth}|${item}|`))));
-  const games = list.reduce((n, x) => n + x.g, 0);
-  return list[0] && { parts: list[0].k.split("|")[2].split(">").filter(Boolean), g: list[0].g, w: list[0].w, games };
+  const orders = (match) => {
+    const by = {};
+    for (const [key, [g, w]] of Object.entries(r.cmp || {})) {
+      const [at, id, parts] = key.split("|");
+      if (id !== String(item) || !match(Number(at))) continue;
+      const o = (by[parts] ??= [0, 0]);
+      o[0] += g; o[1] += w;
+    }
+    return byGames(by);
+  };
+  const count = (l) => l.reduce((n, x) => n + x.g, 0);
+  let list = orders((at) => at === nth);
+  const any = count(list) < 5; // only recorded for the first three items
+  if (any) list = orders(() => true);
+  return list[0] && { parts: list[0].k.split(">").filter(Boolean), g: list[0].g, w: list[0].w, games: count(list), any };
 }
 
 /** When boots are bought with a keystone (0 = any). Minutes are saved in steps of two, so the middle is added back. */
@@ -546,15 +572,16 @@ function trinketsOf(r) {
 function laneMarks(r, x) {
   const boots = bootsOf(r, x.keystone), marks = [];
   if (boots.plain.g) marks.push({ id: 1001, min: boots.plain.min / boots.plain.g, label: avgMin(boots.plain), small: true, tip: bootsTip(boots) });
-  let last = 4;
-  mainPath(r.path, x.keystone).forEach((s, i) => {
+  let last = 4, core = 0;
+  mainPath(r.path, x.keystone, x.follow).forEach((s, i) => {
     if (SUPPORT_ITEMS.has(s.id)) return; // no time is logged for it; it sits before the lane
     const secs = itemTime(r, i + 1, s.id), isBoots = dd.items[s.id]?.boots && boots.done.g;
     const min = secs != null ? secs / 60 : isBoots ? boots.done.min / boots.done.g : last + 6;
     const guess = secs == null && !isBoots;
+    const parts = dd.items[s.id]?.boots ? null : mainParts(r, ++core, s.id);
     last = Math.max(last, min);
-    marks.push({ id: s.id, min, guess, g: s.g, w: s.w, label: secs != null ? mmss(secs) : isBoots ? avgMin(boots.done) : "–",
-      tip: `${dd.items[s.id]?.name || s.id}\n${guess ? "No finish time recorded yet: shown in order" : `Finished at ${secs != null ? mmss(secs) : avgMin(boots.done)} on average, as item ${i + 1}`}\n${share(s.g, s.from).replace("&lt;", "<")} of games that got this far, ${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots ? `\n\n${bootsTip(boots)}` : ""}` });
+    marks.push({ id: s.id, others: s.others.filter((o) => o.g >= 2 && o.g / s.from >= 0.05).slice(0, 2), from: s.from, nth: i + 1, parts, min, guess, g: s.g, w: s.w, label: secs != null ? mmss(secs) : isBoots ? avgMin(boots.done) : "–",
+      tip: `${dd.items[s.id]?.name || s.id}\n${guess ? "No finish time recorded yet: shown in order" : `Finished at ${secs != null ? mmss(secs) : avgMin(boots.done)} on average, as item ${i + 1}`}\n${share(s.g, s.from).replace("&lt;", "<")} of games ${i < ANY_ORDER ? "that got this far" : "with the same items before it, in any order"}, ${num(s.g)} games, ${pct(s.w / s.g, 0)} win${isBoots ? `\n\n${bootsTip(boots)}` : ""}` });
   });
   return marks.sort((a, b) => a.min - b.min);
 }
@@ -578,9 +605,15 @@ function spread(clock, marks, room) {
 
 const lane = (clock, html, cls = "") => `<span class="lane ${cls}" style="--five:${(5 / clock.end) * 100}%">${clock.over > 0 && clock.over < clock.end ? `<i class="over" style="left:${clock.at(clock.over)}%"></i>` : ""}${html}</span>`;
 
+/** Items on their lane. Under each, its components in the order bought, then the other items finished at that point (5% or more); choosing one follows that branch. */
 const itemLane = (clock, marks) => {
-  const at = spread(clock, marks, clock.room(innerWidth > 900 ? 94 : 37));
-  return lane(clock, marks.map((m, i) => `<span class="mk${m.small ? " small" : ""}${m.guess ? " guess" : ""}${m.min > clock.over ? " late" : ""}" style="left:${at[i].toFixed(2)}%" data-tip="${esc(m.tip)}">${itemImg(m.id)}<span class="tx"><b>${m.label}</b>${m.g ? wrPill(m.w, m.g) : ""}</span></span>`).join(""));
+  const at = spread(clock, marks, clock.room(innerWidth > 900 ? 100 : 37));
+  const made = (m) => (!m.parts ? "" : `<span class="made" data-tip="${esc(m.parts.parts.length ? `Components in the order bought:\n${itemNames(m.parts.parts).join(" › ")}` : "Bought at once")}\n${share(m.parts.g, m.parts.games)} of ${num(m.parts.games)} games${m.parts.any ? " that finish it among the first three items" : ""}">${m.parts.parts.length ? m.parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<small>at once</small>`}</span>`);
+  const others = (m, i) => (m.parts || m.others?.length ? `<span class="ors" style="left:${at[i].toFixed(2)}%">${made(m)}<span>${m.others.map((o) => {
+    const name = dd.items[o.id]?.name || o.id, picked = share(o.g, m.from);
+    return `<button data-follow="${o.key}" aria-label="${esc(name)} instead, ${picked}" data-tip="${esc(name)} instead, as item ${m.nth}\n${picked} of games ${m.nth > ANY_ORDER ? "with the same items before it, in any order" : "that got this far"}, ${num(o.g)} games, ${pct(o.w / o.g, 0)} win\nChoose it to see what follows">${itemImg(o.id)}<small>${picked}</small></button>`;
+  }).join("")}</span></span>` : "");
+  return lane(clock, marks.map((m, i) => `<span class="mk${m.small ? " small" : ""}${m.guess ? " guess" : ""}${m.min > clock.over ? " late" : ""}" style="left:${at[i].toFixed(2)}%" data-tip="${esc(m.tip)}">${itemImg(m.id)}<span class="tx"><b>${m.label}</b>${m.g ? wrPill(m.w, m.g) : ""}</span></span>${others(m, i)}`).join(""), "branches");
 };
 
 /** Minutes over the lanes, and the average game's end. */
@@ -806,24 +839,32 @@ function untimed(r, x) {
 
 /** The most common item order with components, pick and win rates. */
 function itemSteps(r, x) {
-  const steps = mainPath(r.path, x.keystone).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone);
+  const steps = mainPath(r.path, x.keystone, x.follow).map((s, i) => ({ ...s, nth: i + 1 })).filter((s) => !SUPPORT_ITEMS.has(s.id)), boots = bootsOf(r, x.keystone);
   let nth = 0;
   return `${steps.length && boots.plain.g ? `<span class="step" data-tip="${esc(bootsTip(boots))}">${itemImg(1001)}<span class="t">${avgMin(boots.plain)}</span></span>` : ""}${steps.map((s) => {
     const isBoots = dd.items[s.id]?.boots;
     if (!isBoots) nth++;
-    const parts = !isBoots && nth <= 2 ? mainParts(r, nth, s.id) : null;
+    const parts = !isBoots ? mainParts(r, nth, s.id) : null;
     const secs = itemTime(r, s.nth, s.id);
     return `<span class="step it" data-tip="${esc(dd.items[s.id]?.name || s.id)}\n${num(s.g)} games, ${pct(s.w / s.g, 0)} win${secs == null ? "" : `\nFinished at ${mmss(secs)} on average, as item ${s.nth}`}${isBoots && boots.done.g ? `\n\n${bootsTip(boots)}` : ""}">${timedImg(s.id, secs)}<span class="pg"><b>${share(s.g, s.from)}</b><small>${gameCount(s.g)}</small></span>${wrPill(s.w, s.g)}
       ${isBoots && boots.done.g ? `<span class="t">${avgMin(boots.done)}</span>` : parts ? `<span class="made" data-tip="Components, in the order bought: ${share(parts.g, parts.games)} of ${num(parts.games)} games">${parts.parts.length ? parts.parts.map((p) => itemImg(p, "icon xs")).join("") : `<span class="t">at once</span>`}</span>` : ""}</span>`;
   }).join("")}` || `<span class="muted">No item orders recorded yet.</span>`;
 }
 
-/** Item builds of the keystone, told apart by their first three finished items in order. */
-function itemBuilds(r, x) {
-  const { games, list } = topBuilds(r.path, x.keystone, 3), shown = list.filter((b, i) => !i || b.g >= 2);
+/**
+ * Item builds of the keystone, told apart by their first three finished items in order, each going on with what most often
+ * follows. Choosing one puts it on the timeline.
+ */
+function itemBuilds(r, x, more) {
+  const { games, list } = topBuilds(r.path, x.keystone, 12), all = list.filter((b, i) => !i || b.g >= 2), shown = more ? all : all.slice(0, 3);
   if (!shown.length) return `<p class="empty">No games with three finished items yet.</p>`;
-  return `<div class="mini ibuilds"><div class="colhead"><span>First three items</span><span>Pick</span><span>Win</span></div>${shown.map((b) =>
-    `<div data-tip="${esc(itemNames(b.ids).join(" › "))}\n${num(b.g)} of ${num(games)} games with three items"><span class="icons">${b.ids.map((id) => itemImg(id)).join("<i>›</i>")}</span><b class="val">${share(b.g, games)}</b>${wrPill(b.w, b.g)}</div>`).join("")}</div>`;
+  const finished = (follow) => mainPath(r.path, x.keystone, follow).filter((s) => !SUPPORT_ITEMS.has(Number(s.id)) && !dd.items[s.id]?.boots);
+  const now = finished(x.follow).slice(0, 3).map((s) => s.id).join(">");
+  return `<div class="mini ibuilds"><div class="colhead"><span>First three, then most common</span><span>Pick</span><span>Win</span></div>${shown.map((b) => {
+    const rest = finished(b.key).slice(3);
+    const then = rest.length ? `\nThen, whatever the order before:\n${rest.map((s) => `${itemNames([s.id])[0]}: ${share(s.g, s.from).replace("&lt;", "<")} of ${num(s.from)} games`).join("\n")}` : "";
+    return `<button data-follow="${b.key}" aria-pressed="${b.ids.join(">") === now}" data-tip="${esc(itemNames(b.ids).join(" › "))}\n${num(b.g)} of ${num(games)} games with three items${esc(then)}\nChoose it to see it on the timeline"><span class="icons">${b.ids.map((id) => itemImg(id)).join("<i>›</i>")}${rest.length ? `<span class="then"><i>›</i>${rest.map((s) => itemImg(s.id)).join("")}</span>` : ""}</span><b class="val">${share(b.g, games)}</b>${wrPill(b.w, b.g)}</button>`;
+  }).join("")}${all.length > 3 ? `<button class="link back more" data-variants="${more ? "" : 1}">${more ? "Show fewer" : `Show ${all.length - 3} more`}</button>` : ""}</div>`;
 }
 
 /**
@@ -833,6 +874,7 @@ function itemBuilds(r, x) {
 function buildPanel(r, pick) {
   const combos = runeCombos(r), games = combos.reduce((n, x) => n + x.g, 0);
   const x = combos.find((y) => y.k === pick.combo) || combos[0], b = forBuild(r, x);
+  x.follow = pick.path;
   const shown = pick.all ? combos : listed(combos), rest = combos.length - shown.length;
   const marks = laneMarks(r, x), clock = clockOf(r, [marks]), skills = skillLane(b, clock);
   const from = (split) => (b.shared[split] ? ` <span class="muted" data-tip="This build has under ${OWN_MIN} games with these recorded, so they're from every build in the role.">all builds</span>` : "");
@@ -844,13 +886,13 @@ function buildPanel(r, pick) {
           <div class="lrow items"><span class="what"><span class="steps untimed">${untimed(r, x)}</span></span>${itemLane(clock, marks)}</div>
           ${skills}${trinketLane(r, clock)}</div></div>
       ${pick.open ? `<div class="ctree" id="tree"><div class="steps">${itemSteps(r, x)}</div><h3>Every item order ${runeImg(x.keystone, "icon sm")} <span class="muted">${esc(dd.runes[x.keystone]?.name || x.keystone)}</span></h3>${itemTree(r.path, x.keystone)}</div>` : ""}
-      <p class="muted note"><button class="link back" data-orders="1" aria-expanded="${!!pick.open}">${pick.open ? "Hide item orders" : "Components and every item order"}</button> · <span data-tip="A build is a keystone with a secondary tree; the rings mark the most picked rune of each row. Runes, spells and skills count its own games. Items and boots count every game with its keystone. Shards, starting items, trinkets and level times are the role's. Items sit at their average finish time, faded when that is after the average game ends.">${num(games)} games with full rune pages <span class="qmark">?</span></span>${marks.some((m) => m.guess) ? " · Items with a dashed edge have no finish time yet: they're in order, not at their minute." : ""}
+      <p class="muted note"><button class="link back" data-orders="1" aria-expanded="${!!pick.open}">${pick.open ? "Hide item orders" : "Components and every item order"}</button>${pick.path ? ` · <button class="link back" data-follow="">Back to most common</button>` : ""} · <span data-tip="A build is a keystone with a secondary tree; the rings mark the most picked rune of each row. Runes, spells and skills count its own games. Items and boots count every game with its keystone. Shards, starting items, trinkets and level times are the role's. Items sit at their average finish time, with the other items finished at that point under them, faded when that is after the average game ends.">${num(games)} games with full rune pages <span class="qmark">?</span></span>${marks.some((m) => m.guess) ? " · Dashed items have no finish time yet: shown in order." : ""}
         ${rest ? `<button class="link back" data-more="1">Show ${rest} rarer</button>` : pick.all ? `<button class="link back" data-more="0">Show fewer</button>` : ""}</p></div>
     <div class="b-foot${skills ? "" : " levels"}">
       <div class="card b-skill"><h2>Skill order <span class="qmark" data-tip="From ${num(started)} games. The most common skill at each level, with its share; hover a level for the rest.">?</span>${from("mx")}</h2>${skillGrid(b, !!skills)}</div>
       <div class="card"><h2>Spells${from("sp")}</h2>${spellGames ? `<div class="mini"><div class="colhead"><span></span><span>Pick</span><span>Win</span></div>${common(spells, spellGames).slice(0, 3).map((s) =>
         `<div data-tip="${num(s.g)} games"><span class="icons">${s.k.split("-").map(spellImg).join("")}</span><b class="val">${share(s.g, spellGames)}</b>${wrPill(s.w, s.g)}</div>`).join("")}</div>` : `<p class="empty">Not enough games yet.</p>`}</div>
-      <div class="card"><h2>Item builds <span class="qmark" data-tip="The first three finished items in order, boots left out, in every game with this keystone.">?</span></h2>${itemBuilds(r, x)}</div>
+      <div class="card"><h2>Item builds <span class="qmark" data-tip="Told apart by the first three finished items in order, so the same items in another order are their own row; the rates are for those three. Smaller items after them are the most common next ones, counted over games with the same items before in any order. Boots are left out. Every game with this keystone.">?</span></h2>${itemBuilds(r, x, pick.variants)}</div>
       <div class="card"><h2>Per game <span class="qmark" data-tip="Averages of every game with this keystone.">?</span></h2><div id="kst">${keystoneStats(r, x)}</div></div>
     </div>`;
 }
@@ -948,7 +990,7 @@ function damageBar(d) {
 let calcBuild = "";
 const calcHref = (c) => `#/calculator?c=${c.id}${calcBuild}`;
 function rememberBuild(c, r, x) {
-  const items = mainPath(r.path, x?.keystone ?? 0).map((s) => s.id);
+  const items = mainPath(r.path, x?.keystone ?? 0, x?.follow).map((s) => s.id);
   const shards = [0, 1, 2].map((slot) => byGames(Object.fromEntries(Object.entries(r.sh || {}).filter(([k]) => k.startsWith(`${slot}:`))))[0]?.k.split(":")[1]);
   const order = byGames(r.mx)[0]?.k;
   calcBuild = `&l=13${items.length ? `&i=${items.join(",")}` : ""}${x ? `&k=${x.page.flat().join(",")}` : ""}${shards.every(Boolean) ? `&s=${shards.join(",")}` : ""}${order ? `&o=${order}` : ""}`;
@@ -1021,6 +1063,7 @@ async function viewChampion(slug, params) {
   /** The Build tab's contents, or null without rune pages. Also sets the build the calculator opens with. */
   const builds = (r) => {
     const combos = runeCombos(r), x = combos.find((y) => y.k === pick.combo) || combos[0];
+    if (x) x.follow = pick.path;
     rememberBuild(c, forBuild(r, x), x);
     return x ? buildPanel(r, pick) : null;
   };
@@ -1212,13 +1255,13 @@ async function viewChampion(slug, params) {
       $(`button[data-vs="${vsSort}"]`)?.focus();
       return;
     }
-    const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]") || e.target.closest("button[data-orders]");
+    const b = e.target.closest("button[data-combo]") || e.target.closest("button[data-more]") || e.target.closest("button[data-orders]") || e.target.closest("button[data-follow]") || e.target.closest("button[data-variants]");
     const r = b && data.roles.find((x) => x.role === role);
     if (!r) return;
-    const { combo, more } = b.dataset;
-    if (combo) pick.combo = combo; else if (more) pick.all = more === "1"; else pick.open = !pick.open;
+    const { combo, more, follow, variants } = b.dataset;
+    if (combo) { pick.combo = combo; pick.path = ""; } else if (follow !== undefined) pick.path = follow; else if (variants !== undefined) pick.variants = !!variants; else if (more) pick.all = more === "1"; else pick.open = !pick.open;
     $(".buildtab").innerHTML = builds(r);
-    $(combo ? `button[data-combo="${combo}"]` : more ? "button[data-more]" : "button[data-orders]")?.focus(); // the clicked button was drawn again
+    $(combo ? `button[data-combo="${combo}"]` : more ? "button[data-more]" : variants !== undefined ? "button[data-variants]" : follow ? `.ibuilds button[data-follow="${follow}"]` : "button[data-orders]")?.focus(); // the clicked button was drawn again
   });
   $("#sections").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tab]");

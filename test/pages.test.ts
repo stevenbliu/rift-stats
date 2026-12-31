@@ -434,6 +434,25 @@ describe("champion page", () => {
     expect(page.querySelectorAll(".items .mk").find((x) => x.dataset.tip.startsWith("Boots"))!.dataset.tip).toMatch(/Plain boots at 4 min: 100%\nFinished before the 1st item, at 9 min: 25%.*\nFinished after the 1st item, at 15 min: 50%.*\nNever finished: 25%/);
   });
 
+  it("follows another item branch, counting any order from the fourth item", async () => {
+    const c = full(100, false);
+    c.d.path = { "8001|1": pair(60), "8001|2": pair(40), "8001|1>2": pair(50), "8001|2>1": pair(40), "8001|1>2>3": pair(40), "8001|2>1>3": pair(30),
+      "8001|1>2>3>4": pair(9), "8001|1>2>3>5": pair(8), "8001|2>1>3>5": pair(10) };
+    db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
+    await store(db, { 103: { "MIDDLE|MASTER": c } });
+    const page = await open("#/champion/Ahri");
+    const lane = () => page.querySelectorAll(".items .mk").map((x) => x.dataset.tip.split("\n")[0]).slice(1).join(">"); // after plain boots
+    const others = () => page.querySelectorAll(".ors button").map((b) => `${b.dataset.follow} ${b.textContent}`);
+    expect(lane()).toBe("1>2>3>5"); // 18 of 70 games with 1, 2 and 3 in either order, against 9 for item 4
+    expect(others()).toEqual(["2 40%", "1>2>3>4 13%"]);
+    page.querySelectorAll(".ors button")[0].click();
+    ok(page);
+    expect(lane()).toBe("2>1>3>5");
+    expect(page.querySelectorAll(".ibuilds button[data-follow]").map((b) => `${b.dataset.follow} ${b.getAttribute("aria-pressed")}`)).toEqual(["1>2>3 false", "2>1>3 true"]);
+    page.querySelectorAll(".ibuilds button[data-follow]")[0].click();
+    expect(lane()).toBe("1>2>3>5");
+  });
+
   it("shows Magical Footwear", async () => {
     DDRAGON["runesReforged.json"] = [...(RUNES as any[]), { ...tree(8300, "Inspiration"), slots: [[8351], [8306, 8304], [8321], [8347]].map((x) => ({ runes: x.map(rune) })) }];
     const c = full(100, false);
