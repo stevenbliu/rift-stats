@@ -144,3 +144,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: Build timeline shows component orders and other items at each point, which can be followed; item builds go past the third item and list other orders.
 - 2026-12-31: Every tenth visit goes to Diamond I (none had ever been visited); role rankings cover the default 10+ games filter.
 - 2026-12-31: InvadeOrNot: Shaco's boxes fire all 10 shots and arm for 2 s mid-fight (RMS gap 48.2 to 22.0); six arrive-with toggles measured on live data, all stay off by default.
+- 2026-12-31: InvadeOrNot: Shaco's clone attacks for 60% beside him and explodes when it ends, not at the cast (RMS gap 26.2, 18.6 with Boxes set).

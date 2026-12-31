@@ -752,6 +752,19 @@ describe("Shaco's boxes set (CONDITIONS)", () => {
     expect(hits[9].t - hits[0].t).toBeCloseTo(4.5, 9);
   });
 
+  it("R: his clone deals 60% of each of his attacks for 18 s, then explodes", () => {
+    const X = D.prepare({ champ: read("champions/Shaco"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 3, R: 1 } }, data);
+    const Y = lee(); // a target that never acts, so no stun or shield moves anything
+    Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } };
+    const log = D.duel(X, Y, data, { head: 30 }).log.filter((e: any) => e.who === 0 && e.kind === "hit");
+    const own = log.filter((e: any) => e.key === "A"), clone = log.filter((e: any) => e.key === "Clone"), r = log.filter((e: any) => e.key === "R");
+    const cast = r[0].t - 18;
+    expect(cast).toBeLessThan(2); // in the opening
+    const beside = own.filter((e: any) => e.t > cast + 0.5 && e.t <= cast + 18);
+    expect(clone.map((e: any) => e.t.toFixed(6))).toEqual(beside.map((e: any) => e.t.toFixed(6)));
+    expect(clone[0].amount).toBeCloseTo(beside[0].amount * 0.6, 6);
+  });
+
   it("W is back 10 s in (15 s cooldown, set 5 s before), not cast in the opening", () => {
     const X = shaco(["boxes"]), target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
     const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, before: X.before, set: X.set, fight: { seconds: 12, attack: false, casts: X.casts }, endless: true }); // no attacks: W the moment it is ready

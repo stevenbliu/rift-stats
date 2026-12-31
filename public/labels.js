@@ -291,7 +291,9 @@ export const SWARMS = {
 export const DELAYS = {
   Ekko: { W: 3 },
   Chogath: { Q: 1.127 },
-  Shaco: { W: 2 }, // the box arms for 2 s ("armtime") before it can go off
+  // The box arms for 2 s ("armtime") before it can go off; the clone detonates (explosion, mini boxes, their fear) when it
+  // dies or its 18 s run out ("clonelifetime").
+  Shaco: { W: 2, R: 18 },
 };
 
 /**
@@ -301,6 +303,16 @@ export const DELAYS = {
  */
 export const TRAPS = {
   Shaco: { W: { every: 0.5, shots: 10 } },
+};
+
+/**
+ * Duels only: a cast that leaves a copy attacking beside the champion for `seconds`, from `after` on, each of its attacks
+ * and their on-hit effects dealing `share` of the champion's. It goes on through the champion's own stuns. Shaco's
+ * Hallucinate: 18 s and 60% (its text), back 0.5 s after the cast (wiki, 2026-12-31). Assumed: the enemy never attacks
+ * the copy, and it attacks at the pace of Shaco's own attacks.
+ */
+export const CLONES = {
+  Shaco: { R: { seconds: 18, share: 0.6, after: 0.5 } },
 };
 
 /**

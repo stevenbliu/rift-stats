@@ -739,7 +739,15 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Assumed: the first shot comes as the box goes off (not stated), and the enemy neither kills it nor walks out of its range,
   which favours Shaco. Live Master+ (8 pairs), RMS gap: 48.2 to 22.0; with Boxes set, 40.1 to 22.3 (he then wins 59-89% of
   fights vs 46-61% of games, two whole boxes being a lot, so the toggle stays off). Still low without it: Lee Sin 19% of
-  fights vs 61% of games, Jarvan IV 19 vs 49. Next suspect: his clone's attacks (60% of his damage) aren't counted.
+  fights vs 61% of games, Jarvan IV 19 vs 49. His clone is next.
+- Shaco's clone (2026-12-31, `CLONES` and `DELAYS` R in labels.js). Hallucinate's explosion, mini box and fear landed with
+  the cast; the text says the clone detonates when it dies, after 18 s at most, so they now come 18 s after the cast. Until
+  then the clone deals 60% of each of Shaco's attacks and their on-hits, from 0.5 s after the cast, through his own stuns.
+  Assumed: the enemy never attacks the clone (killing it would bring the explosion early), it keeps Shaco's attack pace, and
+  one shot of one mini box is counted (three appear; how long they fire isn't stated). Live Master+ (8 pairs), RMS gap: 22.0 to 26.2, as the free explosion
+  at the start had flattered him; with Boxes set 22.3 to 18.6. Kept because it is the ability's rule, not because it fits
+  better. Next suspects: Backstab (20-35 + 20% bonus AD on attacks from behind, 0 counted) and Deceive's guaranteed crit
+  from behind, both off since a duel has no facing, though he opens from stealth and fears turn the enemy away.
 - Rengar's Ferocity, Q ready (2026-12-04, a second Rengar condition, excludes Full Ferocity): Q, W and E cast 6 s
   before (Q's cooldown is 6-4 s), so Q is back at the start and his first Q, right after R's leap or the bush leap,
   is the empowered one; W and E stay on cooldown (E 10 s, W 16-10 s). Known answer: level 9 (Q5 W1 E2 R1), no attacks:

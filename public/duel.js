@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWARMS, SWINGS, TOGGLES, TRAPS } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWARMS, SWINGS, TOGGLES, TRAPS } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -271,7 +271,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: side.traps ?? TRAPS[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: side.traps ?? TRAPS[champ.id] ?? {}, clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** DRAGON with its bonus health read from the text at the ability's rank; null when that ability isn't learned (R down). */
@@ -539,6 +539,14 @@ function timeline(X, Y, data, seconds) {
       if (ts.length >= cc.nth) events.push({ t: ts[cc.nth - 1], kind: "cc", key: c.key, cast: false, ...cc });
     } else if (cc) events.push({ t: c.t + late, kind: "cc", key: c.key, cast: true, ...cc });
   }
+  // CLONES: a copy of the attacks that follow the cast, on its own clock.
+  for (const c of r.casts) {
+    const copy = c.recast ? null : X.clones?.[c.key];
+    if (!copy) continue;
+    const hits = r.hits.filter((h) => ["attack", "onhit"].includes(h.kind) && !h.slot && h.t > c.t + copy.after && h.t <= c.t + copy.seconds)
+      .map((h) => ({ after: h.t - c.t, amount: h.dealt * copy.share, type: h.type }));
+    events.push({ t: c.t, kind: "clone", key: "Clone", cast: true, hits });
+  }
   // SWARMS: each first-form cast stores a pet (up to count; all of them when it arrives full), each swap to the other form
   // summons the stored ones and each swap back ends them. Their attacks are worked out against the plain resists.
   if (X.swarm) {
@@ -656,6 +664,8 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     } else if (e.kind === "aura") {
       if (strike(n, t, e.amount, e.key, e.type)) break;
       for (let k = t + 1; k <= seconds + 1e-9; k++) dots.push({ t: k, n, amount: e.amount, key: e.key, type: e.type });
+    } else if (e.kind === "clone") {
+      for (const h of e.hits) dots.push({ t: t + h.after, n, amount: h.amount, key: e.key, type: h.type });
     } else if (e.kind === "swarm") {
       // Pets attack on their own clock: the owner's stuns don't hold them (dots), until a swap back (unswarm) ends them.
       for (let k = t + e.windup; k <= seconds + 1e-9; k += e.period) dots.push({ t: k, n, amount: e.amount * e.count, key: e.key, type: e.type, swarm: true });

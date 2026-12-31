@@ -38,7 +38,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Recast windows** (Lee's Q2 3 s, others; a reordered combo can recast late); done when a recast past its window is dropped, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
 - [ ] **Full Ferocity at 2 s makes Rengar worse than no toggle** (RMS 28.1 vs 19.0; Q ready 13.5); done when it is dropped or its `ago` justified in DUELS.md.
-- [ ] **Shaco's clone** (R: 18 s, 60% of his damage per attack, explodes into 3 mini boxes; only the explosion is counted; he wins 19% of fights vs Lee Sin and Jarvan IV vs 61% and 49% of games); done when its attacks count from the cast with a test.
+- [ ] **Shaco's attacks from behind** (Backstab and Deceive's crit count 0; he opens from stealth and his fears turn the enemy away; 13-14% of fights vs Lee Sin and Jarvan IV vs 61% and 49% of games); done when the attacks that surely come from behind count, with a test, or the rule is justified in DUELS.md.
 - [ ] **Why Kha'Zix beats Talon and Hecarim** (70% and 59% of fights vs 47-48% of games since Unseen Threat; 70/67% with evolved Q); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Kayn's forms only from the level he can transform** (now counted from level 2; measured gaps +28-46 at low levels); done when a condition can start at a level, with a test.
 - [ ] **Kayn's R bursts out on exit** (damage now lands on the cast; infest lasts up to 2.5 s, untargetable); done when a test times the hit.
