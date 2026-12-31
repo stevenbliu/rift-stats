@@ -445,6 +445,7 @@ export function plainTarget(t, hpPct = 100) {
  *     more (a fraction) damage per stack, up to max, each hit refreshing them for seconds (Hecarim Q; RAMPS in labels.js).
  *   resets: { W: ["Q"] } casting W makes Q ready again (Qiyana; RESETS in labels.js).
  *   dashes: ["E"] casting E (not a recast) is a dash, leap or blink: Sudden Impact is armed from then (DASHES in labels.js).
+ *   shells: SHELLS in labels.js: attacks before a reload (Graves).
  *   swings: ["Q"] casting Q resets the attack timer: the next attack can come right after it (Rengar; SWINGS in labels.js).
  *   timed entries with strong count only for an empowered cast (empower), with weak only for a plain one.
  *   needs: { E: { stacks: 4, from: { A: 1, W: 2 } } } the ability waits until the caster's attacks (A) and casts put that
@@ -772,7 +773,21 @@ export function simulate(s) {
     let more = 0;
     for (const h of Object.values(fast)) if (sim.t < h.until - 1e-9 && h.hits > 0) { more += h.as; h.hits--; }
     const ratio = build.champ?.stats?.asRatio ?? sim.me.as.base;
-    return 1 / Math.min(AS_CAP, sim.me.as.total + ratio * more);
+    const wait = 1 / Math.min(AS_CAP, sim.me.as.total + ratio * more), g = s.shells;
+    if (!g) return wait;
+    // An empty gun: the next attack waits for the reload too, which attack speed from items shortens less.
+    const left = (sim.state.shells ?? g.shells) - 1;
+    sim.state.shells = left > 0 ? left : g.shells;
+    if (left > 0) return wait;
+    const L = build.level - 1, grown = ((build.champ?.stats?.asL ?? 0) / 100) * L * (0.7025 + 0.0175 * L);
+    const reload = 1 / (g.rate + g.level * L + g.bonus * Math.min(1, Math.max(0, sim.me.as.bonus - grown + more) / 1.5));
+    sim.state.reloading = sim.t + Math.max(wait, reload);
+    return Math.max(wait, reload);
+  };
+  /** A cast that puts a shell back: mid-reload it is the only one, else one more. */
+  const load = (key) => {
+    const g = s.shells;
+    if (g?.load.includes(key)) { sim.state.shells = sim.t < (sim.state.reloading ?? -1) - 1e-9 ? 1 : Math.min(g.shells, (sim.state.shells ?? g.shells) + 1); sim.state.reloading = -1; }
   };
   /** Attack speed started by casts (timed): key -> { as, until, hits left }. */
   const fast = {};
@@ -1011,6 +1026,7 @@ export function simulate(s) {
       if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); form = 1 - form; }
       else if (ready) {
         sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
+        load(ready.key);
         if (s.swings?.includes(ready.key)) next = Math.min(next, sim.t);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) { sim.t = Math.max(sim.t, t + (spec.from ?? 0)); cast(ready.key, null, seconds, { spec, n: i + 1 }); }
         if (s.strikes?.includes(ready.key) && s.recasts?.[ready.key]?.length) next = sim.t + swing();
@@ -1067,6 +1083,7 @@ export function simulate(s) {
       if (c?.swap) seed.form = 1 - seed.form;
       const held = unheld.delete(a) && c?.held?.before ? { ...c.held, before: 0 } : c?.held;
       cast(key, held, seconds); gain(a);
+      load(a);
       if (s.swings?.includes(a)) seed.next = Math.min(seed.next, sim.t);
     }
     return seed;

@@ -188,9 +188,17 @@ export const SWINGS = {
   Chogath: ["E"], // "Vorpal Spikes resets Cho'Gath's basic attack timer" (wiki, 2026-12-31)
   Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
-  Graves: ["E"], // his attacks' reload isn't modeled, so only the timer (wiki, 2026-12-31)
+  Graves: ["E"], // (wiki, 2026-12-31)
   Briar: ["Q"], Skarner: ["Q"], // both "resets" the timer (wiki, 2026-12-31)
 };
+
+/**
+ * Duels only: attacks that empty a gun. shells: how many it holds; load: the casts that put one back (and stop a reload);
+ * rate: full reloads a second at level 1 without items, level: more each level, bonus: more at 150% bonus attack speed
+ * from items and runes. Graves (wiki, 2026-12-31): 2.08 s from empty, at best 0.651 reloads a second at level 1 and
+ * 0.891 at 18, both at 150%. "Precise formula is unknown": even steps between those are assumed.
+ */
+export const SHELLS = { Graves: { shells: 2, load: ["E"], rate: 1 / 2.08, level: (0.89119 - 0.65114) / 17, bonus: 0.65114 - 1 / 2.08 } };
 
 /**
  * Duels only: resists that build up in the fight, by the names of numbers in the text: armor and mr a stack, max stacks,

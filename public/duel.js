@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, grow, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { ALSO, BLOOD, BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, CUTS, DELAYS, DISTANCE, DRAGON, EMPOWER, ENDS, GAPS, GROWS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PLATES, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, RESTARTS, STRIKES, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
+import { ALSO, BLOOD, BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, CUTS, DELAYS, DISTANCE, DRAGON, EMPOWER, ENDS, GAPS, GROWS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PLATES, PROCS, SHELLS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, RESTARTS, STRIKES, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -293,7 +293,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { grows, revive, rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed, blood, plates, cuts, restarts: RESTARTS[champ.id], strikes: STRIKES[champ.id], stops: ENDS[champ.id], reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { grows, revive, rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed, blood, plates, cuts, shells: SHELLS[champ.id], restarts: RESTARTS[champ.id], strikes: STRIKES[champ.id], stops: ENDS[champ.id], reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** TRAPS with their pace worked out: one that attacks at a rate of its own (Kindred's Wolf) grows with level and attack speed. */
@@ -513,7 +513,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, charges: X.charges, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, zone: X.zone, misses: X.misses, shadows: X.shadows, refunds: X.refunds, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes, procs: X.procs, grows: X.grows, cuts: X.cuts, restarts: X.restarts, strikes: X.strikes, stops: X.stops,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, charges: X.charges, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, zone: X.zone, misses: X.misses, shadows: X.shadows, refunds: X.refunds, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes, procs: X.procs, grows: X.grows, cuts: X.cuts, shells: X.shells, restarts: X.restarts, strikes: X.strikes, stops: X.stops,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
@@ -861,10 +861,22 @@ export function orders(X) {
 /** How well side n did: its share of health left minus the other's (a dead side has none). */
 const margin = (r, n) => r.left[n] / r.max[n] - r.left[1 - n] / r.max[1 - n];
 
+/** The opening with its next attack moved between two casts in a row, one for each such pair. */
+export function weaves(X) {
+  const keys = X.combo?.split(" ") ?? [];
+  if (keys.length !== X.opening.length) return [];
+  return X.opening.flatMap((k, i) => {
+    const j = X.opening.indexOf("A", i + 1);
+    if (k === "A" || j < i + 2) return [];
+    const move = (list) => { const l = [...list]; l.splice(i + 1, 0, ...l.splice(j, 1)); return l; };
+    return [{ opening: move(X.opening), combo: move(keys).join(" ") }];
+  });
+}
+
 /**
  * Each side's best order against the other's written one, from an even start: A and B as they are, or copies playing
  * the order that leaves them most ahead. A tie keeps the written order. A copy carries `written` (the combo as
- * published) and its `combo` with the keys traded.
+ * published) and its `combo` with the keys traded and attacks moved forward (weaves).
  */
 export function bestOrders(A, B, data, { seconds = SECONDS } = {}) {
   const pick = (X, n) => {
@@ -873,6 +885,15 @@ export function bestOrders(A, B, data, { seconds = SECONDS } = {}) {
       const Z = swap ? { ...X, base: X.base ?? X, vs: undefined, opening, written: X.combo, combo: X.combo?.split(" ").map((k) => swap[k] ?? k).join(" ") ?? null } : X;
       const s = margin(n ? duel(A, Z, data, { seconds }) : duel(Z, B, data, { seconds }), n);
       if (s > score + 1e-9) [best, score] = [Z, s];
+    }
+    // Then an attack between two casts in a row, as long as it helps: crowd control cast back to back overlaps (Zac's E, Q).
+    for (let more = true; more;) {
+      more = false;
+      for (const w of weaves(best)) {
+        const Z = { ...best, base: X.base ?? X, vs: undefined, ...w, written: X.combo };
+        const s = margin(n ? duel(A, Z, data, { seconds }) : duel(Z, B, data, { seconds }), n);
+        if (s > score + 1e-9) { [best, score] = [Z, s]; more = true; break; }
+      }
     }
     return best;
   };

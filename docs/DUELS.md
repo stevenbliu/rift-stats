@@ -1287,11 +1287,26 @@ jungler first, per matchup once there are 30 or more. Until then, take work from
   them full. Assumed: one stack a cast, however often it hits (the wiki doesn't say for his R's ticks). Simplified:
   Wukong's stacks all go after 5 s without a hit, not one a second; his regeneration (up to 2.1% in 5 s) isn't counted.
 - **Graves' E** comes back 0.5 s sooner for each bullet that hits (`CUTS`): 2 s an attack up close, 3 s on a crit. It also
-  resets his attack timer. His two shells and reload are still not modeled.
+  resets his attack timer. For his shells, see the next section.
 - **Recast windows** (`until`, `from` in `RECASTS`): Lee's Q2 is dropped later than 3 s after Q1; Naafiri's Q2 comes 0.5 to 4 s after.
 - **Naafiri's recast isn't held until she is hurt**, on purpose: each side plays the best of its opening orders, judged by the
   health left at the end, so an order that wastes the heal at full health already loses to one that recasts later in the
   window. After the opening she is hurt anyway.
+
+## Graves' reload, attacks between casts (2026-12-31)
+
+- **`SHELLS`**: after Graves' second shot the next attack waits for the reload if that is longer than his attack timer. Wiki:
+  2.08 s from empty at level 1, at best 0.651 reloads a second at level 1 and 0.891 at 18, both at 150% bonus attack speed
+  from items and runes. Even steps between those points are assumed ("Precise formula is unknown"). E puts a shell
+  back: mid-reload that is one shot, then a full reload. Without attack speed items the reload is about as long as his attack
+  timer, so little changes; with Guinsoo's and Berserker's he ends fights with less health (margin 52 to 47 points).
+  The gap between his two shots has no number anywhere found (game file, wiki, search); it stays his normal attack timer, which
+  the wiki says "behaves normally". To be measured in the practice tool. Above 150% the reload gets slower again: not counted.
+- **Crowd control that overlaps** runs side by side: the longest one counts, they don't add up. That rule stays. What was wrong
+  was the order: attacks kept their places in the combo, so E then Q always overlapped. `bestOrders` now also tries the next
+  attack between two casts in a row (`weaves`), after picking the cast order, and keeps it only if it helps.
+  Trying every place for every attack would cost many times more fights; this costs about 6% more time.
+  Zac's "Slingshot from afar" now helps him (41.5% of fights vs 39.7% off; before 38.1 vs 38.6; six opponents, 9 levels).
 
 ## Cast times (2026-12-05)
 

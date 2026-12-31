@@ -915,6 +915,31 @@ describe("resists that build up (PLATES), bullets that cut E (CUTS), recast wind
   });
 });
 
+describe("Graves' two shells (SHELLS) and attacks between casts (weaves)", () => {
+  const side = (id: string, ranks: any, items: string[] = [], level = 1) => D.prepare({ champ: read(`champions/${id}`), level, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks } }, data);
+  const tough = (X: any) => ({ ...X, me: { ...X.me, hp: { ...X.me.hp, total: 100000 } } });
+  const shots = (X: any, opening: string[]) => [...new Set(D.duel({ ...tough(X), opening, casts: X.casts.map((c: any) => ({ ...c, combo: true })) }, tough(side("LeeSin", {})), data, { seconds: 9, head: 9 }).log.filter((e: any) => e.who === 0 && e.key === "A" && e.kind === "hit").map((e: any) => e.t))] as number[];
+
+  it("every second gap is the reload, which bonus attack speed shortens less; E mid-reload gives one shot, then a full reload", () => {
+    const X = side("Graves", { E: 1 }, ["3006"]), wait = 1 / X.me.as.total;
+    const reload = 1 / (1 / 2.08 + (0.65114 - 1 / 2.08) * X.me.as.bonus / 1.5);
+    expect(X.me.as.bonus).toBeGreaterThan(0);
+    expect(reload).toBeGreaterThan(wait);
+    const t = shots(X, ["A"]);
+    expect(t[1] - t[0]).toBeCloseTo(wait, 6);
+    expect(t[2] - t[1]).toBeCloseTo(reload, 6);
+    expect(t[3] - t[2]).toBeCloseTo(wait, 6);
+    const e = shots(X, ["A", "A", "E", "A"]);
+    expect(e[2] - e[1]).toBeLessThan(wait);
+    expect(e[3] - e[2]).toBeCloseTo(reload, 6);
+  });
+
+  it("weaves moves the next attack between two casts in a row", () => {
+    const o = D.weaves({ opening: ["E", "Q", "A", "A", "W", "A"], combo: "E Q EAA AA W AA" });
+    expect(o).toEqual([{ opening: ["E", "A", "Q", "A", "W", "A"], combo: "E EAA Q AA W AA" }]);
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
