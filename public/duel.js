@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, grow, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { ALSO, BLOOD, BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, CUTS, DELAYS, DISTANCE, DRAGON, EMPOWER, ENDS, GAPS, GROWS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PLATES, PROCS, SHELLS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, RESTARTS, STRIKES, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
+import { ALSO, BLOOD, BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, CUTS, DELAYS, DISTANCE, DRAGON, EMPOWER, ENDS, GAPS, GROWS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PLATES, PROCS, REBURROWS, SHELLS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, RESTARTS, STRIKES, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -48,6 +48,7 @@ export function ccOf(ability, rank, x, without = []) {
     // Only on monsters or minions: the sentence so far names them and not champions or enemies.
     const sentence = strip(ability.text.slice(0, m.index).replace(/<(br|li)\s*\/?>/gi, ". ")).split(/[.!?](?:\s+|(?=[A-Z]))/).at(-1);
     if (/\b(monsters?|minions?)\b/i.test(sentence) && !/\b(champions?|enem(y|ies))\b/i.test(sentence)) continue;
+    if (/^\s*(?:nearby |all |enemy )*(?:minions|(?:jungle )?monsters)\b/i.test(strip(ability.text.slice(m.index + m[0].length)))) continue; // "Fearing nearby minions"
     // Only on the others around the target ("Other nearby enemies are Knocked Back": Viego R): none in a 1v1.
     if (/^\s*other\b/i.test(sentence)) continue;
     const said = lasting(ability, m.index + m[0].length, rank, x);
@@ -280,7 +281,7 @@ export function prepare(side, data) {
   // brings them in ready (unlocked: ["P"]).
   const cooling = side.cooling ?? Object.fromEntries(Object.entries(parts).flatMap(([k, ps]) => {
     const c = ps.find((p) => p.cool && p.times)?.cool;
-    return c && !conditions.some((x) => x.unlocked?.includes(k)) ? [[k, c.every]] : [];
+    return c && !conditions.some((x) => x.unlocked?.includes(k)) ? [[k, evaluate(c.every, { level, me, target: {}, melee: me.melee, rank: 1 })]] : [];
   }));
   // Attacks counted before the fight toward every-nth parts (primed: { P: 3 }): Master Yi's Double Strike stacks from a camp.
   const primed = side.primed ?? Object.fromEntries(conditions.flatMap((c) => Object.entries(c.primed ?? {})).flatMap(([k, n]) =>
@@ -292,8 +293,16 @@ export function prepare(side, data) {
   const read = (key) => { const v = spec && abilities.find((a) => a.key === spec.by)?.nums[key]; return v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0; };
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
+  // Going under again mid-fight (REBURROWS): casts a side may add (bestOrders).
+  const dig = REBURROWS[champ.id], digs = dig && abilities.find((a) => a.key === dig.key);
+  const of = (a, key) => { const v = a?.nums[key]; return v ? evaluate(v.e, { level, me, target: {}, melee: me.melee, rank: a.slot === "P" ? 1 : ranks[a.key] }) : 0; };
+  const passive = abilities.find((a) => a.slot === "P");
+  const again = digs && ranks[dig.key] > 0 ? [
+    { key: dig.key, cd: of(digs, dig.cd), fixed: true, held: { before: dig.under }, first: Object.keys(dig.first), heal: of(passive, dig.heal), over: of(passive, dig.over) },
+    ...Object.entries(dig.first).filter(([k]) => ranks[k] > 0).map(([key, cd]) => ({ key, cd, combo: true })),
+  ] : null;
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { grows, revive, rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed, blood, plates, cuts, shells: SHELLS[champ.id], restarts: RESTARTS[champ.id], strikes: STRIKES[champ.id], stops: ENDS[champ.id], reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { again, grows, revive, rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed, blood, plates, cuts, shells: SHELLS[champ.id], restarts: RESTARTS[champ.id], strikes: STRIKES[champ.id], stops: ENDS[champ.id], reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** TRAPS with their pace worked out: one that attacks at a rate of its own (Kindred's Wolf) grows with level and attack speed. */
@@ -483,7 +492,8 @@ export const CONDITIONS = {
   MonkeyKing: [{ key: "stone", label: "Stone Skin stacked", tip: "Comes straight from a camp with 5 Stone Skin stacks (5 s each, refreshed by every hit he or his clone lands, so kept up as he fights): his passive's bonus armor is 6 times as much (4.5-10 by level, x6); off, only the base amount", buffs: { P0: 6 } }], // P0 counts the base (1) and the 5 stacks
   Jayce: [{ key: "gate", label: "Shock Blast gated", tip: "Fires every Shock Blast through Acceleration Gate (placed as he swaps, its cast and cooldown not counted): 1.4x damage (227 instead of 162 at rank 3); off, plain Shock Blasts", need: "E", parts: { Q2: { 0: { times: 0 }, 1: { times: 1 } } } }],
   Aatrox: [{ key: "pull", need: "W", label: "Chains pull", tip: "The target stays in Infernal Chains' area for 1.5 s: it is hit a second time for the same damage; off, it walks out", traps: { W: { every: 1.5, shots: 2 } } },
-    { key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } } } }],
+    { key: "edges", label: "Q edges hit", tip: "Lands each Darkin Blade with its edge (the sweet spot): 1.75x damage and a short knock-up on every Q; off, they hit with the handle side, for plain damage and no knock-up", need: "Q", parts: { Q: { 0: { times: 0 }, 1: { times: 1 } }, P: { 0: { cool: { every: "pcooldown", less: 2, cast: 2, by: { Q: 4 } } } } } },
+    { key: "stance", label: "Stance ready", tip: "Deathbringer Stance ready as the fight starts: his first attack deals 4-10% of the target's max health more and heals him for it; off, he used it on the camp just before (22-10 s, 2 s less for each hit)", unlocked: ["P"] }],
   Ambessa: [{ key: "middle", label: "Sweep middle", tip: "The target stands inside each Cunning Sweep, not at its edge (the outer strip): the sweep deals the text's 50%; off, it lands the edge for full damage, 40-120 + 60% bonus AD + 4-6% max health. Sundering Slam hits the first enemy in full either way", need: "Q", parts: { Q: { 0: { ratio: "calc_damage_1_min_ratio" } } } }],
   Elise: [{ key: "spiderlings", label: "Spiderlings stored", tip: "Comes from a camp with all the Spiderlings her R rank holds (2, 3 at 6, 4 at 11, 5 at 16), stored by her human abilities on the monsters: her first swap to Spider Form summons them all; off, one per Q, W and E she lands on the target first (her combo's three fill up to 3)", swarm: true }],
   Chogath: [{ key: "rupture", label: "Rupture from range", tip: "Opens with Rupture from out of reach (950 range): cast 1.13 s before (0.5 s cast, 0.63 s until the ground erupts), it hits and knocks up for 1 s as the fight starts, and his combo goes on without it; off, he casts it up close and it erupts 1.13 s later", need: "Q", thrown: ["Q"], ago: 1.127 },
@@ -538,7 +548,7 @@ function timeline(X, Y, data, seconds) {
     if (h.kind === "ability" && X.deathMarks?.[h.action]) continue; // lands as the mark ends
     const t = h.t + hitLate(h);
     events.push({ t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.kind === "ability" && X.traps?.[h.action] && { trap: X.traps[h.action], current: h.current }), ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
-    const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + me.healsReceived.total);
+    const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + (h.heals ?? me.healsReceived.total));
     if (vamp > 0) events.push({ t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
   for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.missing && { missing: h.missing }) });
@@ -894,6 +904,11 @@ export function bestOrders(A, B, data, { seconds = SECONDS } = {}) {
         const s = margin(n ? duel(A, Z, data, { seconds }) : duel(Z, B, data, { seconds }), n);
         if (s > score + 1e-9) { [best, score] = [Z, s]; more = true; break; }
       }
+    }
+    if (best.again) { // going under again mid-fight, if it helps; her opening's own Un-burrow isn't held
+      const Z = { ...best, base: X.base ?? X, vs: undefined, casts: [...best.casts, ...best.again], channeled: [...(best.channeled ?? []), best.again[0].key] };
+      const s = margin(n ? duel(A, Z, data, { seconds }) : duel(Z, B, data, { seconds }), n);
+      if (s > score + 1e-9) [best, score] = [Z, s];
     }
     return best;
   };

@@ -1308,6 +1308,24 @@ jungler first, per matchup once there are 30 or more. Until then, take work from
   Trying every place for every attack would cost many times more fights; this costs about 6% more time.
   Zac's "Slingshot from afar" now helps him (41.5% of fights vs 39.7% off; before 38.1 vs 38.6; six opponents, 9 levels).
 
+## Aatrox heals, Rek'Sai goes under again (2026-12-31)
+
+Aatrox, from his texts and the wiki:
+- **World Ender stunned the enemy for 2.5 s**: its text fears "nearby minions" only. The reader of crowd control now skips a
+  word followed by minions or monsters. Sejuani's W ("Knocking Back minions and jungle monsters") had the same mistake.
+- **He didn't heal at all.** Now: E's passive heals 16% + 1.3% per 100 bonus health of his damage, Deathbringer Stance heals
+  all it deals, World Ender gives 20-40% attack damage and 50-100% stronger healing for its 10 s, from the cast.
+- **Deathbringer Stance** comes back after 22-10 s, 2 s sooner for each attack or ability that lands (4 s for a Q edge, with
+  "Q edges hit"). It starts just used, like Umbra Blades; the new toggle "Stance ready" has it up. Assumed: the
+  empowered attack doesn't shorten its own cooldown (the wiki doesn't say). W's second hit isn't counted.
+- E resets his attack timer (wiki).
+- Six common opponents, 9 levels: 49.7% to 87.3% of fights. Large, and mostly the healing. Nothing real confirms it.
+
+Rek'Sai (**`REBURROWS`**): she may go under again once the target can be knocked up again (10-6 s). 1 s without attacks (Un-burrow
+can be cast 1 s after Burrow, wiki), Prey Seeker on the way if ready (10 s, wiki), Fury draining into health at the text's rate (a third
+in that second), then Un-burrow's damage and 1 s knock-up. `bestOrders` adds it only when it leaves her better off. 39.9% to
+51.1% of fights. Not counted: 0.15 s without attacks after surfacing.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

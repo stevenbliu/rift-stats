@@ -940,6 +940,45 @@ describe("Graves' two shells (SHELLS) and attacks between casts (weaves)", () =>
   });
 });
 
+describe("Aatrox's healing and Deathbringer Stance, Rek'Sai going under again (REBURROWS)", () => {
+  const side = (id: string, level: number, ranks: any, conditions: string[] = []) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks }, conditions }, data);
+  const tough = (X: any) => ({ ...X, me: { ...X.me, hp: { ...X.me.hp, total: 100000 } } });
+  const events = (X: any, Y: any, _: any, seconds: number) => { D.duel(X, Y, data, { seconds }); return X.vs.get(Y).events; }; // before health caps the healing
+  const log = (X: any, seconds: number) => D.duel(X, tough(side("LeeSin", 1, {})), data, { seconds, head: seconds }).log.filter((e: any) => e.who === 0);
+
+  it("World Ender fears no champion; E heals 16% of damage, 1.5x with R rank 1", () => {
+    const X = side("Aatrox", 6, { E: 1, R: 1 });
+    expect(log(X, 5).filter((e: any) => e.kind === "cc")).toEqual([]);
+    const heals = events(X, side("LeeSin", 1, {}), data, 14).filter((e: any) => e.kind === "heal" && e.key === "vamp");
+    const hits = events(X, side("LeeSin", 1, {}), data, 14).filter((e: any) => e.kind === "hit");
+    const on = (t: number) => hits.find((h: any) => Math.abs(h.t - t) < 1e-9).amount;
+    const during = heals.find((e: any) => e.t > 1 && e.t < 9), after = heals.find((e: any) => e.t > 11);
+    expect(during.amount / on(during.t)).toBeCloseTo(0.16 * 1.5, 6);
+    expect(after.amount / on(after.t)).toBeCloseTo(0.16, 6);
+  });
+
+  it("the stance is ready with its toggle, else 22 s away, 2 s less for each attack, and heals what it deals", () => {
+    const stance = (c: string[]) => { const l = events(side("Aatrox", 1, { W: 1 }, c), side("LeeSin", 1, {}), data, 25).filter((e: any) => e.kind === "hit" && e.type === "magic"); return l.map((e: any) => e.t); };
+    const X = side("Aatrox", 1, {}), at = 1 / X.me.as.total;
+    const ts = (c: string[]) => events(side("Aatrox", 1, {}, c), side("LeeSin", 1, {}), data, 25).filter((e: any) => e.kind === "hit" && e.type === "magic").map((e: any) => e.t);
+    expect(ts(["stance"])[0]).toBe(0);
+    // Attack n (from 0) comes at n x at with n x 2 s off: the first with n x (at + 2) >= 22.
+    expect(ts([])[0]).toBeCloseTo(Math.ceil(22 / (at + 2)) * at, 6);
+    expect(stance([]).length).toBeGreaterThan(0);
+  });
+
+  it("Rek'Sai surfaces again 10 s after the first Un-burrow at rank 1, 1 s under each time; only bestOrders adds it", () => {
+    const X = side("RekSai", 3, { Q: 1, W: 1, E: 1 });
+    expect(X.again.map((c: any) => [c.key, c.cd])).toEqual([["W2", 10], ["Q2", 10]]);
+    const ups = (Z: any) => log(tough(Z), 16).filter((e: any) => e.kind === "cc" && e.key === "W2").map((e: any) => e.t);
+    expect(ups(X)).toHaveLength(1);
+    const two = ups({ ...X, casts: [...X.casts, ...X.again], channeled: ["W2"] });
+    expect(two).toHaveLength(2);
+    expect(two[1] - two[0]).toBeGreaterThanOrEqual(11 - 1e-6);
+    expect(two[1] - two[0]).toBeLessThan(12);
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);

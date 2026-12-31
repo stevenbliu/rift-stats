@@ -153,9 +153,17 @@ export const TOGGLES = { Karthus: ["E"] };
 /**
  * Duels only: junglers who arrive burrowed (Rek'Sai). In the opening, up to and including the first W, Q and W are these
  * keys: the burrowed forms (Prey Seeker's magic damage, Un-burrow's damage and knock-up); after it, the unburrowed ones.
- * Burrowing again mid-fight isn't modeled: the plain W (Burrow: no damage, no attacks) is never cast.
+ * Burrowing again mid-fight is REBURROWS; the plain W (Burrow: no damage, no attacks) is never cast by itself.
  */
 export const BURROWED = { RekSai: { Q: "Q2", W: "W2" } };
+
+/**
+ * Duels only: going under again mid-fight, when that leaves her better off (bestOrders). key: the cast that surfaces; cd: the
+ * number for how long the target can't be knocked up again; under: seconds she stays down (Un-burrow can be cast 1 s after
+ * Burrow: wiki, 2026-12-31), without attacks; first: casts on the way, with their own cooldown (Prey Seeker 10 s: wiki);
+ * heal, over: her Fury drains over that many seconds, healing up to that number at full.
+ */
+export const REBURROWS = { RekSai: { key: "W2", cd: "spell.reksaiw:knockupimmunity", under: 1, first: { Q2: 10 }, heal: "healamount", over: "healduration" } };
 
 /**
  * Duels only: casts that build stacks until the next one is empowered (engine `empower`). max: the stacks, or the name
@@ -185,6 +193,7 @@ export const RESETS = {
 
 /** Duels only: casts that reset the attack timer, so an attack can follow right away. Rengar's Q ("next 2 Attacks"). */
 export const SWINGS = {
+  Aatrox: ["E"], // "Umbral Dash resets Aatrox's basic attack timer" (wiki, 2026-12-31)
   Chogath: ["E"], // "Vorpal Spikes resets Cho'Gath's basic attack timer" (wiki, 2026-12-31)
   Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
@@ -510,7 +519,8 @@ const shredFlat = (armor, mr, o) => ({ take: { armorFlat: armor, ...(mr && { mrF
  * unless it's set by hand to count from the start.
  */
 export const BUFFS = {
-  Aatrox: { R: [{ give: { ad: "rtotaladamp*100" }, of: 1 }] },
+  // Aatrox: E's healing from damage always; World Ender's attack damage and stronger healing for its 10 s.
+  Aatrox: { E: [pas({ give: { omnivamp: "totalevamp" } })], R: [{ give: { ad: "rtotaladamp*100" }, of: 1, cast: "rduration" }, { give: { healsReceived: "rhealingamp*100" }, cast: "rduration" }] },
   Ambessa: { P: [as("calc_attack_speed")] },
   Ashe: { Q: [as("bonusas")] },
   Belveth: { P: [as("sheenspeedperstack", { cast: "sheenduration", by: ["Q", "W", "E", "R"] }), as("attackspeedperstack", { max: 200 })], R: [{ give: { hp: "maxhealthondevour", asMult: "totalasmod*100" } }] }, // P0: 3 s after any cast; P1: Lavender stacks, one per count; R0: true form after eating a Void Coral (off unless set)
@@ -600,7 +610,8 @@ export const BUFFS = {
 };
 
 export const LABELS = {
-  Aatrox: { P: { 0: once } },
+  // Deathbringer Stance: heals for all it deals; every other attack or ability that lands takes 2 s off its cooldown (the text).
+  Aatrox: { P: { 0: { on: "attack", times: 1, drain: 1, cool: { every: "pcooldown", less: 2, cast: 2 } } } },
   Ahri: { R: { 0: { times: 1 } }, W: { 1: { times: 2 } } },
   Akali: { P: { 0: next() }, E: { 1: { times: 1 } } },
   Akshan: { P: { 0: everyAttack, 1: nth(3) } },
@@ -706,7 +717,6 @@ export const LABELS = {
  * effect is modeled; add one when a gap is found. Fights for every side also leave out range, roots, slows and walking.
  */
 export const GAPS = {
-  Aatrox: [["R", "bonus AD over its duration"]],
   Ambessa: [["P", "buff after each ability"]],
   Diana: [["P", "attack speed after spells"]],
   Elise: [["P", "spider form healing"]],

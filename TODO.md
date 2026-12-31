@@ -13,9 +13,8 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Ekko walks into his sphere at the best moment** (now at once: the shield runs out during its own stun, so Sphere placed reads worse); done when a test shows the detonation timed or the rule justified in DUELS.md.
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
-- [ ] **Rek'Sai burrows again mid-fight** (now surfaces once; Burrow 4 s cooldown, knock-up once per 10-6 s); done when a second Un-burrow is timed with a test.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
-- [ ] **Aatrox's Deathbringer Stance cooldown cut by hits** (2 s per hit, 4 s per Q edge; now 22-10 s untouched); done when timed with a test.
+- [ ] **Healing missing from other junglers** (Aatrox had none until 2026-12-31: check every jungler's texts for heals, omnivamp and healing boosts that never show in a fight's log); done when each found is modeled with a test or listed in GAPS.
 - [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
 - [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.

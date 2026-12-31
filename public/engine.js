@@ -255,7 +255,8 @@ export function partsOf(ability, labels = {}) {
   return parts.map((p, i) => {
     const { count, grow, cool, ratio, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
     // cool: { every, less } from the ability's numbers (plain ones only): its own cooldown, and the seconds each other attack takes off.
-    if (cool) l.cool = { every: ability.nums[cool.every]?.e ?? 0, less: ability.nums[cool.less]?.e ?? 0 };
+    // A number stands for itself; cast: seconds an ability hit takes off, by: { Q: 4 } for one ability instead.
+    if (cool) l.cool = { ...cool, every: ability.nums[cool.every]?.e ?? 0, less: typeof cool.less === "number" ? cool.less : ability.nums[cool.less]?.e ?? 0 };
     let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
     if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
     const r = ratio && ability.nums[ratio]?.e;
@@ -378,7 +379,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const give = {}, take = {};
       for (const [k, token] of Object.entries(b.give ?? {})) {
         const v = value(token) - less;
-        give[k] = k === "as" || k === "asMult" || k === "armorPen" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
+        give[k] = ["as", "asMult", "armorPen", "omnivamp", "healsReceived"].includes(k) ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
       }
       for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
@@ -538,6 +539,7 @@ export function simulate(s) {
       for (const a of s.amps ?? []) amp *= 1 + a;
       hit.amp = amp;
       hit.dealt = raw * amp * mitigation(sim.resist(type));
+      if (sim.me.healsReceived.total) hit.heals = sim.me.healsReceived.total; // for life steal and omnivamp in duels
       sim.hits.push(hit);
       sim.target.currentHp = Math.max(s.endless ? 1 : 0, sim.target.currentHp - hit.dealt);
       sim.target.missingHp = sim.target.hp.total - sim.target.currentHp;
@@ -576,7 +578,7 @@ export function simulate(s) {
       const key = `cool${slot}`;
       if (charged.has(key)) return charged.get(key);
       const ok = sim.t >= (cools.get(slot) ?? 0) - 1e-9;
-      if (ok) cools.set(slot, sim.t + p.cool.every);
+      if (ok) cools.set(slot, sim.t + evaluate(p.cool.every, sim.x(1)));
       charged.set(key, ok);
       return ok;
     }
@@ -872,6 +874,10 @@ export function simulate(s) {
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first) abilityOnHits(slot);
     if (!first) procs(slot);
+    if (!first) for (const [k, parts] of Object.entries(s.parts ?? {})) {
+      const c = parts.find((q) => q.cool?.cast && q.times)?.cool;
+      if (c && cools.has(k)) cools.set(k, cools.get(k) - (c.by?.[slot] ?? c.cast));
+    }
     if (!first) pump(slot);
     const ramp = s.ramps?.[slot];
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
@@ -1025,7 +1031,19 @@ export function simulate(s) {
       const other = !ready && swap && at(swap) <= t + 1e-9 && later.some((c) => !mine(c) && at(c) <= t + 1e-9);
       if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); form = 1 - form; }
       else if (ready) {
-        sim.action = ready.key; spend(ready, last, t); cast(ready.key, ready.held, seconds); gain(ready.key);
+        sim.action = ready.key; spend(ready, last, t);
+        let held = ready.held;
+        if (ready.first) { // goes under (REBURROWS): Fury drains into health, then what she casts down there
+          const e = s.empower, n = sim.state.empower ?? e?.start ?? 0, part = Math.min(1, held.before / ready.over);
+          if (e && n > 0) { sim.heal(ready.heal * (n / e.max) * part, "P"); sim.state.empower = n * (1 - part); }
+          for (const k of ready.first) {
+            const c = casts.find((x) => x.key === k);
+            if (c && at(c) <= t + 1e-9) { sim.action = k; spend(c, last, t); cast(k, null, seconds); gain(k); }
+          }
+          sim.action = ready.key;
+          held = { ...held, before: Math.max(0, held.before - (sim.t - t)) };
+        }
+        cast(ready.key, held, seconds); gain(ready.key);
         load(ready.key);
         if (s.swings?.includes(ready.key)) next = Math.min(next, sim.t);
         for (const [i, spec] of (s.recasts?.[ready.key] ?? []).entries()) if (sim.died === undefined && sim.t < seconds - 1e-9) { sim.t = Math.max(sim.t, t + (spec.from ?? 0)); cast(ready.key, null, seconds, { spec, n: i + 1 }); }

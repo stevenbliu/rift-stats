@@ -157,3 +157,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: checked all 330 usual jungle matchups: games won can't grade the duels (no link); real 1v1 kills proposed instead, and the page's note corrected.
 - 2026-12-31: InvadeOrNot: Wukong's and Graves' armor stacks build up in the fight, Graves' E comes back sooner with each bullet, late recasts are dropped.
 - 2026-12-31: InvadeOrNot: Graves reloads after two shots; both sides try an attack between two casts, so Zac's far Slingshot no longer reads worse.
+- 2026-12-31: InvadeOrNot: Aatrox heals, his R no longer stuns champions and his passive's cooldown shortens with hits; Rek'Sai can go under again mid-fight.

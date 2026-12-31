@@ -756,9 +756,11 @@ describe("calculator", () => {
 
   it("turns the champion's own ability buffs on and off, and keeps them in the address", async () => {
     const page = await open("#/calculator?c=Aatrox&l=11");
-    const tick = (on: boolean) => { const el = $(page, '[data-buff="R0"]'); el.checked = on; el.fire("change"); ok(page); };
+    const tick = (on: boolean) => { set(page, '[data-buff="R0"]', on ? "1" : "0"); ok(page); }; // from the start, or off
+    tick(false);
     const before = total(page);
     expect(text(page)).toContain("Aatrox's ability effects");
+    expect(text(page)).toMatch(/E Umbral Dash \+[\d.]+% omnivamp/);
     tick(true);
     const more = total(page);
     expect(more).toBeGreaterThan(before);
