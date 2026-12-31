@@ -593,6 +593,7 @@ function timeline(X, Y, data, seconds) {
   let firsts = null; // keys whose first cast has gone (charged)
   for (const c of r.casts) {
     const g = X.guards[c.key];
+    if (c.chan) events.push({ t: c.t, kind: "channel", key: c.key, cast: true, chan: c.chan });
     if (!c.recast && X.plates?.some((p) => p.key === c.key && p.cast)) events.push({ t: c.t, kind: "plate", key: c.key, cast: true });
     if (X.blood && !c.recast && spell(c.key)) events.push({ t: c.t, kind: "cost", key: c.key, cast: true, share: X.blood.cost });
     if (!c.recast) for (const k of X.stops?.[c.key] ?? []) if (X.guards[k]) events.push({ t: c.t, kind: "unguard", key: k, cast: true });
@@ -615,7 +616,7 @@ function timeline(X, Y, data, seconds) {
       const until = r.casts.find((d) => d.key === c.key && !d.recast && d.t > c.t)?.t ?? Infinity;
       const ts = [...new Set(events.filter((e) => e.kind === "hit" && e.slot === c.key && e.t >= c.t && e.t < until).map((e) => e.t))];
       if (ts.length >= cc.nth) events.push({ t: ts[cc.nth - 1], kind: "cc", key: c.key, cast: false, ...cc });
-    } else if (cc) events.push({ t: c.t + late + (c.wait ?? 0), kind: "cc", key: c.key, cast: true, ...cc });
+    } else if (cc) events.push({ t: c.t + late + (c.wait ?? 0), kind: "cc", key: c.key, cast: true, ...cc, ...(c.chan && { chan: c.chan }) });
   }
   for (const c of r.casts) {
     const m = c.recast ? null : X.deathMarks?.[c.key];
@@ -673,7 +674,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const events = timeline(X, n ? A : B, data, seconds);
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
-      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, top: X.me.hp.total, dead: null, plates: (X.plates ?? []).map((p) => ({ ...p, n: 0, until: -1, last: "" })), full: -1, safe: -1, wounds: -1, marks: [], // DEATH_MARKS running: { from, until, dealt }
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, chan: null, chanEnd: 0, locks: {}, hp: X.me.hp.total, top: X.me.hp.total, dead: null, plates: (X.plates ?? []).map((p) => ({ ...p, n: 0, until: -1, last: "" })), full: -1, safe: -1, wounds: -1, marks: [], // DEATH_MARKS running: { from, until, dealt }
       taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
@@ -687,17 +688,29 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   sides.forEach((s, n) => { if (s.shields.length) log.push({ t: 0, who: n, kind: "shield", key: "Mosstomper", amount: s.X.pet.shield }); });
   sides.forEach((s, n) => { for (const g of s.guards) log.push({ t: 0, who: n, kind: "guard", key: g.key, amount: g.armor || g.mr, until: Infinity }); });
   /**
-   * Crowd control on side s at t ends the channel it is in (breaks in HELD): the rest never lands, what follows comes sooner,
-   * and it has no cooldown back: one planned before the full cooldown is left out (drop).
+   * Crowd control on side n at t ends the channel it is in (breaks in HELD): the rest never lands (or goes off at once, weaker
+   * by the time cut short: share), its guard ends, what follows comes sooner, and it has its full cooldown (locks).
    */
-  const drop = (s, c) => { for (const q of s.queues) q.events = q.events.filter((e, i) => i < q.i || e.chan !== c); };
-  const stop = (s, t) => {
-    const c = s.chan, rest = c ? c.end + s.offset - t : 0;
+  const stop = (n, t) => {
+    const s = sides[n], c = s.chan, rest = c ? s.chanEnd - t : 0;
     s.chan = null;
     if (!(rest > 1e-9)) return;
-    drop(s, c);
-    s.lock = c.ready + s.offset;
+    const length = c.end - c.start;
+    for (const q of s.queues) q.events = q.events.filter((e, i) => {
+      if (i < q.i || e.chan !== c) return true;
+      if (c.share && e.kind === "hit") dots.push({ t, n, amount: e.amount * (1 - rest / length), key: e.key, type: e.type });
+      return false;
+    });
+    for (const g of s.guards) if (g.key === c.key && g.until > t) { g.until = t; log.push({ t, who: n, kind: "unguard", key: g.key }); }
+    s.locks[c.key] = s.chanEnd - length + (c.ready - c.start);
     s.offset -= rest;
+    log.push({ t, who: n, kind: "broken", key: c.key });
+  };
+  /** The channel c planned at t can't start for another wait seconds: it moves there, and what was planned in between comes first. */
+  const postpone = (s, c, wait) => {
+    const length = c.end - c.start, later = { ...c, start: c.start + wait, end: c.end + wait, ready: c.ready + wait };
+    const move = (e) => (e.chan === c ? { ...e, t: e.t + wait, chan: later } : e.t >= c.end - 1e-9 && e.t < c.end + wait - 1e-9 ? { ...e, t: e.t - length } : e);
+    for (const q of s.queues) q.events = [...q.events.slice(0, q.i), ...q.events.slice(q.i).map(move).sort((a, b) => a.t - b.t || a.i - b.i)];
   };
   // Damage over time already on the target: it ticks whatever its dealer does next.
   const dots = [];
@@ -772,7 +785,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       if (strike(dot.n, dot.t, dot.amount * (dot.had ? sides[1 - dot.n].hp / dot.had : 1) + (dot.mark ? dot.mark.dealt * dot.mark.share : 0), dot.key, dot.type ?? "true")) break;
       if (dot.cc) { // a summon's own stun (Daisy's shockwave)
         const held = sides[1 - dot.n], length = dot.cc * (1 - Math.min(1, held.X.me.tenacity.total));
-        if (length > 0) stop(held, dot.t);
+        if (length > 0) stop(1 - dot.n, dot.t);
         held.free = Math.max(held.free, dot.t + length);
         log.push({ t: dot.t, who: dot.n, kind: "cc", key: dot.key, amount: length });
       }
@@ -785,8 +798,10 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     q.held += t - stopped;
     const e = q.events[q.i++];
     if (e.chan && e.chan !== me.chan) {
-      if (t < (me.lock ?? 0) - 1e-9) { drop(me, e.chan); me.offset -= e.chan.end - e.chan.start; continue; }
+      const wait = (me.locks[e.chan.key] ?? 0) - t;
+      if (wait > 1e-9) { q.i--; postpone(me, e.chan, wait); continue; }
       me.chan = e.chan;
+      me.chanEnd = t + e.chan.end - e.t;
     }
     if (e.kind === "hit") {
       const had = foe.hp; // bites for a share of current health shrink with it
@@ -849,7 +864,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       log.push({ t, who: n, kind: "hide", key: e.key, amount: e.seconds });
     } else if (e.kind === "cc") {
       const seconds = e.seconds * (e.moved ? 1 : 1 - Math.min(1, foe.X.me.tenacity.total));
-      if (seconds > 0) stop(foe, t);
+      if (seconds > 0) stop(1 - n, t);
       if (e.silence) foe.mute = Math.max(foe.mute, t + seconds); else foe.free = Math.max(foe.free, t + seconds);
       log.push({ t, who: n, kind: "cc", key: e.key, amount: seconds, word: e.word, silence: e.silence });
     }
@@ -873,7 +888,8 @@ function permutations(list) {
 /**
  * Every order of a side's opening: the abilities trade places, so each spot the written combo casts its first, second,
  * ... ability gets each other one in turn (recasts follow the ability, attacks keep their places). The written order
- * comes first. Form swappers keep theirs: their R changes what Q, W and E mean.
+ * comes first. Form swappers keep theirs: their R changes what Q, W and E mean. An ultimate cast once never takes the
+ * places of an ability the combo repeats (Karthus' three Qs): the rest would be wasted.
  */
 export function orders(X) {
   // A fight that opens with a leap from R (Rengar's camouflage, DASHES start) keeps R first: it is the leap.
@@ -883,7 +899,9 @@ export function orders(X) {
   const under = Object.values(BURROWED[X.id] ?? {});
   const keys = [...new Set(X.opening.filter((k) => k !== "A" && k !== lead && !under.includes(k)))];
   if (FORMS.has(X.id) || keys.length < 2) return [{ opening: X.opening, swap: null }];
-  return permutations(keys).map((p) => {
+  const times = (k) => X.opening.filter((o) => o === k).length;
+  const once = !basicR(X.champ) && !X.recasts?.R?.length && !(X.casts?.find((c) => c.key === "R")?.charges > 1);
+  return permutations(keys).filter((p) => !once || keys.every((k, i) => p[i] !== "R" || times(k) <= times("R"))).map((p) => {
     const swap = Object.fromEntries(keys.map((k, i) => [k, p[i]]));
     return { opening: X.opening.map((k) => swap[k] ?? k), swap: p.every((k, i) => k === keys[i]) ? null : swap };
   });

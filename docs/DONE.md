@@ -159,3 +159,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Graves reloads after two shots; both sides try an attack between two casts, so Zac's far Slingshot no longer reads worse.
 - 2026-12-31: InvadeOrNot: Aatrox heals, his R no longer stuns champions and his passive's cooldown shortens with hits; Rek'Sai can go under again mid-fight.
 - 2026-12-31: InvadeOrNot: healing added for Fiddlesticks, Ambessa, Elise, Udyr and Lee Sin after checking every jungler; stuns end Fiddlesticks' W.
+- 2026-12-31: InvadeOrNot: stuns end Karthus' R, Fiddlesticks' R, Bel'Veth's E and set off Nunu's R early; suggested combos no longer repeat an ultimate.

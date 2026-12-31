@@ -979,6 +979,43 @@ describe("Aatrox's healing and Deathbringer Stance, Rek'Sai going under again (R
   });
 });
 
+describe("the order search and ultimates", () => {
+  it("Karthus' one R never takes the places of his three Qs", () => {
+    const X = D.prepare({ champ: read("champions/Karthus"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
+    const all = D.orders(X).map((o: any) => o.opening.filter((k: string) => k === "R").length);
+    expect(all.length).toBeGreaterThan(1);
+    expect(new Set(all)).toEqual(new Set([1]));
+  });
+});
+
+describe("channels crowd control ends (breaks in HELD)", () => {
+  const side = (id: string, ranks: any) => { const X = D.prepare({ champ: read(`champions/${id}`), level: 6, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks } }, data); return { ...X, me: { ...X.me, hp: { ...X.me.hp, total: 100000 } } }; };
+  // Lee Sin's kick, his only ability, lands at head: against no kick at all.
+  const fight = (id: string, ranks: any, head: number, seconds = 25) => {
+    const [off, on] = [0, 1].map((R) => D.duel(side(id, ranks), side("LeeSin", { R }), data, { head, seconds }).log);
+    return { off: off.filter((e: any) => e.who === 0), on: on.filter((e: any) => e.who === 0), stun: on.find((e: any) => e.who === 1 && e.kind === "cc")?.t };
+  };
+  const hits = (log: any[], key: string) => log.filter((e) => e.kind === "hit" && e.key === key);
+
+  it("Karthus R is lost, its long cooldown running; Nunu R explodes at once for the share he channeled, his shield up from the start", () => {
+    const k = fight("Karthus", { R: 1 }, 1);
+    expect(hits(k.off, "R").length).toBe(1);
+    expect(k.stun).toBeLessThan(3);
+    expect(hits(k.on, "R")).toEqual([]);
+    const n = fight("Nunu", { R: 1 }, 2.5), start = n.on.find((e: any) => e.kind === "shield").t;
+    expect(hits(n.off, "R")[0].t).toBeCloseTo(start + 3, 6);
+    expect(hits(n.on, "R").map((e: any) => [e.t, e.amount])).toEqual([[n.stun, expect.closeTo(hits(n.off, "R")[0].amount * (n.stun - start) / 3, 4)]]);
+  });
+
+  it("Bel'Veth E: no strikes after the stun, her damage reduction off, and the next one only after the full cooldown", () => {
+    const { on, stun } = fight("Belveth", { E: 1 }, 0.5), start = on.find((e: any) => e.kind === "guard").t;
+    expect(on.find((e: any) => e.kind === "unguard").t).toBe(stun);
+    const after = hits(on, "E").filter((e: any) => e.t > stun);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after[0].t).toBeGreaterThanOrEqual(start + 24 - 1e-6);
+  });
+});
+
 describe("healing from abilities (Fiddlesticks W, Lee Sin W2, Ambessa R, Udyr W, Elise P)", () => {
   const side = (id: string, level: number, ranks: any) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks } }, data);
   const events = (X: any, seconds = 12) => { const Y = side("LeeSin", 1, {}); D.duel(X, Y, data, { seconds }); return X.vs.get(Y).events; }; // before health caps the healing
@@ -1256,7 +1293,7 @@ describe("Vi's Charged Q (CONDITIONS)", () => {
 
 describe("Fiddlesticks' Crowstorm from afar (CONDITIONS)", () => {
   const fiddle = (conditions: string[] = [], R = 1) => D.prepare({ champ: read("champions/Fiddlesticks"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R }, conditions }, data);
-  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 1 } }, data);
+  const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data); // no kick to end the channel
   const rHits = (X: any) => D.duel(X, lee(), data, { seconds: 12 }).log.filter((e: any) => e.who === 0 && e.key === "R" && e.kind === "hit");
 
   it("R opens his combo either way; R unlearned: nothing channeled", () => {

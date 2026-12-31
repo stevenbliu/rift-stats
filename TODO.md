@@ -14,7 +14,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
-- [ ] **Stuns end the other channels** (Karthus' R, Nunu's R, Master Yi's W, Fiddlesticks' R; Fiddlesticks' W does, `breaks` in HELD); done when each the wiki says can be interrupted is, with a test.
 - [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
 - [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.

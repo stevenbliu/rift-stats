@@ -489,17 +489,18 @@ export const PROCS = {
  */
 export const HELD = {
   Akshan: { R: { before: "channelduration" } },
-  Belveth: { E: { over: "totalduration" } },
+  // breaks: stuns, silences and the like end it (wiki, 2026-12-31); "share": it still goes off, weaker by the time cut short.
+  Belveth: { E: { over: "totalduration", breaks: true } },
   Briar: { E: { before: 1 } }, // charged in full (wiki: 1 s, can't be interrupted); let go at once it deals a fortieth
-  // refund: that share of the cooldown left comes back after a full channel; breaks: crowd control ends it (wiki, 2026-12-31).
-  Fiddlesticks: { W: { over: 2, refund: 0.6, breaks: true }, R: { before: "channeltime" } },
+  // refund: that share of the cooldown left comes back after a full channel.
+  Fiddlesticks: { W: { over: 2, refund: 0.6, breaks: true }, R: { before: "channeltime", breaks: true } },
   Garen: { E: { over: "duration" } },
-  Karthus: { R: { before: 3 } }, // "channels for 3 seconds" (a plain number in the text)
+  Karthus: { R: { before: 3, breaks: true } }, // "channels for 3 seconds" (a plain number in the text)
   Katarina: { R: { over: "duration" } },
   Lucian: { R: { over: "duration" } },
   Malzahar: { R: { over: "ccduration" } },
   MissFortune: { R: { over: "basechannelduration" } },
-  Nunu: { R: { before: "channelduration" } },
+  Nunu: { R: { before: "channelduration", breaks: "share", shielded: true } }, // shielded: his shield comes as the channel starts
   Pantheon: { E: { over: "shieldduration" } },
   Samira: { R: { over: 2 } },
   Velkoz: { R: { over: 2.5 } },

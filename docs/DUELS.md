@@ -1341,12 +1341,32 @@ Every jungler's texts were checked for healing that never showed in a fight. Fix
 (Six common opponents: Vi, Viego, Jarvan IV, Wukong, Lillia, Diana; levels 3, 6, 9, 13, 18. It shows the size of the change, not whether it is right.)
 
 - **Stuns end Fiddlesticks' W** (`breaks` in HELD): the rest of the channel is lost and it has its full cooldown. If the
-  model had planned the next one sooner, that one is left out. Other channels (Karthus' R, Nunu's R, Master Yi's W,
-  Fiddlesticks' R) still go on after a stun: queued.
+  model had planned the next one sooner, it waits for the full cooldown and what was planned in between comes first
+  (`postpone` in duel.js). The other channels follow, see below.
 - **Left out, on the side card**: Wukong's regeneration (at most 2.1% max health in 5 s), Kindred's W heal at 100 stacks
   (at most 47-81, scaled by missing health; how many stacks they arrive with isn't known).
 - Right already, or not for a 1v1: Talon's Q and Cho'Gath's passive (on a kill), Kayn's E (needs terrain), Evelynn's
   Demon Shade (out of combat), Naafiri's second R (after a takedown), Sion after death.
+
+## Stuns end channels (2026-12-31)
+
+`breaks` in HELD, from each ability's wiki page. Silences count too. The cooldown starts with the channel, so it runs in full.
+
+| Channel | When crowd control hits | Fights won, before to after |
+|---|---|---|
+| Karthus R | lost | 61.9% to 61.4% |
+| Fiddlesticks R (and W, above) | lost; "Crowstorm from afar" channels it before the fight, so nothing can end it | 75.2% to 70.5% |
+| Bel'Veth E | the strikes left are lost, her damage reduction and healing end | 37.1% to 35.2% |
+| Nunu R | goes off at once, damage by the share of the 3 s he channeled; his shield now comes as the channel starts, not at its end | 57.6% to 43.3% |
+
+(Same six opponents and levels as above, with each side's combo as published. It shows the size of the change, not whether it is right.)
+
+- Not ended: Briar's E and Pantheon's E (can't be interrupted), Warwick's R (his target is suppressed, so it can't stun him),
+  Master Yi's W (played only as an attack reset, never held). Laners' channels (Katarina, Miss Fortune...) aren't in duels.
+- Not modeled: after a broken channel everything planned next comes sooner by the time cut short, so an ability already on
+  cooldown can come back that much early (at most 3 s, Karthus' and Nunu's R).
+- **The order search** trades abilities' places in the published combo. An ultimate cast once no longer takes the places of an
+  ability the combo repeats: Karthus was shown "R W R R Q R".
 
 ## Cast times (2026-12-05)
 

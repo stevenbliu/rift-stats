@@ -357,8 +357,8 @@ export function heldFor(ability, held, rank) {
   if (!how || ability.alt) return undefined;
   const e = typeof v === "string" ? ability.nums?.[v]?.e : v;
   const seconds = Array.isArray(e) && e[0] === "rank" ? e[Math.min(Math.max(rank, 1), e.length - 1)] : e;
-  const { refund, breaks } = held[ability.slot]; // over only: see Fiddlesticks in HELD
-  return seconds > 0 ? { [how]: seconds, ...(refund && { refund }), ...(breaks && { breaks }) } : undefined;
+  const { refund, breaks, shielded } = held[ability.slot]; // see HELD
+  return seconds > 0 ? { [how]: seconds, ...(refund && { refund }), ...(breaks && { breaks }), ...(shielded && { shielded }) } : undefined;
 }
 
 /**
@@ -826,6 +826,8 @@ export function simulate(s) {
   /** Seconds a cast takes (castTimes: { Q: 0, Qr: 0 }, Qr for its recasts; 0.25 when not listed). */
   const castTime = (slot, recast) => (recast ? s.castTimes?.[`${slot}r`] : undefined) ?? s.castTimes?.[slot] ?? 0.25;
   const shadows = {}; // by the cast that left it: when it goes
+  /** A channel crowd control can end (breaks in HELD), put on its hits and heals so a duel can end it early. ready: its full cooldown. */
+  const channel = (slot, seconds, breaks) => ({ key: slot, start: sim.t, end: sim.t + seconds, ready: sim.t + cdOf(s.fight?.casts.find((x) => x.key === slot) ?? { key: slot, cd: 0 }), ...(breaks === "share" && { share: true }) });
   const cast = (slot, held, until = Infinity, recast = null, quiet = !recast && !!s.misses?.includes(slot)) => {
     sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
@@ -839,7 +841,8 @@ export function simulate(s) {
     // An empowered cast with a shorter cooldown (Taliyah's boulder on Worked Ground: 50% less); a plain one, the full one.
     if (!recast && s.empower?.cdLess?.[slot] !== undefined) cutCd[slot] = strong ? s.empower.cdLess[slot] : 0;
     for (const k of recast ? [] : s.stops?.[slot] ?? []) for (const [i, t] of (s.timed ?? []).entries()) if (t.slot === k && fast[t.same ?? `timed${i}`]) fast[t.same ?? `timed${i}`].until = sim.t;
-    sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(held?.before && !recast && { wait: held.before }), ...(strong && { empowered: true }) });
+    const chan = held?.before && held.breaks && !recast ? channel(slot, held.before, held.breaks) : undefined;
+    sim.casts.push({ t: sim.t, key: slot, ...(chan && { chan }), recast: recast?.n ?? 0, ...(held?.before && !recast && { wait: held.before }), ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
     const copies = 1 + (s.shadows?.copies.includes(slot) ? Object.values(shadows).filter((u) => u > sim.t + 1e-9).length : 0);
     if (!recast && s.shadows?.by[slot]) shadows[slot] = sim.t + s.shadows.by[slot];
@@ -848,18 +851,21 @@ export function simulate(s) {
     charge(slot, strongParts);
     if (!recast || recast.spec.rearm) rearm(slot); // a recast that re-enters stealth arms Unseen Threat again
     if (held?.over && !recast) { during(slot, rank, held.over, until, held.breaks); sim.chan = undefined; leave(slot, !!strong); return; }
+    const early = held?.before && held.shielded && !recast;
+    if (early) for (const p of s.parts?.[slot] ?? []) if (p.type === "shield" && p.on === "cast" && p.times) sim.shield(partAmount(p, sim.x(rank)) * p.times * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
     if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);
       for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
     }
+    sim.chan = chan;
     let first = true;
     const low = sim.x(rank).low; // parts marked low count only against a target below half health when the cast starts
     if (D && slot === D.by && !recast) transform();
     const dragon = !!D && inForm();
     for (const [i, p] of (s.parts?.[slot] ?? []).entries()) {
       const form = formed(slot, i);
-      if (form && !dragon) continue;
+      if ((form && !dragon) || (early && p.type === "shield")) continue;
       const c = p.on === "cast" && !quiet && !skip(i) && (!p.low || low) && (!strong || strongParts.includes(i)) ? (strong ? { part: p, times: p.times || 1 } : form ? { part: p, times: D.times?.[`${slot}${i}`] ?? 1 } : now(slot, p)) : null;
       if (!c?.times) continue;
       // The caster's own missing health (Shyvana's dragon W heal): the share goes with the heal, the rest is worked out here.
@@ -890,6 +896,7 @@ export function simulate(s) {
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
     leave(slot, !!strong, !!recast);
+    sim.chan = undefined;
     sim.t += castTime(slot, !!recast);
   };
   /**
@@ -945,7 +952,7 @@ export function simulate(s) {
   const during = (slot, rank, seconds, until, breaks) => {
     const parts = (s.parts?.[slot] ?? []).filter((p) => p.on === "cast" && p.times);
     const n = Math.max(1, Math.round(seconds / 0.25)), start = sim.t;
-    if (breaks) sim.chan = { start, end: start + seconds, ready: start + cdOf(s.fight?.casts.find((x) => x.key === slot) ?? { key: slot, cd: 0 }) }; // on its hits and heals, so a duel can end it early
+    if (breaks) sim.chan = channel(slot, seconds, breaks);
     for (let i = 0; i < n; i++) {
       sim.t = Math.min(start + (i * seconds) / n, until);
       if (i) for (const f of effects) f.rule.tick?.(sim, f);
