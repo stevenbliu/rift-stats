@@ -361,7 +361,7 @@ export interface Summary {
   cells: Record<string, number[]>; // by "champ|ROLE|TIER"
   totals: Record<string, TierTotals>; // by tier
   clears?: Record<string, Clears>; // by "champ|TIER"
-  ranked?: Record<string, number[]>; // RANKED_METRICS by "champ|ROLE|TIER", every player group together
+  ranked?: Record<string, number[]>; // RANKED_METRICS by "champ|ROLE|TIER": everyone; "...TIER:x": 10+ games on the champion
 }
 /** First jungle clears in whole seconds. The runners-up are missing for clears from before they were kept. */
 export type Clears = [n: number, fastest: number, sum: number, second?: number, third?: number];

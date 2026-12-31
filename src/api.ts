@@ -205,7 +205,8 @@ async function loadSummaries(db: D1Database, q: StatsQuery) {
   const wanted = wantedTier(q);
   const cells = new Map<string, number[]>(); // by "champ|ROLE"
   const clears: Record<string, Clears> = {}; // by champ
-  const ranked = new Map<string, number[]>(); // by "champ|ROLE"; not kept by player group, so empty with a player filter
+  const ranked = new Map<string, number[]>(); // by "champ|ROLE"; kept for everyone and for 10+ games, so empty with other player filters
+  const kept = q.players === "all" ? "" : q.players === "g10" ? ":x" : null;
   let totals: TierTotals = { matches: 0, banMatches: 0, bans: {} };
   for (const row of rows.results) {
     const s = parseSummary(row.data);
@@ -215,10 +216,10 @@ async function loadSummaries(db: D1Database, q: StatsQuery) {
       const k = key.slice(0, cut);
       cells.set(k, addArrays(cells.get(k) ?? [], v));
     }
-    for (const [key, v] of Object.entries(q.players === "all" ? s.ranked ?? {} : {})) {
+    for (const [key, v] of Object.entries(kept === null ? {} : s.ranked ?? {})) {
       const [champ, role, tier] = key.split("|");
       const k = `${champ}|${role}`;
-      if (q.tiers.includes(tier)) ranked.set(k, addArrays(ranked.get(k) ?? [], v));
+      if (q.tiers.some((t) => tier === t + kept)) ranked.set(k, addArrays(ranked.get(k) ?? [], v));
     }
     for (const [key, c] of Object.entries(s.clears ?? {})) {
       const [champ, tier] = key.split("|");

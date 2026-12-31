@@ -69,7 +69,8 @@ async function store(db: DatabaseSync, data: Stored, platform = "kr") {
       const mm = c.m ?? [];
       cells[`${id}|${key}`] = [c.g, c.w, ...mm.slice(0, SUMMARY_METRICS), ...(mm.length ? [mm[METRICS.indexOf("cc")], mm[METRICS.indexOf("secs")]] : [])];
       const [role, tier] = key.split("|");
-      if (c.m) ranked[`${id}|${role}|${tier.split(":")[0]}`] = rankedOf(role, totalsOf(c));
+      const [rank, group] = tier.split(":");
+      if (c.m) for (const k of [rank, ...(Number(group) ? [`${rank}:x`] : [])]) ranked[`${id}|${role}|${k}`] = rankedOf(role, totalsOf(c)); // test groups all have 10+ games
       if (c.d.clr) clears[`${id}|${key.split("|")[1]}`] = [43, 172, 43 * 180];
     }
   }
@@ -297,9 +298,9 @@ describe("champion page", () => {
     expect(page.location.hash).toBe("#/champion/LeeSin?role=JUNGLE");
   });
 
-  it("ranks the numbers the champion list leaves out, except with a player filter", async () => {
+  it("ranks the numbers the champion list leaves out, for everyone and for 10+ games", async () => {
     db.exec("DELETE FROM champ_packed; DELETE FROM summaries");
-    await store(db, { 64: { "JUNGLE|MASTER:1": full(120, true) }, 5: { "JUNGLE|MASTER:1": full(90, true, 5) }, 238: { "JUNGLE|MASTER:1": full(80, false, 9) } });
+    await store(db, { 64: { "JUNGLE|MASTER:3": full(120, true) }, 5: { "JUNGLE|MASTER:3": full(90, true, 5) }, 238: { "JUNGLE|MASTER:3": full(80, false, 9) } });
     const page = await open("#/champion/LeeSin?role=JUNGLE&tab=stats");
     const rank = (label: string) => page.querySelectorAll(".mrow").find((x) => x.querySelector(".k")!.textContent.startsWith(label))!.querySelector(".v small")?.textContent;
     const tile = (label: string) => page.querySelectorAll(".stat").find((x) => x.textContent.startsWith(label))!.textContent;
@@ -312,6 +313,13 @@ describe("champion page", () => {
     games.fire("change");
     await page.settle();
     ok(page);
+    expect(rank("Objective damage")).toBe("#2 of 3");
+    expect(text(page)).not.toContain("only compared for");
+    games.value = "25";
+    games.fire("change");
+    await page.settle();
+    ok(page);
+    expect(text(page)).toContain("only compared for"); // the note says why these have no rank
     expect(rank("Damage per minute")).toBe("#2 of 3");
     expect(rank("Objective damage")).toBeUndefined();
     expect(tile("Scuttles")).not.toContain("#");

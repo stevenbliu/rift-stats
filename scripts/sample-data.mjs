@@ -4,7 +4,7 @@
 // With --old it fills champ_data instead, to try the one-time move to champ_packed (README, "Run locally").
 
 import { writeFileSync } from "node:fs";
-import { tierKey } from "../src/players.ts";
+import { isExperienced, tierKey } from "../src/players.ts";
 import { addArrays, rankedOf } from "../src/stats.ts";
 import { addToPacked, emptyPacked, encodePacked } from "../src/pack.ts";
 
@@ -252,7 +252,7 @@ for (const patch of [latest, previous]) {
       (champData[c.key] ??= {})[`${role}|${tier}`] = { g: games, w: wins, m: Object.values(m), d: { ks, it, vs, sp, sub, len, side, clr, pg, rn, sh, st, path, cmp, bt, mx, lv, jp, km, rt, tm, tk, lm, bs, bx, bl } };
       summary.cells[`${c.key}|${role}|${tier}`] = [games, wins, ...Object.values(m).slice(0, 15), m.cc, m.secs];
       const all = `${c.key}|${role}|${rank}`;
-      summary.ranked[all] = addArrays(summary.ranked[all] ?? [], rankedOf(role, { m }));
+      for (const k of [all, ...(isExperienced(group) ? [`${all}:x`] : [])]) summary.ranked[k] = addArrays(summary.ranked[k] ?? [], rankedOf(role, { m }));
     }
   }
  }

@@ -126,6 +126,17 @@ describe("crawler", () => {
     expect(missingGames(["x", 0, 0, 0, 10])).toBe(3); // never visited: a guess
   });
 
+  it("gives every tenth visit to a Diamond I player, however far behind the Masters are", async () => {
+    const ladder = [...Array.from({ length: 30 }, (_, i) => [`m${i}`, 0, 100 - i, T, 90, 50, 0]), ["d1", -1, 80, T, 12, 10, 0], ["d2", -1, 70, T, 15, 10, 0]];
+    sqlite.prepare("INSERT INTO crawl_state (platform, data) VALUES ('na1', ?)").run(JSON.stringify({ ladder, seen: {}, apexAt: T, masterAt: T, diamondAt: T }));
+    vi.stubGlobal("fetch", async (url: string) => idle(url));
+    const e = new CrawlEngine(env);
+    for (let i = 1; i <= 3; i++) await e.tick(T + i * TICK);
+    const order = visited();
+    expect([order.indexOf("d2"), order.indexOf("d1")]).toEqual([9, 19]); // the one missing more first
+    expect(order).toHaveLength(32); // and with no Diamond left to visit, their turn goes to the Masters
+  });
+
   it("skips a player whose new games came in through someone else", async () => {
     let n = 0, together = false;
     vi.stubGlobal("fetch", async (url: string) => {
@@ -197,7 +208,8 @@ describe("crawler", () => {
     expect((await get("champion?id=100&players=g10w")).roles[0].games).toBe(2);
     expect((await get("champion?id=100&players=g5w60")).roles[0].games).toBe(7);
     expect((await get("champion?id=100&players=g25")).roles).toEqual([]);
-    expect(await get("champions?players=g10")).toMatchObject({ totalMatches: 0.2, banMatches: 12, champions: [{ champ: 100, games: 2 }] });
+    expect(await get("champions?players=g10")).toMatchObject({ totalMatches: 0.2, banMatches: 12, champions: [{ champ: 100, games: 2, more: { m_games: 2 } }] });
+    expect((await get("champions?players=g5")).champions[0].more).toBeUndefined(); // kept for everyone and 10+ games only
     expect((await get("champions?players=nope")).error).toMatch(/player/);
     // Another start carries on from the saved record.
     vi.stubGlobal("fetch", riot(1));

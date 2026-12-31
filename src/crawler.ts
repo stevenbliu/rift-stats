@@ -50,6 +50,9 @@ const LEAGUES = ["masterleagues", "grandmasterleagues", "challengerleagues"];
 // Diamond is tier rank -1, so it sorts and queues below Master. Only Diamond I is fetched, a page (205 players) at a time.
 const DIAMOND = -1;
 const DIAMOND_PAGES = 10;
+// Every so many visits go to Diamond. By missing games alone it never gets one: Masters keep a backlog of thousands of
+// players missing 20+, and Diamond I changes so fast that most of its players start over before they get there.
+const DIAMOND_EVERY = 10;
 const tierName = (rank: number) => (rank === DIAMOND ? "DIAMOND" : APEX[rank]);
 const DAY = 86_400_000;
 
@@ -98,6 +101,7 @@ interface Server extends Saved {
   lastMatchAt: number | null;
   dirty: boolean;
   retryAt: number;
+  visits?: number; // since the start
   byPuuid?: { of: Ranked[]; map: Map<string, Ranked> }; // index of ladder, rebuilt when it's replaced
   buffer: Map<string, { champs: Map<number, ChampData>; summary: Summary }>; // by patch
 }
@@ -479,9 +483,9 @@ export class CrawlEngine {
       let data = buf.champs.get(row.champ);
       if (!data) buf.champs.set(row.champ, (data = {}));
       const key = `${row.role}|${tierKey(tier, groups.get(row.puuid)!)}`;
-      const one = applyRow(emptyTotals(), row);
+      const one = applyRow(emptyTotals(), row), more = rankedOf(row.role, one), rank = `${row.champ}|${row.role}|${tier}`;
       data[key] = addCells(data[key], toCell(one));
-      addToSummary(buf.summary, { cells: { [`${row.champ}|${key}`]: cellOf(one) }, totals: {}, ranked: { [`${row.champ}|${row.role}|${tier}`]: rankedOf(row.role, one) } });
+      addToSummary(buf.summary, { cells: { [`${row.champ}|${key}`]: cellOf(one) }, totals: {}, ranked: { [rank]: more, ...(isExperienced(groups.get(row.puuid)!) && { [`${rank}:x`]: more }) } });
     }
     addToSummary(buf.summary, {
       cells: {},
@@ -618,14 +622,20 @@ export class CrawlEngine {
       await this.refreshLadder(get, s, [DIAMOND], now);
       s.diamondAt = now;
     }
-    // Whoever has the most games we don't have, whatever their rank; the ladder is sorted best first, so ties go up.
+    // Whoever has the most games we don't have, whatever their rank, except for Diamond's share; the ladder is sorted best first, so ties go up.
     // A player whose games all came in through others, or who hasn't played, isn't worth a call.
-    let player: Ranked | undefined, most = 0;
-    for (const p of s.ladder) {
-      const n = missingGames(p);
-      if (n >= 1 && n > most) [player, most] = [p, n];
-    }
+    const missingMost = (among: Ranked[]) => {
+      let player: Ranked | undefined, most = 0;
+      for (const p of among) {
+        const n = missingGames(p);
+        if (n >= 1 && n > most) [player, most] = [p, n];
+      }
+      return player;
+    };
+    const diamond = ((s.visits ?? 0) + 1) % DIAMOND_EVERY === 0 ? missingMost(s.ladder.filter((p) => p[1] === DIAMOND)) : undefined;
+    const player = diamond ?? missingMost(s.ladder);
     if (!player) return "idle";
+    s.visits = (s.visits ?? 0) + 1;
 
     const [puuid, rank, lp, last] = player;
     const start = Math.floor(Math.max(now - MATCH_WINDOW_MS, last - VISIT_OVERLAP_MS) / 1000);

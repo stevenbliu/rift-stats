@@ -1229,7 +1229,7 @@ async function viewChampion(slug, params) {
             `<div class="dtype"><span class="k">Damage type</span>${damageBar(d)}</div>`,
           ])}
         </div>
-        ${self ? `<p class="muted note">Each number is compared with the ${roleName.toLowerCase()} average, weighted by games: the difference first, then where ${esc(c.name)} stands among ${roleName.toLowerCase()} picks. The bar runs from the lowest to the highest, the tick is the average. Higher isn't always better.${freshness()}</p>` : ""}
+        ${self ? `<p class="muted note">Each number is compared with the ${roleName.toLowerCase()} average, weighted by games: the difference first, then where ${esc(c.name)} stands among ${roleName.toLowerCase()} picks. The bar runs from the lowest to the highest, the tick is the average. Higher isn't always better.${["all", "g10"].includes(state.players) ? "" : " Mitigation, healing, crowd control, CS at 10, objectives and jungle numbers are only compared for any or 10+ games, without a win rate filter."}${freshness()}</p>` : ""}
       </div>`;
     drawVs = () => {
       $("#vs").innerHTML = matchups();
