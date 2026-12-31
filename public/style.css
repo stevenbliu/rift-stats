@@ -1004,3 +1004,13 @@ main#view { container-type: inline-size; }
 .b-foot .maxes > div { grid-template-columns: 100px minmax(24px, 1fr) 70px 46px; }
 .b-foot .maxes .pg { display: flex; gap: 4px; align-items: baseline; justify-content: flex-end; }
 .b-foot .maxes .pg small { font-size: 10px; color: var(--muted); }
+
+/* Clear guides: a poster until play is pressed, then the YouTube player. */
+.clip { position: relative; margin: 10px 16px 0; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel-2); }
+.clip iframe, .clip .play, .clip img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; }
+.clip .play { cursor: pointer; background: none; }
+.clip img { object-fit: cover; }
+.clip .play i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgb(0 0 0 / 0.72); transition: transform 0.15s; }
+.clip .play i::after { content: ""; position: absolute; left: 26px; top: 20px; border: solid transparent; border-width: 12px 0 12px 18px; border-left-color: #fff; }
+.clip .play:hover i { transform: scale(1.1); }
+.clip .play:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }

@@ -936,6 +936,13 @@ const PATH_END = {
   other: ["Something else", "No full clear by 4:00, and no recall, fight or invade seen"],
 };
 
+/** The buff most junglers on this champion start at: "red" or "blue". */
+function usualStart(r) {
+  const n = { red: 0, blue: 0 };
+  for (const x of byGames(r.jp)) { const k = x.k.split("|")[0]; if (k in n) n[k] += x.g; }
+  return n.blue > n.red ? "blue" : "red";
+}
+
 /** How junglers begin: the start, then what came first. */
 function pathCard(r) {
   const all = byGames(r.jp).map((x) => ({ ...x, start: x.k.split("|")[0], end: x.k.split("|")[1] }));
@@ -1184,7 +1191,7 @@ async function viewChampion(slug, params) {
 
       ${role === "JUNGLE" ? `<div data-panel="jungle">
         ${legend()}
-        <div class="grid2"><div class="card">${pathCard(r)}</div>
+        <div class="grid2"><div class="stack"><div class="card" id="clearvid" hidden></div><div class="card">${pathCard(r)}</div></div>
         <div class="card"><h2>First clear times</h2>${clearAll.n ? `<div>${clearChart(r.clr, clearAll)}<div class="scroll"><table>
           <thead><tr><th class="l">Start</th><th>Fastest</th><th>Average</th><th>Clears</th><th>Win rate</th></tr></thead>
           <tbody>${clears.map(([label, x]) => `<tr class="${x.n < 30 ? "low" : ""}"><td class="l">${label}</td><td>${clock(x.fastest)}</td><td>${clock(x.avg)}</td><td class="muted">${num(x.n)}</td><td>${x.n ? wrFull(x.w, x.n) : "–"}</td></tr>`).join("")}</tbody></table></div></div>`
@@ -1231,6 +1238,8 @@ async function viewChampion(slug, params) {
         </div>
         ${self ? `<p class="muted note">Each number is compared with the ${roleName.toLowerCase()} average, weighted by games: the difference first, then where ${esc(c.name)} stands among ${roleName.toLowerCase()} picks. The bar runs from the lowest to the highest, the tick is the average. Higher isn't always better.${["all", "g10"].includes(state.players) ? "" : " Mitigation, healing, crowd control, CS at 10, objectives and jungle numbers are only compared for any or 10+ games, without a win rate filter."}${freshness()}</p>` : ""}
       </div>`;
+    const clip = $("#clearvid"); // the video guides load apart; without them the card stays hidden
+    if (clip) import("/clips.js").then((m) => m.showClears(clip, c.id, esc(c.name), usualStart(r))).catch(() => {});
     drawVs = () => {
       $("#vs").innerHTML = matchups();
       $("#vssort").innerHTML = vsTabs();

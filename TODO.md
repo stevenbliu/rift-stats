@@ -49,10 +49,11 @@ These compare fights with games won, which can't tell whether a duel is right (D
 - [ ] **Why Karthus beats Taliyah** (100% of fights vs 59% of games); done when the next cause is fixed or listed in DUELS.md.
 - [ ] **Why Lee Sin beats Qiyana, Jayce and Graves** (66-74% of fights vs 50-52% of games); done when the next cause is fixed or listed in DUELS.md.
 
-### Video clips (Steven asked 2026-12-31; the approach is proposed)
+### Video clips (clears are built; the rest is proposed)
 - [ ] **Ability clips** from Riot's champion page files (`d28xe8vt774jo5.cloudfront.net/champion-abilities/<4-digit key>/ability_<key>_<slot>1.webm`, 0.8-2.8 MB each, checked for 4 champions; not a documented API), loaded only on hover or tap, hidden when missing; done when the ability texts show them.
 - [ ] **Combo clips**: the ability clips played in the combo's order, as a stand-in for real combo footage; done when a combo on InvadeOrNot plays through.
-- [ ] **Jungle clear and combo videos** by YouTube embed (start/end seconds, credit to the creator, loaded on click, 200x200 px at least), from a small hand-picked list with the patch each was filmed on; done when one champion shows one. Needs Steven to pick or approve videos.
+- [ ] **Real combo videos** by YouTube embed, like the clears (`public/clips.js`); done when one champion shows one. Needs videos picked or approved by Steven.
+- [ ] **More clear videos**: Kindred, Bel'Veth, Zac and Skarner are the only ones of the 60 most played without one (`CLEARS` in `public/clips.js`), and newer ones when a season changes the camps; done when those four have one.
 
 ### Code health
 - [ ] **Split `public/app.js` into one module per page** (champion, builds, lists), loaded on demand like the calculator and crawler. Done when `app.js` keeps only routing and shared helpers and `npm run check` passes.

@@ -492,6 +492,16 @@ describe("champion page", () => {
     expect($(page, ".starts").textContent).toContain("Red buff start 74%");
   });
 
+  it("lists clear videos under real champions only", async () => {
+    const { CLEARS } = await import("../public/clips.js");
+    const { readdirSync } = await import("node:fs");
+    const known = readdirSync("public/data/champions").map((f) => f.replace(".json", ""));
+    expect(Object.keys(CLEARS).filter((id) => !known.includes(id))).toEqual([]);
+    const all = Object.values(CLEARS).flat() as string[][];
+    expect(all.filter(([, id, time]) => !/^[\w-]{11}$/.test(id) || !/^\d:\d\d$/.test(time))).toEqual([]);
+    expect(new Set(all.map(([, id]) => id)).size).toBe(all.length);
+  });
+
   it("shows stat shards with icons", async () => {
     const page = await open("#/champion/Ahri");
     const icons = page.querySelectorAll(".shardgrid img").map((i) => i.getAttribute("src")!);
