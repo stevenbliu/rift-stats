@@ -815,6 +815,34 @@ describe("passives that land by themselves (PROCS)", () => {
   });
 });
 
+describe("Zaahen's Determination (GROWS)", () => {
+  const side = (id: string, more: any = {}) => D.prepare({ champ: read(`champions/${id}`), level: 1, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 }, ...more }, data);
+
+  it("1.5% attack damage a hit, doubled at 12; with the revive ready he comes back once with 30% health", () => {
+    const X = side("Zaahen"), Y = side("LeeSin");
+    Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 100000 }, ad: { ...Y.me.ad, total: 0, bonus: 0, base: 0 } };
+    const hits = D.duel(X, Y, data, { seconds: 30, head: 30 }).log.filter((e: any) => e.who === 0 && e.key === "A").map((e: any) => e.amount);
+    expect(hits[1] / hits[0]).toBeCloseTo(1.015, 6);
+    expect(hits[11] / hits[0]).toBeCloseTo(1 + 11 * 0.015, 6);
+    expect(hits[14] / hits[0]).toBeCloseTo(1 + 24 * 0.015, 6);
+
+    const lee = side("LeeSin"); lee.me = { ...lee.me, hp: { ...lee.me.hp, total: 100000 } };
+    const back = (conditions: string[]) => { const Z = side("Zaahen", { conditions }); Z.me = { ...Z.me, hp: { ...Z.me.hp, total: 1200 } }; return D.duel(Z, lee, data, { seconds: 60 }); };
+    const off = back([]), on = back(["revive"]), r = on.log.filter((e: any) => e.kind === "revive");
+    expect(off.log.some((e: any) => e.kind === "revive")).toBe(false);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ who: 0, t: off.time, until: off.time + 4 });
+    expect(r[0].amount).toBeCloseTo(360, 6);
+    expect(on.log.filter((e: any) => e.t > off.time + 1e-9 && e.t < off.time + 4 - 1e-6)).toEqual([]);
+    expect([on.winner, on.time > off.time + 4]).toEqual([1, true]);
+  });
+
+  it("Sejuani's bola deals its smaller number up close, the larger thrown from afar", () => {
+    const parts = (conditions: string[]) => side("Sejuani", { level: 6, ranks: { Q: 1, W: 1, E: 1, R: 1 }, conditions }).parts.R.map((p: any) => p.times);
+    expect([parts([]), parts(["bola"])]).toEqual([[1, 0], [0, 1]]);
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);

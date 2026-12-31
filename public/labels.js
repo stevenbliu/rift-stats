@@ -108,7 +108,8 @@ export const SET_UP = {
   Ambessa: { E: { 0: { times: 2 } } }, // she dashes out of E, which strikes again for the same damage (wiki, 2026-12-31)
   Ivern: { W: { 0: everyAttack } },
   // Frozen: her next hit after E or R stuns deals 10% max health (Fury of the North).
-  Sejuani: { P: { 0: { on: "first", times: 1, reset: ["E", "R"], start: false } } },
+  // R's bola deals one of its two numbers (wiki, 2026-12-31): the smaller up close, the larger from 425 units (CONDITIONS).
+  Sejuani: { P: { 0: { on: "first", times: 1, reset: ["E", "R"], start: false } }, R: { 1: off } },
   Talon: { Q: { 0: off, 1: { times: 1 }, 2: off } }, // melee Q: critical strike; heal and refund on a kill only
   Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
@@ -261,6 +262,18 @@ export const ONHIT = {
   Belveth: { Q: { share: 1, stack: false }, E: { share: 0.12, grow: 1, strikes: true, stack: false } },
 };
 
+/**
+ * Duels only: bonus attack damage a champion builds on the other by hitting, by the names of numbers in the text. by: stacks
+ * an attack (A) and each cast add; each: percent of attack damage a stack; full: times that at max; seconds: how long they
+ * last, refreshed by hits (then all go at once here; the game drops them over a few seconds). share, rest: with the
+ * condition that says so (revive in CONDITIONS), dying at max instead comes back with that percent of max health after rest
+ * seconds in which neither side acts.
+ * Zaahen (wiki, 2026-12-31): one for each strike, both of W's, 5 s.
+ */
+export const GROWS = {
+  Zaahen: { P: { by: { A: 1, Q: 1, W: 2, E: 1, R: 1 }, max: "maxstacks", each: "percentbonusadcalc", full: 2, seconds: 5, share: "revivepercentcalc", rest: "reviveduration" } },
+};
+
 export const RAMPS = {
   Hecarim: { Q: { less: "rampagecooldownreduction", more: "rampagebonusdamageperc", max: "maxstacks", seconds: "buffduration" } },
 };
@@ -271,6 +284,7 @@ export const RAMPS = {
  * up close in a duel he releases it at once.
  */
 export const CC_SECONDS = {
+  Sejuani: { R: 1 }, // 1.5 s only when the bola flew 425 units or more (wiki, 2026-12-31)
   Zac: { E: 0.5 },
 };
 
@@ -531,6 +545,7 @@ export const BUFFS = {
   Yorick: { E: [shred("armorshred*100")] },
   Yunara: { Q: [as("calc_attack_speed")] },
   Zeri: { R: [as("baseaspercent*100")] },
+  Zaahen: { R: [pas({ give: { armorPen: "armorpen*100" } })] },
 };
 
 export const LABELS = {
@@ -629,7 +644,7 @@ export const LABELS = {
   Yone: { Q: { 1: off } },
   Yunara: { Q: { 0: everyAttack, 1: { on: "attack", times: 0 } } },
   Yuumi: { Q: { 1: off } },
-  Zaahen: { P: { 0: off } },
+  Zaahen: { P: { 0: off }, R: { 0: { drain: 0.33 } } }, // the revive: GROWS
   Zed: { P: { 0: { ...everyAttack, low: 1, rest: 10 } } }, // attacks on a target below half health, once per 10 s ("perunitcd")
   Zoe: { W: { 0: { times: 3 } } },
 };

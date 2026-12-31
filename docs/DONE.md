@@ -152,3 +152,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Cho'Gath's Rupture misses unless "Rupture lands" is on, and Feast no longer heals him without a kill (RMS gap 36.9 to 25.1).
 - 2026-12-31: InvadeOrNot and calculator: Hail of Blades speeds up three attacks, not the whole fight (RMS gaps: Cho'Gath 25.1 to 19.3, Master Yi 15.0 to 10.2).
 - 2026-12-31: InvadeOrNot: passives that never landed now do (Skarner, Briar, Vi, Nunu, Sejuani, Zac's goo as a toggle), and Sejuani's stun waits 8 s for new frost; Yun Tal's Flurry lasts 6 s.
+- 2026-12-31: InvadeOrNot: Zaahen's attack damage stacks count (revive as a toggle), and Sejuani's R deals one number, not both (thrown from afar as a toggle).

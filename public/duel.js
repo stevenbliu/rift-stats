@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, grow, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GROWS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, DEATH_MARKS, MISSES, REFUNDS, SHADOWS, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -252,6 +252,8 @@ export function prepare(side, data) {
     }))]];
   }));
   const guards = Object.entries(side.guards ?? named(GUARDS[champ.id])).reduce((o, [k, g]) => ({ ...o, [k]: { ...g, leech: (g.leech ?? 0) / 100, ...(g.cut && { cut: g.cut / 100 }) } }), {});
+  const grows = Object.fromEntries(Object.entries(side.grows ?? named(GROWS[champ.id])).map(([k, g]) => [k, { ...g, by: g.by || GROWS[champ.id][k].by, each: g.each / 100, share: g.share / 100 }]));
+  const revive = conditions.some((c) => c.revive) ? Object.values(grows)[0] ?? null : null;
   const hides = side.hides ?? named(HIDES[champ.id]);
   const dragon = side.dragon ?? dragonOf(DRAGON[champ.id], abilities, ranks, { level, me, target: {}, melee: me.melee });
   const recovers = Object.entries(side.recovers ?? named(RECOVERS[champ.id])).reduce((o, [k, r]) => ({ ...o, [k]: { ...r, share: (r.share ?? 0) / 100 } }), {});
@@ -282,7 +284,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { grows, revive, rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? Object.assign({ ...TRAPS[champ.id] }, ...conditions.map((c) => c.traps ?? {})), { level, me }), zone, misses: Object.entries(side.misses ?? MISSES[champ.id] ?? {}).filter(([, k]) => !conditions.some((c) => c.key === k)).map(([key]) => key), shadows: side.shadows ?? SHADOWS[champ.id], refunds: side.refunds ?? REFUNDS[champ.id], deathMarks: Object.entries(side.deathMarks ?? named(DEATH_MARKS[champ.id])).reduce((o, [k, m]) => ({ ...o, [k]: { ...m, share: m.share / 100 } }), {}), summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? conditions.find((c) => c.procs)?.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** TRAPS with their pace worked out: one that attacks at a rate of its own (Kindred's Wolf) grows with level and attack speed. */
@@ -425,6 +427,7 @@ export function countsAt(id, minute) {
  * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
  * crit: { Q: token } the next attack after that cast surely crits, for the multiplier its text names (Shaco from behind);
+ * revive: true lets GROWS' revive happen;
  * procs: PROCS entries while on (Zac's goo);
  * swarm: true the side's SWARMS pets stored to their cap before the fight (Elise's Spiderlings from a camp).
  * noCc: ["E"] those abilities' crowd control dropped (Skarner's Impale with no wall near).
@@ -453,7 +456,9 @@ export const CONDITIONS = {
     { key: "behind", label: "From behind", tip: "Comes out of Deceive behind the target: the attack after each Q crits (Q's own damage too) and deals Backstab's bonus damage; his other attacks and E count as from the front; off, all of them do", need: "Q", crit: { Q: "qcritdamagemod" }, parts: { P: { 0: { times: 1, after: 1, by: ["Q"] } } } }],
   MasterYi: [{ key: "double", label: "Double Strike ready", tip: "Comes straight from a camp with 3 Double Strike stacks (they last 4 s, refreshed by attacks): his first attack strikes twice; off, he starts from none and his 4th attack does", primed: { P: 3 } }],
   XinZhao: [{ key: "determination", label: "Determination ready", tip: "Comes straight from a camp with 2 attacks counted toward Determination (the count is his own, not the target's): his first attack is the third, adding 15-45% AD (by level) and healing; off, he starts from none and his 3rd attack does", primed: { P: 2 } }],
-  Sejuani: [{ key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],
+  Zaahen: [{ key: "revive", label: "Revive ready", tip: "His passive's revive is off cooldown (300-120 s by level): dying with all 12 Determination stacks, he comes back after 4 s with 30-75% of his max health; off, it was used not long ago", revive: true }],
+  Sejuani: [{ key: "bola", label: "Bola from afar", tip: "Opens with Glacial Prison from at least 425 units away: 200-400 damage and a 1.5 s stun; off, she throws it up close for 125-175 and 1 s", need: "R", opens: ["R"], charged: { R: "empoweredstunduration" }, parts: { R: { 0: { times: 0 }, 1: { times: 1 } } } },
+    { key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],
   Nunu: [{ key: "snowball", label: "Snowball rolled", tip: "Rolls his snowball in from afar and opens with it: the first W hits for its full damage (a third of it up close) and knocks up for 1.25 s (0.5 s up close, as later ones in the fight)", need: "W", opens: ["W"], distance: { W: 1 }, charged: { W: "maximumstunduration" } }],
   Sion: [{ key: "smash", label: "Charged Smash", tip: "Charges Decimating Smash out of sight (2 s) and opens with it: the first Q hits for its full damage (3x and more up close) and knocks up for 2.25 s (1.25 s up close, as later ones in the fight)", need: "Q", opens: ["Q"], distance: { Q: 1 }, charged: { Q: 2.25 } }],
   Fiddlesticks: [{ key: "crowstorm", label: "Crowstorm from afar", tip: "Channels Crowstorm out of sight (1.5 s, from a bush or over a wall) and blinks in with it: the crows start as the fight does; off, he channels it in front of the target", need: "R", opens: ["R"], channeled: ["R"] }],
@@ -498,7 +503,7 @@ function timeline(X, Y, data, seconds) {
   const target = { ...Y.me, kind: "champion", name: Y.name };
   const r = simulate({
     build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, reduce: X.reduce, timed: X.timed,
-    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, charges: X.charges, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, zone: X.zone, misses: X.misses, shadows: X.shadows, refunds: X.refunds, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes, procs: X.procs,
+    opening: X.opening, recasts: X.recasts, before: X.before, set: X.set, planted: X.planted, ramped: X.ramped, cooling: X.cooling, primed: X.primed, charges: X.charges, open: X.open, channeled: X.channeled, stacks: X.stacks, fight: { seconds, attack: true, casts: X.casts }, endless: true, ramps: X.ramps, resets: X.resets, swings: X.swings, dashes: X.dashes, needs: X.needs, mark: X.mark, zone: X.zone, misses: X.misses, shadows: X.shadows, refunds: X.refunds, empower: X.empower, dragon: X.dragon, burst: X.burst, castTimes: X.castTimes, procs: X.procs, grows: X.grows,
   });
   const me = r.me, events = [];
   const x = { level: X.level, me, target, melee: me.melee };
@@ -527,6 +532,7 @@ function timeline(X, Y, data, seconds) {
     if (vamp > 0) events.push({ t, kind: "heal", amount: vamp, key: "vamp", cast });
   }
   for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.missing && { missing: h.missing }) });
+  if (X.revive) for (const f of r.fulls ?? []) events.push({ t: f.t, kind: "full", key: f.action, cast: spell(f.action), seconds: f.seconds });
   // A form's bonus health (Shyvana's Dragon Form): on at the cast, off when its bar runs dry.
   for (const f of r.forms ?? []) if (X.dragon?.health > 0) {
     events.push({ t: f.t, kind: "grow", amount: X.dragon.health, key: X.dragon.by, cast: true });
@@ -642,7 +648,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     const events = timeline(X, n ? A : B, data, seconds);
     return {
       X, queues: [false, true].map((cast) => ({ cast, events: events.filter((e) => !!e.cast === cast), i: 0, held: 0 })),
-      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, top: X.me.hp.total, dead: null, wounds: -1, marks: [], // DEATH_MARKS running: { from, until, dealt }
+      free: n ? Math.max(0, head) : Math.max(0, -head), mute: 0, offset: 0, hp: X.me.hp.total, top: X.me.hp.total, dead: null, full: -1, safe: -1, wounds: -1, marks: [], // DEATH_MARKS running: { from, until, dealt }
       taken: [], // { t, amount }: damage landed on this side, shields included (RECOVERS)
       shields: X.pet?.shield ? [{ amount: X.pet.shield, until: Infinity }] : [], // Mosstomper's, up before the fight
       // GUARDS: bonus resists and healing back a share of damage, until a time; a stance's from the start (Jayce's hammer)
@@ -666,6 +672,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
    */
   const strike = (n, t, amount, key, type) => {
     const me = sides[n], foe = sides[1 - n];
+    if (t < foe.safe - 1e-9) return false; // reviving
     const k = type === "physical" ? "armor" : type === "magic" ? "mr" : null;
     const bonus = k ? foe.guards.filter((g) => g.until > t).reduce((v, g) => v + g[k], 0) : 0;
     if (bonus > 0) {
@@ -696,6 +703,14 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     for (const s of foe.shields) { const soak = Math.min(s.amount, rest); s.amount -= soak; rest -= soak; }
     foe.hp -= rest;
     log.push({ t, who: n, kind: "hit", key, amount });
+    if (foe.hp <= 0 && t < foe.full - 1e-9) { // GROWS' revive, once a fight
+      const r = foe.X.revive;
+      foe.full = -1; foe.revived = true;
+      foe.hp = r.share * foe.top;
+      foe.safe = t + r.rest;
+      for (const s of sides) s.free = Math.max(s.free, foe.safe);
+      log.push({ t, who: 1 - n, kind: "revive", key: "P", amount: foe.hp, until: foe.safe });
+    }
     if (foe.hp <= 0) foe.dead = t;
     return foe.hp <= 0;
   };
@@ -760,6 +775,8 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       const before = me.hp;
       me.hp = Math.min(me.top, me.hp + taken * e.share * (1 + me.X.me.healsReceived.total) * healing(me, t));
       if (me.hp > before) log.push({ t, who: n, kind: "heal", key: e.key, amount: me.hp - before });
+    } else if (e.kind === "full") {
+      if (!me.revived) me.full = t + e.seconds;
     } else if (e.kind === "grow") {
       me.top += e.amount; me.hp += e.amount;
       log.push({ t, who: n, kind: "grow", key: e.key, amount: e.amount });

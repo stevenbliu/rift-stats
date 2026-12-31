@@ -378,7 +378,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const give = {}, take = {};
       for (const [k, token] of Object.entries(b.give ?? {})) {
         const v = value(token) - less;
-        give[k] = k === "as" || k === "asMult" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
+        give[k] = k === "as" || k === "asMult" || k === "armorPen" ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
       }
       for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
@@ -758,6 +758,7 @@ export function simulate(s) {
     for (const f of effects) if (f.rule.again?.(sim, f)) onHits(1, true);
     mark("A");
     procs("A");
+    pump("A");
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += swing();
   };
@@ -850,6 +851,7 @@ export function simulate(s) {
     if (!first) for (const f of effects) f.rule.abilityHit?.(sim, f, slot);
     if (!first) abilityOnHits(slot);
     if (!first) procs(slot);
+    if (!first) pump(slot);
     const ramp = s.ramps?.[slot];
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
@@ -889,6 +891,21 @@ export function simulate(s) {
         }
       }
       sim.action = was;
+    }
+  };
+  /** grows: { P: { by: { A: 1 }, max, each, full, seconds } } stacks of bonus attack damage from hitting (GROWS in labels.js). */
+  const fulls = []; // { t, action, seconds }: each time a hit leaves the stacks at max
+  const pump = (from) => {
+    if (!sim.champion) return;
+    for (const [slot, g] of Object.entries(s.grows ?? {})) {
+      if (!g.by[from]) continue;
+      const key = `grow${slot}`, had = sim.lifts[key], live = had && had.until > sim.t + 1e-9;
+      const n = Math.min(g.max, (live ? sim.state[key] : 0) + g.by[from]);
+      const ad = n * g.each * (n >= g.max ? g.full : 1) * (sim.me.ad.total - (had?.give.ad ?? 0));
+      sim.state[key] = n;
+      sim.lifts[key] = { give: { ad }, until: sim.t + g.seconds };
+      if (Math.abs(ad - (had?.give.ad ?? 0)) > 1e-9) sim.recompute();
+      if (n >= g.max) fulls.push({ t: sim.t, action: from, seconds: g.seconds });
     }
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
@@ -1066,7 +1083,7 @@ export function simulate(s) {
   const dealt = byType.physical + byType.magic + byType.true;
   const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0) * (1 + sim.me.healsReceived.total);
   return {
-    total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields, casts: sim.casts, forms: sim.forms,
+    total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields, casts: sim.casts, forms: sim.forms, fulls,
     left: sim.target.currentHp, time: Math.max(0, sim.t), died: sim.died, me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },
     notes: effects.flatMap((f) => (f.rule.unmodeled ? [`${f.name}: ${f.rule.unmodeled}`] : [])),
   };

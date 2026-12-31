@@ -1206,11 +1206,24 @@ All 46 junglers' passives were then checked for parts that never land in a duel.
   after it is spent (wiki, and PerChampionCD in the game files), `lock` in `NEEDS`. Without the lock she was at 45.3.
 - **Zac's goo** is a toggle, "Goo picked up" (off by default): he has to reach each chunk and the enemy can step on it. One a cast (R drops up to four).
 - Not counted: Wukong's regeneration (0.35% max health per 5 s, up to 2.1%: too small to matter), Rek'Sai's burrowed
-  healing, Evelynn's Demon Shade, Ivern's groves. Zaahen's attack damage stacks and revive are queued.
+  healing, Evelynn's Demon Shade, Ivern's groves. Zaahen: next section.
 
 RMS gap, live Master+ (8 pairs each), before to after: Vi 11.5 to 13.7, Nunu 32.4 to 29.9, Sejuani 31.8 to 27.6, Zac 33.1
 unchanged, 16.2 with goo; worse: Skarner 34.3 to 36.1 (Lee Sin 13 to 37% of fights, 58% of games, but he already
 beat Shaco, Qiyana and Hecarim too often, mean gap now +28), Briar 24.7 to 30.9 (mean +27). Kept: these are the rules.
+
+## Zaahen's Determination, Sejuani's bola (2026-12-31)
+
+- **Zaahen's stacks** (`GROWS` in labels.js, `grows` in the engine): 1.5-2.8% (by level) of his attack damage a stack, doubled
+  at 12, one for each strike (attack, Q, E, R; W two), 5 s refreshed by hits (wiki). The share is taken of total attack
+  damage without the stacks' own. Simplified: they'd all go at once after 5 s; the game drops them over a few seconds.
+- **His revive** is a toggle, "Revive ready" (off by default: 300-120 s cooldown). Dying at 12 stacks he is back 4 s later
+  with 30-75% health, once a fight. Both sides wait those 4 s, their cooldowns too, like the other untargetable times.
+- Also his: R's passive 10-30% armor penetration (in the calculator too) and R healing 33% of its damage. Not counted: 50%
+  damage reduction while R is cast, and E's edge (1.5x + max health damage).
+- RMS gap, live Master+ (8 pairs): 20.0 to 18.8, 24.3 with the revive (he already wins too often against Hecarim and Graves).
+- **Sejuani's R** dealt both its numbers. The wiki has one replacing the other: 125-175 and a 1 s stun, or 200-400 and 1.5 s
+  once the bola flew 425 units. Up close is the default; "Bola from afar" opens with the larger. RMS gap 27.6 to 25.5, 24.8 from afar.
 
 ## Cast times (2026-12-05)
 
