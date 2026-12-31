@@ -1110,7 +1110,9 @@ export function simulate(s) {
         const since = sim.t - seed.last[a];
         if (spec?.until !== undefined && since > spec.until + 1e-9) continue; // too late
         if (spec?.from > since) sim.t += spec.from - since;
-        if (spec) { cast(a, null, seconds, { spec, n }); if (s.strikes?.includes(a)) seed.next = sim.t + swing(); } else sim.t += castTime(a, true);
+        if (spec) { cast(a, null, seconds, { spec, n }); if (s.strikes?.includes(a)) seed.next = sim.t + swing(); }
+        // presses: abilities that can be pressed again; any other one is just not back yet, so the step is skipped.
+        else if (!s.presses || s.presses.includes(a)) sim.t += castTime(a, true);
         continue;
       }
       if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it

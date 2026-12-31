@@ -1368,6 +1368,16 @@ Every jungler's texts were checked for healing that never showed in a fight. Fix
 - **The order search** trades abilities' places in the published combo. An ultimate cast once no longer takes the places of an
   ability the combo repeats: Karthus was shown "R W R R Q R".
 
+## Kill-only effects and skipped steps (2026-12-31)
+
+- **Kill-only effects**: every jungler's text was searched for kills, takedowns and deaths, and the parts that count in a duel
+  checked. None counts one now. Already off: Talon's Q heal, Cho'Gath's passive and R health, Bel'Veth's R (needs a takedown's
+  coral), Naafiri's second R. Viego's possession heal is in his parts but nothing sets it off; the healing his fights show is Q's.
+  Kindred's R ("no one dies") has its own queue item.
+- **A combo step still on cooldown is skipped** and costs no time, unless the ability's text has a recast (Zed's W, Nunu's E,
+  Skarner's Q): that press is real and takes its cast time. Before, each took 0.25 s (Lillia's, Kha'Zix's and Rengar's second Q).
+  Fights won barely move (Rengar 32.9% to 31.9%, eleven others the same): the next attack was waiting for attack speed anyway.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

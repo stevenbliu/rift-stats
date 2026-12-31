@@ -979,6 +979,18 @@ describe("Aatrox's healing and Deathbringer Stance, Rek'Sai going under again (R
   });
 });
 
+describe("combo steps still on cooldown", () => {
+  it("cost nothing unless the ability can be pressed again (Lillia's Q no, Nunu's E yes)", () => {
+    const p = (who: string, ranks: any) => D.prepare({ champ: read(`champions/${who}`), level: 3, items: [], runes: [], shards: [], ranks }, data);
+    /** When the next cast lands, with key pressed once and twice. */
+    const later = (id: string, key: string, then: string) => [[key, then], [key, key, then]].map((opening) =>
+      D.duel({ ...p(id, { Q: 1, W: 1, E: 1, R: 0 }), opening }, p("LeeSin", { Q: 0, W: 0, E: 0, R: 0 }), data, { seconds: 6 }).log.find((e: any) => e.who === 0 && e.kind === "hit" && e.key === then).t);
+    const lillia = later("Lillia", "Q", "W"), nunu = later("Nunu", "E", "Q");
+    expect(lillia[1]).toBeCloseTo(lillia[0], 6);
+    expect(nunu[1]).toBeCloseTo(nunu[0] + 0.25, 6);
+  });
+});
+
 describe("the order search and ultimates", () => {
   it("Karthus' one R never takes the places of his three Qs", () => {
     const X = D.prepare({ champ: read("champions/Karthus"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
