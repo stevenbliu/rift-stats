@@ -89,6 +89,7 @@ export const CHARGES = {
  */
 export const ISOLATED = {
   Khazix: { Q: { 0: off, 1: { times: 1 } } },
+  Chogath: { R: { 2: off } }, // max health per Feast stack: only for a kill, which ends the duel
   Ivern: { E: { 2: off } }, // the second shield only comes when the burst hits no enemy champion
   Zyra: { Q: { 1: off }, E: { 1: off } }, // the plants' damage: SUMMONS
 };
@@ -277,6 +278,15 @@ export const CC_SECONDS = {
  */
 export const CC_IF = {
   Aatrox: { Q: "edges" },
+};
+
+/**
+ * Duels only: slow skillshots that miss unless a condition is on (CONDITIONS key): the cast still takes its time and
+ * cooldown, but deals nothing and stops no one. Casts landed before the fight (set, thrown) hit anyway. Cho'Gath's
+ * Rupture erupts 1.127 s after the cast starts, long enough to walk out of.
+ */
+export const MISSES = {
+  Chogath: { Q: "lands" },
 };
 
 /**

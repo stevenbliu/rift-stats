@@ -503,6 +503,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Kindred's Wolf | `TRAPS`, `ZONES` labels.js | 8.5 s, 0.558 attacks a second + growth + 25% of her bonus | game files and wiki; first bite at once is assumed | none |
 | Daisy and Zyra's plants | `SUMMONS` labels.js | attack speeds, Daisy's damage | game files and wiki; magic damage assumed for Daisy | none |
 | Zed's shadows and Death Mark | `SHADOWS`, `DEATH_MARKS`, `REFUNDS` labels.js | seconds, share | ability texts; 0.95 s cast from the wiki | none |
+| Skillshots that miss | `MISSES` labels.js | which ones | a choice: Cho'Gath's Q only | "Rupture lands" |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -1164,6 +1165,19 @@ Kindred's Wolf turned out to count once. Damage over time ("x a second for y sec
 RMS gap of every jungler before this section's fixes: Ivern 52, Zyra 48, Skarner 34, Elise and Zac 33, Nunu and Sejuani 32,
 Zed and Udyr 31, Taliyah 30, Lillia 28, Shaco and Cho'Gath 26, Briar 25, Karthus 24, Nocturne and Wukong 22, Jarvan IV and
 Shyvana 21, Zaahen 20, the other 25 under 20 (Kindred lowest, 8).
+
+## Rupture misses unless it is set to land (2026-12-31)
+
+Cho'Gath's Q erupts 1.127 s after its cast starts, and the duel had it hit every time. Whether it hits depends on the
+fight, so it is a toggle, "Rupture lands", off by default like Aatrox's Q edges (`MISSES` in labels.js: the cast still
+takes its time and cooldown, but deals nothing and stops no one). "Rupture from range" lands its opening one either way.
+Options: always landing (was; RMS gap 36.9), landing without the knock-up (33.1), knocking up without damage (32.2), missing (26.0).
+Also fixed: R healed him 80/120/160 on the cast, the max health of a Feast stack, which only a kill gives (`ISOLATED`).
+Every jungler's counted heals, shields and damage were checked for "kill" or "takedown" conditions; he was the only one.
+
+RMS gap, live Master+ (8 pairs): 25.1 by default (mean about +17), 36.0 with Rupture landing, before both 36.9. So Rupture was
+only part of it. He still wins too many against Talon, Hecarim and Kha'Zix (+34 to +39), who in games can leave his
+reach; the duel keeps both in range. Not counted either way: Feast stacks he already has (up to 6 from monsters, 80-160 health each, and E's +0.5% each), which would make him stronger.
 
 ## Cast times (2026-12-05)
 

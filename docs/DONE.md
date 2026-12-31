@@ -149,3 +149,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Kindred's Wolf bites for 8.5 s, Q comes back faster in his territory, E pounces on the third attack (RMS gap 32.9 to 7.9).
 - 2026-12-31: InvadeOrNot: every jungler checked for lasting abilities counted as one hit; Ivern's Daisy and Zyra's plants now attack for their whole life (RMS gaps 52.3 to 36.3, 48.2 to 33.4).
 - 2026-12-31: InvadeOrNot: Zed's shadows, Death Mark and passive count (RMS gap 31.4 to 7.9); Cho'Gath's E rides three attacks, Ekko's W passive and Ambessa's second E strike count, Aatrox has a "Chains pull" toggle.
+- 2026-12-31: InvadeOrNot: Cho'Gath's Rupture misses unless "Rupture lands" is on, and Feast no longer heals him without a kill (RMS gap 36.9 to 25.1).

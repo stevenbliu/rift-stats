@@ -1176,8 +1176,8 @@ describe("Cho'Gath's Rupture erupts 1.127 s after its cast (DELAYS, CAST_TIMES) 
     expect(cho(["rupture"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], before: {} });
   });
 
-  it("vs Lee Sin level 3, off: Q's 0.5 s cast, then it hits (80 x 100/135.02 magic resist) and knocks up 1 s at 1.127; the next Q at 6 + 1.127", () => {
-    const Y = lee(), log = mine(cho(), Y), q = log.filter((e: any) => e.key === "Q");
+  it("vs Lee Sin level 3, landing: Q's 0.5 s cast, then it hits (80 x 100/135.02 magic resist) and knocks up 1 s at 1.127; the next Q at 6 + 1.127", () => {
+    const Y = lee(), log = mine(cho(["lands"]), Y), q = log.filter((e: any) => e.key === "Q");
     expect(Y.me.mr.total).toBeCloseTo(35.02375, 6);
     expect(q.slice(0, 2).map((e: any) => [e.kind, e.t])).toEqual([["hit", 1.127], ["cc", 1.127]]);
     expect(q.slice(2).map((e: any) => e.kind)).toEqual(["hit", "cc"]); // the second cast waits for an attack's windup at most
@@ -1188,13 +1188,21 @@ describe("Cho'Gath's Rupture erupts 1.127 s after its cast (DELAYS, CAST_TIMES) 
     expect(log.find((e: any) => e.key === "A").t).toBeCloseTo(0.5, 6); // after Q's 0.5 s cast, not 0.25
   });
 
-  it("vs Lee Sin level 3, on: Q hits and knocks up at 0 with the first attack; the next Q cast at 6 - 1.127 lands at 6", () => {
-    const Y = lee(), log = mine(cho(["rupture"]), Y), q = log.filter((e: any) => e.key === "Q");
+  it("vs Lee Sin level 3, from range and landing: Q hits and knocks up at 0 with the first attack; the next Q cast at 6 - 1.127 lands at 6", () => {
+    const Y = lee(), log = mine(cho(["rupture", "lands"]), Y), q = log.filter((e: any) => e.key === "Q");
     expect(q.map((e: any) => e.kind)).toEqual(["hit", "cc", "hit", "cc"]);
     expect(q[0].t).toBe(0);
     expect(q[1].t).toBe(0);
     expect(q[2].t).toBeCloseTo(6, 6);
     expect(log.find((e: any) => e.key === "A").t).toBe(0);
+  });
+
+  it("not landing (default): Q takes its cast time but does nothing; from range only the opening one hits (MISSES)", () => {
+    const Y = lee(), q = (c: string[]) => mine(cho(c), Y).filter((e: any) => e.key === "Q").map((e: any) => [e.kind, e.t]);
+    expect(q([])).toEqual([]);
+    expect(mine(cho(), Y).find((e: any) => e.key === "A").t).toBeCloseTo(0.5, 6);
+    expect(q(["rupture"])).toEqual([["hit", 0], ["cc", 0]]);
+    expect(D.duel(cho([], { Q: 0, W: 1, E: 1, R: 1 }), Y, data, { seconds: 8 }).log.filter((e: any) => e.key === "R").map((e: any) => e.kind)).toEqual(["hit"]); // Feast's health is for a kill
   });
 });
 

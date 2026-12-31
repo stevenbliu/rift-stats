@@ -470,6 +470,7 @@ export function plainTarget(t, hpPct = 100) {
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
  *   shadows: { by: { W: 5 }, copies: ["Q"] } a cast in by leaves a shadow for its seconds; each one up repeats the casts in copies.
+ *   misses: ["Q"] those casts hit no one (not the ones in set).
  *   refunds: { E: { W: 3 } } casting E takes 3 s off W's running cooldown.
  *   low on a part: only against a target under half health (or that share of it, when below 1). rest: seconds between two of it.
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
@@ -794,7 +795,7 @@ export function simulate(s) {
   /** Seconds a cast takes (castTimes: { Q: 0, Qr: 0 }, Qr for its recasts; 0.25 when not listed). */
   const castTime = (slot, recast) => (recast ? s.castTimes?.[`${slot}r`] : undefined) ?? s.castTimes?.[slot] ?? 0.25;
   const shadows = {}; // by the cast that left it: when it goes
-  const cast = (slot, held, until = Infinity, recast = null, quiet = false) => {
+  const cast = (slot, held, until = Infinity, recast = null, quiet = !recast && !!s.misses?.includes(slot)) => {
     sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
     if (rank < 1) return;
