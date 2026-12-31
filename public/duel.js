@@ -128,6 +128,14 @@ export function prepare(side, data) {
   const armed = dashes.start || conditions.some((c) => c.armed && (ranks[c.armed] ?? 0) > 0);
   build.opt = { ...stacksAt(build, data), ...(armed && { "r8143.on": 1 }), ...side.opt }; // Sudden Impact armed by the opening leap or camouflage
   const bare = computeStats(build, data);
+  // A cast whose next attack is sure to crit (CONDITIONS crit), for the multiplier in its text: what that adds to the attack
+  // and the cast's own damage, over the average crits already counted.
+  for (const c of conditions) for (const [key, token] of Object.entries(c.crit ?? {})) {
+    const mod = abilities.find((a) => a.key === key)?.nums[token]?.e, own = parts[key]?.[0]?.terms[0].e;
+    if (!mod || !own) continue;
+    const ad = ["stat", "ad", "total", 1], usual = ["*", -1, ad, ["stat", "crit", "total", 1], ["+", -1, ["stat", "critDamage", "total", 1]]];
+    parts[key] = [...parts[key], { type: "physical", on: "attack", after: 1, times: 1, dot: 0, alternative: 0, text: "critical strike", terms: [{ e: ["+", ["*", ["+", -1, mod], ["+", ad, own]], usual], scale: 1, of: null }] }];
+  }
   // A form's drains (Darkin Slayer's healing) grow with bonus health: worked out here and set on the parts.
   for (const c of conditions) if (c.drain) {
     const v = abilities.find((a) => a.key === c.drain.by)?.nums[c.drain.share];
@@ -387,6 +395,7 @@ export function countsAt(id, minute) {
  * channeled: ["R"] that first cast's held-before channel (HELD before) was done out of sight: it goes off at once;
  * full: true the side's empower count full at the start (Rek'Sai's Fury from a camp);
  * rested: ["P"] GUARDS entries up as the fight starts, until their linger seconds after the side first takes damage;
+ * crit: { Q: token } the next attack after that cast surely crits, for the multiplier its text names (Shaco from behind);
  * swarm: true the side's SWARMS pets stored to their cap before the fight (Elise's Spiderlings from a camp).
  * noCc: ["E"] those abilities' crowd control dropped (Skarner's Impale with no wall near).
  */
@@ -410,7 +419,8 @@ export const CONDITIONS = {
   Nocturne: [{ key: "umbra", label: "Blades ready", tip: "Umbra Blades ready as the fight starts (his attacks on a camp take 3 s each off its cooldown): his first attack cleaves for 120% AD and heals; off, he used it on the camp just before and it's back after 3 more attacks", unlocked: ["P"] }],
   Nidalee: [{ key: "longthrow", label: "Long javelin", tip: "Opens with a javelin from full range: 3.25x damage on the first hit (up from about halfway)", need: "Q", distance: { Q: 1 } },
     { key: "hunted", label: "Javelin landed", tip: "Her javelin hits as the fight starts (thrown 1 s before, cooldown running): the target is Hunted for 4 s, so she opens in cougar form with a long Pounce that comes back sooner and a 30% stronger Takedown", need: "Q", thrown: ["Q"], ago: 1 }],
-  Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 }],
+  Shaco: [{ key: "boxes", label: "Boxes set", tip: "Two Jack in the Boxes set in the bush before the fight (the last 5 s before): both go off as the fight starts, fearing and hitting, and W is back 10 s in", need: "W", set: ["W", "W"], ago: 5 },
+    { key: "behind", label: "From behind", tip: "Comes out of Deceive behind the target: the attack after each Q crits (Q's own damage too) and deals Backstab's bonus damage; his other attacks and E count as from the front; off, all of them do", need: "Q", crit: { Q: "qcritdamagemod" }, parts: { P: { 0: { times: 1, after: 1, by: ["Q"] } } } }],
   MasterYi: [{ key: "double", label: "Double Strike ready", tip: "Comes straight from a camp with 3 Double Strike stacks (they last 4 s, refreshed by attacks): his first attack strikes twice; off, he starts from none and his 4th attack does", primed: { P: 3 } }],
   XinZhao: [{ key: "determination", label: "Determination ready", tip: "Comes straight from a camp with 2 attacks counted toward Determination (the count is his own, not the target's): his first attack is the third, adding 15-45% AD (by level) and healing; off, he starts from none and his 3rd attack does", primed: { P: 2 } }],
   Sejuani: [{ key: "frost", label: "Frost Armor", tip: "Comes from out of combat, not straight off a large camp (no damage from champions or large monsters for 12 s, fewer by level): Frost Armor's 10 + 75% bonus armor and magic resist are up as the fight starts and linger 3 s after she first takes damage; off, a camp just hit her and it's down", rested: ["P"] }],

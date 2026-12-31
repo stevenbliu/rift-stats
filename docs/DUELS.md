@@ -746,8 +746,12 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   Assumed: the enemy never attacks the clone (killing it would bring the explosion early), it keeps Shaco's attack pace, and
   one shot of one mini box is counted (three appear; how long they fire isn't stated). Live Master+ (8 pairs), RMS gap: 22.0 to 26.2, as the free explosion
   at the start had flattered him; with Boxes set 22.3 to 18.6. Kept because it is the ability's rule, not because it fits
-  better. Next suspects: Backstab (20-35 + 20% bonus AD on attacks from behind, 0 counted) and Deceive's guaranteed crit
-  from behind, both off since a duel has no facing, though he opens from stealth and fears turn the enemy away.
+  better. Next: his attacks from behind.
+- Shaco from behind (2026-12-31, `crit` in a condition): a toggle, as a duel has no facing. The attack after each Deceive
+  crits for the text's multiplier (1 + 60% of bonus crit damage: 1.6x), Deceive's own damage included, over the average
+  crits already counted, and adds Backstab's 20-35 (+20% bonus AD). Left out: Backstab's own crit, its magic damage on E, attacks
+  into the back of a feared enemy, and the clone's. Live Master+ (8 pairs), RMS gap: 26.2 to 22.4; with Boxes set, 18.6 to
+  19.3. Off by default, like the others. Lee Sin still beats him in 84% of fights (39% of games) without the boxes.
 - Rengar's Ferocity, Q ready (2026-12-04, a second Rengar condition, excludes Full Ferocity): Q, W and E cast 6 s
   before (Q's cooldown is 6-4 s), so Q is back at the start and his first Q, right after R's leap or the bush leap,
   is the empowered one; W and E stay on cooldown (E 10 s, W 16-10 s). Known answer: level 9 (Q5 W1 E2 R1), no attacks:

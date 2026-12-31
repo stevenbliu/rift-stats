@@ -765,6 +765,22 @@ describe("Shaco's boxes set (CONDITIONS)", () => {
     expect(clone[0].amount).toBeCloseTo(beside[0].amount * 0.6, 6);
   });
 
+  it("From behind: the attack after Q crits for 1.6x, Q's damage too, and adds Backstab; later attacks are plain", () => {
+    const hits = (c: string[]) => {
+      const X = shaco(c), target = { ...X.me, armor: { total: 0, base: 0, bonus: 0 }, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
+      const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, fight: { seconds: 6, attack: true, casts: X.casts }, endless: true });
+      const at = r.hits.filter((h: any) => ["attack", "onhit"].includes(h.kind)), first = at[0].t;
+      return { ad: X.me.ad.total, crit: X.me.critDamage.total, first: at.filter((h: any) => h.t === first).map((h: any) => h.dealt), later: at.filter((h: any) => h.t > first).map((h: any) => h.dealt) };
+    };
+    const off = hits([]), on = hits(["behind"]);
+    expect(off.first).toHaveLength(1);
+    expect(on.first).toHaveLength(3);
+    const added = on.first.reduce((n: number, x: number) => n + x, 0) - off.first[0];
+    const backstab = 20 + 15 * 2 / 17; // 20-35 by level, at 3; no bonus AD
+    expect(added).toBeCloseTo(0.6 * (on.crit - 1) * (on.ad + 25) + backstab, 1);
+    expect(on.later).toEqual(off.later);
+  });
+
   it("W is back 10 s in (15 s cooldown, set 5 s before), not cast in the opening", () => {
     const X = shaco(["boxes"]), target = { ...X.me, hp: { total: 99999, base: 99999, bonus: 0 }, kind: "champion" };
     const r = E.simulate({ build: X.build, data, target, ranks: X.ranks, parts: X.parts, onHit: X.onHit, opening: X.opening, before: X.before, set: X.set, fight: { seconds: 12, attack: false, casts: X.casts }, endless: true }); // no attacks: W the moment it is ready
