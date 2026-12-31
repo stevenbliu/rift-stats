@@ -898,9 +898,9 @@ describe("InvadeOrNot", () => {
     expect($(page, ".iv-head").textContent).toMatch(/Lee Sin wins an even fight at .*Xin Zhao wins an even fight at/s);
     expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 6 Even start · /);
     expect(page.querySelectorAll(".iv-card").length).toBe(2);
-    // Lee Sin's combo from level 6, "Q W R Q AA E AA", in the order that does best against Xin Zhao's
-    expect($(page, ".iv-card .iv-combo").textContent).toBe("QREQAAWAA↻"); // Q E R Q before Xin Zhao's W 0.5 and R 0.35 cast times
-    expect($(page, ".iv-card .iv-reorder").getAttribute("data-tip")).toBe("Reordered; usual: Q W R Q AA E AA");
+    // Lee Sin's combo from level 6, "Q W R Q W AA E AA E AA", in the order that does best against Xin Zhao's
+    expect($(page, ".iv-card .iv-combo").textContent).toBe("EWREWAAQAAQAA↻");
+    expect($(page, ".iv-card .iv-reorder").getAttribute("data-tip")).toBe("Reordered; usual: Q W R Q W AA E AA E AA");
     expect(page.querySelectorAll(".iv-chart path").length).toBe(2);
     // What the fight leaves out, on the side's card: nothing listed for Lee Sin or Xin Zhao.
     for (const card of page.querySelectorAll(".iv-card")) expect(card.querySelector(".iv-gaps")).toBe(null);
@@ -908,7 +908,7 @@ describe("InvadeOrNot", () => {
     $(page, 'button[data-cell="2:-3"]').click();
     expect(page.location.hash).toBe("#/invade?a=LeeSin&b=XinZhao&u=0&c=2:-3");
     expect($(page, ".iv-detail h2").textContent).toMatch(/^Level 2 Xin Zhao starts 3 s early/);
-    expect($(page, ".iv-card .iv-combo").textContent).toBe("QAAAAEAAEAAWW↻"); // before level 6, Q and W traded
+    expect($(page, ".iv-card .iv-combo").textContent).toBe("QAAAAQAAEAAEAAWW↻"); // before level 6, Q and W traded
     ok(page);
 
     $(page, 'button[data-ult="3"]').click();

@@ -1326,6 +1326,28 @@ can be cast 1 s after Burrow, wiki), Prey Seeker on the way if ready (10 s, wiki
 in that second), then Un-burrow's damage and 1 s knock-up. `bestOrders` adds it only when it leaves her better off. 39.9% to
 51.1% of fights. Not counted: 0.15 s without attacks after surfacing.
 
+## Healing the fights left out (2026-12-31)
+
+Every jungler's texts were checked for healing that never showed in a fight. Fixed, all from the texts and the wiki:
+
+| Jungler | What was missing | Fights won, before to after |
+|---|---|---|
+| Fiddlesticks | W heals 25-55% of its damage before resists; 60% of the cooldown left comes back after a full channel; its missing-health damage comes with the last tick | 48.1% to 75.2% |
+| Ambessa | R's passive: abilities heal 15-20% of their damage, 10-30% armor penetration | 23.3% to 51.0% |
+| Elise | Spider Form attacks: 14-44 magic damage and 6-12 healing by R's rank | 28.6% to 53.3% |
+| Udyr | W: two attacks with 15-20% life steal, healing 1.2% max health each (was once a cast) | 48.1% to 67.1% |
+| Lee Sin | W's recast: 10-26% omnivamp for 4 s; W's and E's recasts count for Flurry; his combos now recast W | 75.7% to 85.7% |
+
+(Six common opponents: Vi, Viego, Jarvan IV, Wukong, Lillia, Diana; levels 3, 6, 9, 13, 18. It shows the size of the change, not whether it is right.)
+
+- **Stuns end Fiddlesticks' W** (`breaks` in HELD): the rest of the channel is lost and it has its full cooldown. If the
+  model had planned the next one sooner, that one is left out. Other channels (Karthus' R, Nunu's R, Master Yi's W,
+  Fiddlesticks' R) still go on after a stun: queued.
+- **Left out, on the side card**: Wukong's regeneration (at most 2.1% max health in 5 s), Kindred's W heal at 100 stacks
+  (at most 47-81, scaled by missing health; how many stacks they arrive with isn't known).
+- Right already, or not for a 1v1: Talon's Q and Cho'Gath's passive (on a kill), Kayn's E (needs terrain), Evelynn's
+  Demon Shade (out of combat), Naafiri's second R (after a takedown), Sion after death.
+
 ## Cast times (2026-12-05)
 
 Each cast took 0.25 s. The champion .bin files have `spellCastTime` (and sometimes `mCastTime`), but they don't

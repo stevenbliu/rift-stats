@@ -979,6 +979,43 @@ describe("Aatrox's healing and Deathbringer Stance, Rek'Sai going under again (R
   });
 });
 
+describe("healing from abilities (Fiddlesticks W, Lee Sin W2, Ambessa R, Udyr W, Elise P)", () => {
+  const side = (id: string, level: number, ranks: any) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks } }, data);
+  const events = (X: any, seconds = 12) => { const Y = side("LeeSin", 1, {}); D.duel(X, Y, data, { seconds }); return X.vs.get(Y).events; }; // before health caps the healing
+  const near = (n: number) => expect.closeTo(n, 6);
+  const tough = (X: any) => ({ ...X, me: { ...X.me, hp: { ...X.me.hp, total: 100000 } } });
+
+  it("Bountiful Harvest rank 1 heals 25% of its 120 before resists over 8 ticks, comes back 60% sooner, and ends when he is stunned", () => {
+    const X = side("Fiddlesticks", 1, { W: 1 }), e = events(X), heals = e.filter((x: any) => x.kind === "heal");
+    expect(heals.slice(0, 7).map((h: any) => h.amount)).toEqual(Array(7).fill(near(120 * 0.25 / 8)));
+    const casts = [...new Set(e.filter((x: any) => x.kind === "hit" && x.key === "W").map((x: any) => x.chan.end - 2))] as number[];
+    expect(casts[1] - casts[0]).toBeCloseTo(2 + 8 * 0.4, 6);
+    // Lee Sin's kick lands half a second in: only the ticks before it.
+    const Y = side("LeeSin", 6, { R: 1 });
+    const log = D.duel(X, Y, data, { seconds: 4, head: 0.6 }).log, stun = log.find((x: any) => x.who === 1 && x.kind === "cc").t;
+    expect(stun).toBeLessThan(2);
+    const drains = log.filter((x: any) => x.who === 0 && x.key === "W");
+    expect(drains.length).toBeGreaterThan(0);
+    expect(drains.filter((x: any) => x.t > stun)).toEqual([]);
+    const next = D.duel(tough(X), Y, data, { seconds: 20, head: 0.6 }).log.find((x: any) => x.who === 0 && x.key === "W" && x.t > stun);
+    expect(next.t).toBeGreaterThanOrEqual(10 - 1e-6); // nothing back: the full 10 s
+  });
+
+  it("each heals its share: Lee Sin 10% after W2, Ambessa 15% of abilities only, Udyr 15% of two attacks, Elise 6 a spider attack", () => {
+    const share = (e: any[], key: string) => { const h = e.filter((x) => x.kind === "hit" && x.key === key), v = e.filter((x) => x.kind === "heal" && x.key === "vamp"); return h.map((x) => (v.find((y) => Math.abs(y.t - x.t) < 1e-9)?.amount ?? 0) / x.amount); };
+    const lee = share(events(side("LeeSin", 1, { W: 1 })), "A");
+    expect(lee[0]).toBe(0);
+    expect(lee).toContainEqual(near(0.1));
+    const amb = events(side("Ambessa", 6, { Q: 1, R: 1 }));
+    expect(share(amb, "Q")[0]).toBeCloseTo(0.15, 6);
+    expect(Math.max(...share(amb, "A"))).toBe(0);
+    expect(share(events(side("Udyr", 1, { W: 1 })), "A").filter((x) => x > 0).slice(0, 2)).toEqual([near(0.15), near(0.15)]);
+    const elise = events(side("Elise", 1, { Q: 1 })).filter((x: any) => x.kind === "heal").map((x: any) => x.amount);
+    expect(elise.length).toBeGreaterThan(0);
+    expect(new Set(elise)).toEqual(new Set([6]));
+  });
+});
+
 describe("Yun Tal Wildarrows", () => {
   it("Flurry's 30% attack speed lasts 6 s from the first attack, not the whole fight", () => {
     const side = (items: number[]) => D.prepare({ champ: read("champions/Kindred"), level: 9, items, runes: [], shards: [], ranks: { Q: 0, W: 0, E: 0, R: 0 } }, data);
@@ -1091,12 +1128,12 @@ describe("Lee Sin's Q1 landed from range (CONDITIONS)", () => {
   const lee = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }, ult?: boolean) => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks, conditions, ...(ult !== undefined && { ult }) }, data);
 
   it("Q1 goes off at the start (cast 1 s before), its recast open; the combo drops Q1 and opens with Q2; Q unlearned: nothing", () => {
-    expect(lee(["q1"])).toMatchObject({ set: ["Q"], before: { Q: 1 }, open: ["Q"], opening: ["Q", "W", "A", "A", "E", "A", "E", "A"] });
-    expect(lee()).toMatchObject({ set: [], open: [], opening: ["W", "A", "A", "E", "A", "E", "A", "Q", "Q"] });
+    expect(lee(["q1"])).toMatchObject({ set: ["Q"], before: { Q: 1 }, open: ["Q"], opening: ["Q", "W", "A", "A", "W", "A", "E", "A", "E", "A"] });
+    expect(lee()).toMatchObject({ set: [], open: [], opening: ["W", "A", "A", "W", "A", "E", "A", "E", "A", "Q", "Q"] });
     expect(lee(["q1"], { Q: 0, W: 1, E: 1, R: 0 })).toMatchObject({ set: [], open: [] });
-    expect(lee(["q1"], { Q: 3, W: 1, E: 1, R: 1 }).opening).toEqual(["Q", "W", "R", "A", "E", "A"]); // "Q W R Q AA E AA": Q2 first
-    expect(lee(["q1"]).combo).toBe("Q W AA AA E AA E AA"); // the side card shows it so
-    expect(lee().combo).toBe("W AA AA E AA E AA Q Q");
+    expect(lee(["q1"], { Q: 3, W: 1, E: 1, R: 1 }).opening).toEqual(["Q", "W", "R", "W", "A", "E", "A", "E", "A"]); // "Q W R Q W AA E AA E AA": Q2 first
+    expect(lee(["q1"]).combo).toBe("Q W AA AA W AA E AA E AA"); // the side card shows it so
+    expect(lee().combo).toBe("W AA AA W AA E AA E AA Q Q");
   });
 
   it("level 3 mirror: Q1 42.06 and Q2 44.26 land at 0 (60 x 100/142.64 armor; Q2 grows by the 5.2% Q1 took of 804.3)", () => {
@@ -2019,8 +2056,8 @@ describe("real junglers", () => {
   const real = (id: string, ult = true, level = 9) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks: { Q: 5, W: 2, E: 2, R: 1 }, ult }, data);
 
   it("open with their combo, before and from level 6", () => {
-    expect(real("LeeSin").opening).toEqual(["Q", "W", "R", "Q", "A", "E", "A"]);
-    expect(real("LeeSin", false).opening).toEqual(["W", "A", "A", "E", "A", "E", "A", "Q", "Q"]);
+    expect(real("LeeSin").opening).toEqual(["Q", "W", "R", "Q", "W", "A", "E", "A", "E", "A"]);
+    expect(real("LeeSin", false).opening).toEqual(["W", "A", "A", "W", "A", "E", "A", "E", "A", "Q", "Q"]);
     expect(real("Jayce", false).opening).toContain("R"); // a form swap, not an ultimate
   });
 
@@ -2394,7 +2431,8 @@ describe("attack speed on a timer (Lee Sin's Flurry)", () => {
 
   it("Lee Sin's passive gives 40% for two attacks after any cast, not all the time", () => {
     const X = D.prepare({ champ: read("champions/LeeSin"), level: 6, items: [], runes: [], shards: [], ranks: { Q: 3, W: 1, E: 1, R: 1 } }, data);
-    expect(X.timed).toEqual([{ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: { as: 0.4 }, seconds: 3, hits: 2 }]);
+    expect(X.timed[0]).toEqual({ slot: "P", by: ["Q", "W", "E", "R"], take: {}, give: { as: 0.4 }, seconds: 3, hits: 2 });
+    expect(X.timed[1]).toEqual({ slot: "W", take: {}, give: { omnivamp: 0.1 }, seconds: 4, again: true }); // Iron Will, from W's recast
     expect(X.build.extra.as ?? 0).toBe(0);
   });
 

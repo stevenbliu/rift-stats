@@ -253,10 +253,11 @@ export function partsOf(ability, labels = {}) {
   // grow: the part grows with the target's missing health, by that fraction more at none left (1: to double).
   // ratio: the part's damage times that plain number of the ability's (Ambessa's Q off its edge: "take 50% damage").
   return parts.map((p, i) => {
-    const { count, grow, cool, ratio, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
+    const { count, grow, cool, ratio, feeds, ...l } = label[i] ?? {}, n = count && ability.nums[count]?.e;
     // cool: { every, less } from the ability's numbers (plain ones only): its own cooldown, and the seconds each other attack takes off.
     // A number stands for itself; cast: seconds an ability hit takes off, by: { Q: 4 } for one ability instead.
     if (cool) l.cool = { ...cool, every: ability.nums[cool.every]?.e ?? 0, less: typeof cool.less === "number" ? cool.less : ability.nums[cool.less]?.e ?? 0 };
+    if (feeds) l.feeds = ability.nums[feeds]?.e ?? 0; // percent of its damage before resists healed back
     let terms = n !== undefined && n !== null ? p.terms.map((t) => ({ ...t, e: ["*", n, t.e] })) : p.terms;
     if (grow) terms = [...terms, { e: grow / 100, scale: 1, of: "perMissing" }];
     const r = ratio && ability.nums[ratio]?.e;
@@ -334,7 +335,7 @@ export function computeStats(build, data) {
   set("crit", Math.min(1, flat.crit ?? 0), 0);
   set("critDamage", base.critDamage + (flat.critDamage ?? 0), base.critDamage);
   set("haste", flat.haste ?? 0, 0);
-  for (const k of ["basicHaste", "ultHaste", "lethality", "magicPen", "lifesteal", "omnivamp", "healPower", "tenacity", "range", "shieldPower", "healsReceived", "shieldsReceived"]) set(k, (base[k] ?? 0) + (flat[k] ?? 0), base[k] ?? 0);
+  for (const k of ["basicHaste", "ultHaste", "lethality", "magicPen", "lifesteal", "omnivamp", "abilityVamp", "healPower", "tenacity", "range", "shieldPower", "healsReceived", "shieldsReceived"]) set(k, (base[k] ?? 0) + (flat[k] ?? 0), base[k] ?? 0);
   out.hpRegen = { total: base.hpRegen * (1 + (flat.hpRegenPct ?? 0)) + (flat.hpRegen ?? 0), base: base.hpRegen };
   out.manaRegen = { total: base.manaRegen * (1 + (flat.manaRegenPct ?? 0)), base: base.manaRegen };
   // Percent penetration from different sources multiplies.
@@ -356,7 +357,8 @@ export function heldFor(ability, held, rank) {
   if (!how || ability.alt) return undefined;
   const e = typeof v === "string" ? ability.nums?.[v]?.e : v;
   const seconds = Array.isArray(e) && e[0] === "rank" ? e[Math.min(Math.max(rank, 1), e.length - 1)] : e;
-  return seconds > 0 ? { [how]: seconds } : undefined;
+  const { refund, breaks } = held[ability.slot]; // over only: see Fiddlesticks in HELD
+  return seconds > 0 ? { [how]: seconds, ...(refund && { refund }), ...(breaks && { breaks }) } : undefined;
 }
 
 /**
@@ -379,7 +381,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const give = {}, take = {};
       for (const [k, token] of Object.entries(b.give ?? {})) {
         const v = value(token) - less;
-        give[k] = ["as", "asMult", "armorPen", "omnivamp", "healsReceived"].includes(k) ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
+        give[k] = ["as", "asMult", "armorPen", "omnivamp", "healsReceived", "lifesteal", "abilityVamp"].includes(k) ? v / 100 : b.of ? (v / 100) * statOf(x.me, k, "total") : v;
       }
       for (const [k, token] of Object.entries(b.take ?? {})) take[k] = k.endsWith("Flat") ? value(token) : value(token) / 100;
       const key = `${slot}${i}`, n = Math.max(0, Math.min(b.max ?? 1, Math.floor(set[key] ?? (b.always ? 1 : 0))));
@@ -389,7 +391,7 @@ export function abilityBuffs(abilities, buffs, ranks, set, x) {
       const more = Object.fromEntries(Object.entries(b.more ?? {}).map(([k, token]) => [k, value(token) / 100]));
       const pack = Object.fromEntries(Object.entries(b.pack ?? {}).map(([k, token]) => [k, value(token)]));
       const parts = { ...(b.more && { more }), ...(b.pack && { pack }) };
-      if (onCast) timed.push({ slot, take, give, seconds, ...parts, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }), ...(b.strong && { strong: true }), ...(b.weak && { weak: true }) });
+      if (onCast) timed.push({ slot, take, give, seconds, ...parts, ...(b.by && { by: b.by }), ...(b.hits && { hits: b.hits }), ...(b.strong && { strong: true }), ...(b.weak && { weak: true }), ...(b.again && { again: true }) });
       for (const [k, v] of Object.entries(give)) extra[k] = (extra[k] ?? 0) + v * n;
       for (const [k, v] of Object.entries(take)) if (k.endsWith("Flat")) flat[k] = (flat[k] ?? 0) + v * n; else keep[k] *= 1 - v * n;
     });
@@ -533,13 +535,15 @@ export function simulate(s) {
     deal(type, raw, label, kind, more = {}) {
       if (!(raw > 0)) return 0;
       if (type === "adaptive") type = sim.me.adType ? "physical" : "magic";
-      const hit = { t: sim.t, action: sim.action, type, raw, label, kind, ...more };
+      const hit = { t: sim.t, action: sim.action, type, raw, label, kind, ...(sim.chan && { chan: sim.chan }), ...more };
       let amp = 1;
       if (kind !== "pure") for (const f of effects) amp *= f.rule.amp?.(sim, hit, f) ?? 1;
       for (const a of s.amps ?? []) amp *= 1 + a;
       hit.amp = amp;
       hit.dealt = raw * amp * mitigation(sim.resist(type));
       if (sim.me.healsReceived.total) hit.heals = sim.me.healsReceived.total; // for life steal and omnivamp in duels
+      // Life steal, omnivamp and healing from abilities only (Ambessa's R), as they are now: for duels.
+      hit.vamp = sim.me.omnivamp.total + (["attack", "onhit"].includes(kind) ? sim.me.lifesteal.total : 0) + (kind === "ability" ? sim.me.abilityVamp.total : 0);
       sim.hits.push(hit);
       sim.target.currentHp = Math.max(s.endless ? 1 : 0, sim.target.currentHp - hit.dealt);
       sim.target.missingHp = sim.target.hp.total - sim.target.currentHp;
@@ -555,7 +559,7 @@ export function simulate(s) {
     /** missing: a share of the healer's own missing health on top, worked out where its health is known (duels). */
     heal(amount, label, missing = 0) {
       const f = (1 + sim.me.healPower.total) * (1 + sim.me.healsReceived.total);
-      if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * f, ...(missing > 0 && { missing: missing * f }) });
+      if (amount > 0) sim.heals.push({ t: sim.t, action: sim.action, label, amount: amount * f, ...(sim.chan && { chan: sim.chan }), ...(missing > 0 && { missing: missing * f }) });
     },
     shield(amount, label) { if (amount > 0) sim.shields.push({ t: sim.t, action: sim.action, label, amount: amount * (1 + sim.me.healPower.total) * (1 + sim.me.shieldsReceived.total) }); },
   };
@@ -669,6 +673,7 @@ export function simulate(s) {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       if (repeat && (p.once || p.after || p.cool)) continue;
+      if (p.form !== undefined && p.form !== (sim.state.side ?? 0)) continue; // a swapped form's own attacks (Elise)
       if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || (p.low && !under(p.low)) || !due(slot, p)) continue;
       if (p.rest && !sim.ready(`rest${slot}`, p.rest)) continue;
       if (p.after && s.restarts?.includes(slot)) sim.state[`restart${slot}`] = sim.t;
@@ -766,6 +771,7 @@ export function simulate(s) {
     mark("A");
     procs("A");
     pump("A");
+    for (const l of Object.values(sim.lifts)) if (l.hits && !--l.hits) { l.until = sim.t; sim.settle(); } // for the next attacks only (Udyr's W)
     for (const [k, o] of Object.entries(s.cuts ?? {})) sim.state[`sooner${k}`] = (sim.state[`sooner${k}`] ?? 0) + o.by * (o.bullets + (o.crit - o.bullets) * Math.min(1, sim.me.crit.total));
     for (const f of effects) f.rule.afterAttack?.(sim, f);
     sim.t += swing();
@@ -804,14 +810,14 @@ export function simulate(s) {
     return v;
   };
   /** What an ability leaves on the target when cast, such as Garen's armor shred: from now, for its seconds. */
-  const leave = (slot, strong = false) => {
+  const leave = (slot, strong = false, recast = false) => {
     for (const [i, t] of (s.timed ?? []).entries()) {
-      if (!(t.by ?? [t.slot]).includes(slot) || (t.strong && !strong) || (t.weak && strong)) continue;
+      if (!(t.by ?? [t.slot]).includes(slot) || (t.strong && !strong) || (t.weak && strong) || (t.again && !recast)) continue;
       const key = `timed${i}`;
       for (const [k, v] of Object.entries(t.take ?? {})) (k.endsWith("Flat") ? sim.flatCut : sim.cut)[k.startsWith("armor") ? "armor" : "mr"][key] = v;
       if (t.give?.as) fast[t.same ?? key] = { as: t.give.as, until: Math.max(sim.t + t.seconds, t.same ? fast[t.same]?.until ?? 0 : 0), hits: t.hits ?? Infinity };
       const { as: _, ...stats } = t.give ?? {};
-      if (Object.keys(stats).length) { sim.lifts[key] = { give: stats, until: sim.t + t.seconds }; sim.recompute(); }
+      if (Object.keys(stats).length) { sim.lifts[key] = { give: stats, until: sim.t + t.seconds, ...(t.hits && { hits: t.hits }) }; sim.recompute(); }
       if (t.more || t.pack) sim.boosts[key] = { more: t.more, pack: t.pack, until: sim.t + t.seconds };
       sim.ends[key] = sim.t + t.seconds;
     }
@@ -841,7 +847,7 @@ export function simulate(s) {
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
     if (!recast || recast.spec.rearm) rearm(slot); // a recast that re-enters stealth arms Unseen Threat again
-    if (held?.over && !recast) { during(slot, rank, held.over, until); leave(slot, !!strong); return; }
+    if (held?.over && !recast) { during(slot, rank, held.over, until, held.breaks); sim.chan = undefined; leave(slot, !!strong); return; }
     if (held?.before && !recast) {
       sim.t = Math.min(sim.t + held.before, until);
       for (const f of effects) f.rule.tick?.(sim, f);
@@ -883,7 +889,7 @@ export function simulate(s) {
     if (!first && ramp) sim.state[`ramp${slot}`] = { n: Math.min(ramp.max, rampOf(slot) + 1), until: sim.t + ramp.seconds };
     if (!first && s.mark?.by?.includes(slot)) sim.state.marked = sim.t + s.mark.seconds;
     mark(slot);
-    leave(slot, !!strong);
+    leave(slot, !!strong, !!recast);
     sim.t += castTime(slot, !!recast);
   };
   /**
@@ -936,19 +942,22 @@ export function simulate(s) {
     }
   };
   /** A held ability: its damage comes evenly, about a quarter of a second apart. Ends early when the target dies. */
-  const during = (slot, rank, seconds, until) => {
+  const during = (slot, rank, seconds, until, breaks) => {
     const parts = (s.parts?.[slot] ?? []).filter((p) => p.on === "cast" && p.times);
     const n = Math.max(1, Math.round(seconds / 0.25)), start = sim.t;
+    if (breaks) sim.chan = { start, end: start + seconds, ready: start + cdOf(s.fight?.casts.find((x) => x.key === slot) ?? { key: slot, cd: 0 }) }; // on its hits and heals, so a duel can end it early
     for (let i = 0; i < n; i++) {
       sim.t = Math.min(start + (i * seconds) / n, until);
       if (i) for (const f of effects) f.rule.tick?.(sim, f);
       if (sim.died !== undefined || sim.t >= until - 1e-9) return;
       let dealt = false;
       for (const p of parts) {
-        const amount = partAmount(p, sim.x(rank)) * timesOf(p), power = slot[0] === "R" ? ultAmp(effects, sim) : 1;
+        if (p.last && i < n - 1) continue; // all of it with the last tick
+        const amount = partAmount(p, sim.x(rank)) * timesOf(p) * (p.last ? n : 1), power = slot[0] === "R" ? ultAmp(effects, sim) : 1;
         if (p.type === "heal") sim.heal((amount * power) / n, slot);
         else if (p.type === "shield") { if (!i) sim.shield(amount * power, slot); } else {
           sim.deal(p.type, amount / n, p.dot ? "Damage over time" : "Ability", p.dot ? "dot" : "ability", { slot, first: !i && !dealt, aoe: s.aoe?.[slot] });
+          if (p.feeds && sim.champion) sim.heal((amount / n) * evaluate(p.feeds, sim.x(rank)) / 100, slot);
           dealt = true;
         }
       }
@@ -1006,7 +1015,9 @@ export function simulate(s) {
     if (!c.charges) {
       last[c.key] = t;
       delete sim.state[`sooner${c.key}`];
-      const fix = (hunted() ? s.mark.cd?.[c.key] : undefined) ?? (t < (sim.state.zone ?? -1) - 1e-9 ? s.zone.cd[c.key] : undefined);
+      // refund: that share of the cooldown left after a full channel is given back (Fiddlesticks' W).
+      const back = c.held?.refund ? c.held.over + Math.max(0, cdOf(c) - c.held.over) * (1 - c.held.refund) : undefined;
+      const fix = back ?? (hunted() ? s.mark.cd?.[c.key] : undefined) ?? (t < (sim.state.zone ?? -1) - 1e-9 ? s.zone.cd[c.key] : undefined);
       if (fix === undefined) delete fixedCd[c.key]; else fixedCd[c.key] = fix;
       return;
     }
@@ -1029,7 +1040,7 @@ export function simulate(s) {
       if (sim.died !== undefined) break;
       const t = sim.t, ready = later.find((c) => mine(c) && at(c) <= t + 1e-9 && stacked(c.key));
       const other = !ready && swap && at(swap) <= t + 1e-9 && later.some((c) => !mine(c) && at(c) <= t + 1e-9);
-      if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); form = 1 - form; }
+      if (other) { const key = form && swap.back ? swap.back : swap.key; sim.action = key; spend(swap, last, t); cast(key, swap.held, seconds); sim.state.side = 1 - form; form = 1 - form; }
       else if (ready) {
         sim.action = ready.key; spend(ready, last, t);
         let held = ready.held;
@@ -1098,7 +1109,7 @@ export function simulate(s) {
       if (!stacked(a)) continue; // not enough stacks yet: the combo goes on without it
       if (c) { spend(c, seed.last, sim.t); recasts[a] = 0; }
       const key = c?.swap && seed.form && c.back ? c.back : a; // swapping back: the other form's R (Jayce's Mercury Hammer)
-      if (c?.swap) seed.form = 1 - seed.form;
+      if (c?.swap) sim.state.side = seed.form = 1 - seed.form;
       const held = unheld.delete(a) && c?.held?.before ? { ...c.held, before: 0 } : c?.held;
       cast(key, held, seconds); gain(a);
       load(a);
@@ -1127,7 +1138,7 @@ export function simulate(s) {
   const byType = { physical: 0, magic: 0, true: 0 };
   for (const h of sim.hits) byType[h.type] += h.dealt;
   const dealt = byType.physical + byType.magic + byType.true;
-  const vamp = sim.hits.reduce((n, h) => n + h.dealt * (sim.me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? sim.me.lifesteal.total : 0)), 0) * (1 + sim.me.healsReceived.total);
+  const vamp = sim.hits.reduce((n, h) => n + h.dealt * h.vamp, 0) * (1 + sim.me.healsReceived.total);
   return {
     total: dealt, byType, hits: sim.hits, heals: [...sim.heals, ...(vamp > 0.5 ? [{ label: "Life steal and omnivamp", amount: vamp }] : [])], shields: sim.shields, casts: sim.casts, forms: sim.forms, fulls,
     left: sim.target.currentHp, time: Math.max(0, sim.t), died: sim.died, me: sim.me, resists: { armor: sim.resist("physical"), mr: sim.resist("magic") },

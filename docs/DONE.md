@@ -158,3 +158,4 @@ One line per finished queue item, newest first.
 - 2026-12-31: InvadeOrNot: Wukong's and Graves' armor stacks build up in the fight, Graves' E comes back sooner with each bullet, late recasts are dropped.
 - 2026-12-31: InvadeOrNot: Graves reloads after two shots; both sides try an attack between two casts, so Zac's far Slingshot no longer reads worse.
 - 2026-12-31: InvadeOrNot: Aatrox heals, his R no longer stuns champions and his passive's cooldown shortens with hits; Rek'Sai can go under again mid-fight.
+- 2026-12-31: InvadeOrNot: healing added for Fiddlesticks, Ambessa, Elise, Udyr and Lee Sin after checking every jungler; stuns end Fiddlesticks' W.

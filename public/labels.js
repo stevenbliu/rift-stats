@@ -24,7 +24,8 @@ const next = (after = 1, max = after) => ({ on: "attack", times: 1, after, max }
 export const RECASTS = {
   Aatrox: { Q: [{ scale: 1.25 }, { scale: 1.5625 }] }, // each 25% more than the one before
   Evelynn: { Q: [{ parts: [0] }, { parts: [0] }, { parts: [0] }] }, // more spikes
-  LeeSin: { Q: [{ parts: [1], moved: true, until: 3 }] }, // Resonating Strike; until: seconds after the cast it can still be recast
+  // W and E again (no damage): Iron Will's omnivamp (BUFFS), and each is a cast for Flurry.
+  LeeSin: { Q: [{ parts: [1], moved: true, until: 3 }], W: [{ parts: [], until: 3 }], E: [{ parts: [], until: 3 }] }, // Resonating Strike; until: seconds after the cast it can still be recast
   Sylas: { E: [{ parts: [0], moved: true }] }, // Abduct
   MonkeyKing: { R: [{}] }, // a second spin
   Nocturne: { R: [{ parts: [0], moved: true }] }, // the dash
@@ -490,7 +491,8 @@ export const HELD = {
   Akshan: { R: { before: "channelduration" } },
   Belveth: { E: { over: "totalduration" } },
   Briar: { E: { before: 1 } }, // charged in full (wiki: 1 s, can't be interrupted); let go at once it deals a fortieth
-  Fiddlesticks: { W: { over: 2 }, R: { before: "channeltime" } },
+  // refund: that share of the cooldown left comes back after a full channel; breaks: crowd control ends it (wiki, 2026-12-31).
+  Fiddlesticks: { W: { over: 2, refund: 0.6, breaks: true }, R: { before: "channeltime" } },
   Garen: { E: { over: "duration" } },
   Karthus: { R: { before: 3 } }, // "channels for 3 seconds" (a plain number in the text)
   Katarina: { R: { over: "duration" } },
@@ -521,7 +523,7 @@ const shredFlat = (armor, mr, o) => ({ take: { armorFlat: armor, ...(mr && { mrF
 export const BUFFS = {
   // Aatrox: E's healing from damage always; World Ender's attack damage and stronger healing for its 10 s.
   Aatrox: { E: [pas({ give: { omnivamp: "totalevamp" } })], R: [{ give: { ad: "rtotaladamp*100" }, of: 1, cast: "rduration" }, { give: { healsReceived: "rhealingamp*100" }, cast: "rduration" }] },
-  Ambessa: { P: [as("calc_attack_speed")] },
+  Ambessa: { P: [as("calc_attack_speed")], R: [pas({ give: { armorPen: "armor_penetration*100", abilityVamp: "calc_omnivamp" } })] },
   Ashe: { Q: [as("bonusas")] },
   Belveth: { P: [as("sheenspeedperstack", { cast: "sheenduration", by: ["Q", "W", "E", "R"] }), as("attackspeedperstack", { max: 200 })], R: [{ give: { hp: "maxhealthondevour", asMult: "totalasmod*100" } }] }, // P0: 3 s after any cast; P1: Lavender stacks, one per count; R0: true form after eating a Void Coral (off unless set)
   Blitzcrank: { W: [as("attackspeedmod*100")] },
@@ -553,7 +555,7 @@ export const BUFFS = {
   Kindred: { Q: [as("totalqattackspeed", { cast: "baseasduration" })] },
   Kled: { W: [as("attackspeed*100")] },
   KogMaw: { Q: [pas(as("attackspeed*100")), shred("shredamount", "shredamount")] },
-  LeeSin: { P: [as("passiveas", { cast: 3, by: ["Q", "W", "E", "R"], hits: 2 })] }, // Flurry: any cast, two attacks
+  LeeSin: { P: [as("passiveas", { cast: 3, by: ["Q", "W", "E", "R"], hits: 2 })], W: [{ give: { omnivamp: "lifestealandspellvamp" }, cast: "lifestealandspellvamptime", again: 1 }] }, // Flurry: any cast, two attacks; Iron Will: from W's recast
   Leona: { W: [armorMr("bonusarmortooltip", "bonusmrtooltip")] },
   Locke: { W: [as("attackspeed")] },
   Lulu: { W: [as("asbonus*100")] },
@@ -598,7 +600,7 @@ export const BUFFS = {
   Tryndamere: { Q: [{ give: { ad: "maximumbonusad" } }] },
   TwistedFate: { E: [pas(as("attackspeedbonus"))] },
   Twitch: { Q: [as("attackspeedmod*100")], R: [{ give: { ad: "bonusad" } }] },
-  Udyr: { Q: [as("attackspeedbase*100", { cast: "attackspeeddurationbase" })] },
+  Udyr: { Q: [as("attackspeedbase*100", { cast: "attackspeeddurationbase" })], W: [{ give: { lifesteal: "lifesteal*100" }, cast: "shieldduration", hits: 2 }] }, // W: next two attacks
   Veigar: { P: [{ give: { ap: "apperstack" }, max: 3000 }] },
   Vi: { W: [{ ...shred("shredamount"), ...as("attackspeed") }] },
   Viego: { E: [as("attackspeed*100", { cast: "mistduration" })] }, // while in the Mist: taken as the whole Mist
@@ -627,13 +629,16 @@ export const LABELS = {
   Diana: { R: { 1: off } },
   DrMundo: { E: { 1: off } },
   Ekko: { P: { 0: nth(3) }, W: { 0: { ...everyAttack, low: 0.3 } } }, // W: attacks on a target below 30% health
-  Elise: { P: { 0: off, 1: off } },
+  // Spider Form attacks only; 14-44 and 6-12 by R's rank (the text has rank 1's; wiki, 2026-12-31).
+  Elise: { P: { 0: { on: "attack", times: 1, form: 1, step: { by: "R", each: 10 } }, 1: { on: "attack", times: 1, form: 1, step: { by: "R", each: 2 } } } },
   Evelynn: { Q: { 1: next(3), 2: { times: 3 } } },
   Fizz: { W: { 0: once } },
   Galio: { P: { 0: { on: "instead", times: 1, once: 1 } } },
   Gangplank: { P: { 0: once }, R: { 1: off } },
   Garen: { E: { 0: { times: 7, more: 0.25 } } }, // the nearest enemy takes 25% more
   Gnar: { W: { 0: nth(3) } },
+  // Bountiful Harvest heals a share of what it deals before resists; its missing-health damage comes with the last tick.
+  Fiddlesticks: { W: { 0: { feeds: "vamppercentage" }, 1: { feeds: "vamppercentage", last: 1 } } },
   Graves: { P: { 0: { on: "instead", times: 1, critTimes: 1, critMult: 0.5 }, 1: { on: "instead", times: 3, critTimes: 5, critMult: 0.5 } } },
   Gwen: { Q: { 0: { follow: { plus: 1, max: 4, for: 6 } } }, R: { 0: { times: 1 }, 1: off, 2: off } },
   Heimerdinger: { R: { 0: off, 1: off, 4: off } },
@@ -694,7 +699,7 @@ export const LABELS = {
   Thresh: { E: { 0: off, 1: { on: "attack", times: 0 } } },
   TwistedFate: { W: { 0: off, 1: off } }, // the gold card
   Twitch: { E: { 1: { follow: { max: 6, for: 6, keep: 1 } }, 2: { follow: { max: 6, for: 6, keep: 1 } } } },
-  Udyr: { Q: { 1: next(2) }, R: { 0: { times: 4 }, 1: next(2) } },
+  Udyr: { Q: { 1: next(2) }, W: { 1: next(2) }, R: { 0: { times: 4 }, 1: next(2) } },
   Urgot: { W: { 0: { on: "cast", times: 12 } } }, // 3 a second for 4 seconds
   Varus: { W: { 0: everyAttack, 1: { on: "cast", times: 3 }, 3: off } },
   Vayne: { W: { 0: nth(3) } },
@@ -719,11 +724,12 @@ export const LABELS = {
 export const GAPS = {
   Ambessa: [["P", "buff after each ability"]],
   Diana: [["P", "attack speed after spells"]],
-  Elise: [["P", "spider form healing"]],
+  Kindred: [["W", "heal at 100 stacks"]],
   Jayce: [["R", "swap bonuses beyond R's own damage"]],
   Karthus: [["P", "casting after death"]],
   Khazix: [["P", "evolutions (Q refund, W slow)"]],
   Naafiri: [["P", "Prey Drive's length (3 s assumed)"]],
+  MonkeyKing: [["P", "health regeneration (up to 2.1% in 5 s)"]],
   Qiyana: [["Q", "Wild stealth and Ice root"], ["R", "terrain stun length (1 s)"]],
   Rengar: [["P", "Bonetooth stacks"], ["W", "cleanse"], ["R", "leap"]],
   Shyvana: [["R", "fury from the clear (full bar assumed)"], ["E", "dragon trail (2 s in it assumed)"]],

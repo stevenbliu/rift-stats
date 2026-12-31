@@ -14,7 +14,7 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Other delayed effects** (`DELAYS`: Ekko's W and Cho'Gath's Q; check the junglers' texts for "after a delay", e.g. Lillia's R, Ivern's and Zyra's); done when each found is timed with a test.
 - [ ] **Cho'Gath's Q slow** (60% for 1.5 s after the knock-up; slows aren't modeled); done when a slow changes a fight with a test, or the rule is in DUELS.md.
 - [ ] **Other passives on a cooldown that attacks shorten** (`cool`: Umbra Blades only); done when the junglers' passives are checked for it, with a test per fix.
-- [ ] **Healing missing from other junglers** (Aatrox had none until 2026-12-31: check every jungler's texts for heals, omnivamp and healing boosts that never show in a fight's log); done when each found is modeled with a test or listed in GAPS.
+- [ ] **Stuns end the other channels** (Karthus' R, Nunu's R, Master Yi's W, Fiddlesticks' R; Fiddlesticks' W does, `breaks` in HELD); done when each the wiki says can be interrupted is, with a test.
 - [ ] **Kill-only effects in other junglers' parts** (Talon's Q heal counted every cast until SET_UP); done when the junglers' texts are checked for "if this kills" parts, with a test per fix.
 - [ ] **Jayce's gate once per its cooldown** (gated toggle boosts every Shock Blast; gate 16-10 s, Q 8 s); done when only the first in the gate's cooldown is gated, with a test.
 - [ ] **A combo step still on cooldown wastes 0.25 s** (Kha'Zix's last Q before his evolved third R); done when a failing test shows it and it is fixed or justified.
@@ -28,7 +28,6 @@ Scheduled sessions take the first unchecked item under **Queue**, one per run. R
 - [ ] **Prey Drive's real length** (3 s assumed; Packmates' frenzy after a cast); done when found in the files or the wiki and the label uses it.
 - [ ] **Page test for the side card's gap list** (no sample jungler has a gap since Lee's Q2 grows); done when test/pages.test.ts shows one.
 - [ ] **Cast times for Diana, Vi, Warwick, Nidalee and Kindred** (wiki infoboxes); done when listed with a test.
-- [ ] **Elise's spider form attacks** (passive's magic damage and heal are off in LABELS; she wins 6-34% of fights vs 47-60% of games even with Spiderlings); done when they count in spider form only, with a test.
 - [ ] **Pets the other side can kill** (Elise's Spiderlings live until she swaps back; 80+ health, area damage kills them); done when their health is read and a test shows one dying, or the rule justified in DUELS.md.
 - [ ] **Item and rune gaps on the side card** (`gapsOf` in effects.js, pets and Smite left out as duels model them); done when a test shows one.
 
@@ -72,6 +71,7 @@ Built on branch `todo/calculator` (on top of `todo/champion-page`), first versio
 - [x] Ashe Q (off until set to 1), Azir W (counts as an ability: no crits, on-hits only if ticked), Graves (four bullets, six on a crit), Sylas and Galio passives. Not certain: whether Azir's soldiers apply on-hits, and Ashe's own crit rule with "always" or "never".
 - [x] **Stat changes by hand.** "Extra buffs and debuffs" adds stats, target reductions and a damage change; saved in the link. Not checked visually.
 - [x] **Stat changes from abilities.** `BUFFS` in `public/labels.js` lists about 80 champions' attack speed, AD, AP, armor, magic resist and shreds, shown under the combo as "<champion>'s ability effects" (permanent ones on). They count for the whole combo, except those marked `cast`, which start when that ability is used and last their seconds (only Garen's E so far). Stacks such as Garen's W resists are set there too. Checked against the texts, not in the game.
+- [ ] **Shares of omnivamp read wrong in ability texts** (Ambessa's R: "+5000% per 100 omnivamp" should be 50% of her omnivamp); done when it reads right in the calculator.
 - [ ] **More "when cast" effects.** Mark the other shreds and timed buffs with `cast` in `BUFFS`: Jarvan IV Q, Kayle Q, Yorick E, Vi W, Evelynn W, Karthus W, Corki E, Kog'Maw Q and the attack speed buffs that only last a few seconds. Also allow `give` (stats on yourself) on a timer; only `take` is timed now.
 - [ ] **Garen's E.** It counts 7 spins and the nearest enemy's 25% more. In the game the spins grow with bonus attack speed (and maybe level), and the ability text shows "?" for the count. Find the rule and use it.
 - [ ] Not listed there: forms (Gnar, Jayce, Rell, K'Sante, Shyvana's dragon), Bel'Veth's stacks, Olaf's and Volibear's health- or hit-based attack speed, Udyr's awakened stances, Varus, Yuumi, Renata and Orianna on allies, Trundle's and Rell's stolen resistances on themselves, damage reductions, bonus-armor ignore (Yasuo). Effects that follow from them (a shred raising later hits only) are averaged over the combo.

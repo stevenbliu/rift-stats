@@ -13,7 +13,7 @@ export const COMBOS = {
   Udyr: ["E AA AA Q AA AA W AA AA", "E AA AA R AA AA Q AA AA W AA AA"],
   Taliyah: ["E W Q AA", "E W Q AA"],
   Zaahen: ["E Q AA W Q AA", "E Q AA W Q AA R AA"],
-  LeeSin: ["W AA AA E AA E AA Q Q", "Q W R Q AA E AA"],
+  LeeSin: ["W AA AA W AA E AA E AA Q Q", "Q W R Q W AA E AA E AA"],
   JarvanIV: ["E Q AA W AA", "E Q AA R AA"],
   Graves: ["W AA E AA Q AA", "W Q AA E AA R AA"],
   Hecarim: ["E W AA Q AA", "E W AA Q AA R AA"],

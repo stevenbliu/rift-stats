@@ -143,6 +143,8 @@ export function prepare(side, data) {
     const share = v ? evaluate(v.e, { level, me: bare, target: {}, melee: bare.melee, rank: 1 }) : 0;
     for (const [key, list] of Object.entries(c.drain.parts)) for (const [i, plus] of list) if (parts[key]?.[i]) parts[key][i] = { ...parts[key][i], drain: share + plus };
   }
+  // A flat step for each rank past the first of another ability (step in LABELS: Elise's spider attacks by R).
+  for (const list of Object.values(parts)) for (const p of list) if (p.step && ranks[p.step.by] > 1) p.terms = [...p.terms, { e: p.step.each * (ranks[p.step.by] - 1), scale: 1, of: null }];
   const stacks = Object.assign({ ...side.stacks }, ...conditions.map((c) => c.counts ?? {}));
   const counts = { ...(side.counts ?? countsAt(champ.id, build.minute)) };
   for (const c of conditions) for (const [k, n] of Object.entries(c.buffs ?? {})) counts[k] = (counts[k] ?? 0) + n;
@@ -547,11 +549,11 @@ function timeline(X, Y, data, seconds) {
     const cast = (h.kind === "ability" || h.burst) && spell(h.action);
     if (h.kind === "ability" && X.deathMarks?.[h.action]) continue; // lands as the mark ends
     const t = h.t + hitLate(h);
-    events.push({ t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.kind === "ability" && X.traps?.[h.action] && { trap: X.traps[h.action], current: h.current }), ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
-    const vamp = h.dealt * (me.omnivamp.total + (["attack", "onhit"].includes(h.kind) ? me.lifesteal.total : 0)) * (1 + (h.heals ?? me.healsReceived.total));
-    if (vamp > 0) events.push({ t, kind: "heal", amount: vamp, key: "vamp", cast });
+    events.push({ t, kind: "hit", amount: h.dealt, key: h.action || "A", type: h.type, cast, ...(h.chan && { chan: h.chan }), ...(h.kind === "ability" && X.traps?.[h.action] && { trap: X.traps[h.action], current: h.current }), ...(h.left !== undefined && { slot: h.slot, left: h.left }) });
+    const vamp = h.dealt * h.vamp * (1 + (h.heals ?? me.healsReceived.total));
+    if (vamp > 0) events.push({ t, kind: "heal", amount: vamp, key: "vamp", cast, ...(h.chan && { chan: h.chan }) });
   }
-  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.missing && { missing: h.missing }) });
+  for (const h of r.heals) if (h.t !== undefined) events.push({ t: h.t, kind: "heal", amount: h.amount, key: h.action, cast: spell(h.action), ...(h.chan && { chan: h.chan }), ...(h.missing && { missing: h.missing }) });
   if (X.revive) for (const f of r.fulls ?? []) events.push({ t: f.t, kind: "full", key: f.action, cast: spell(f.action), seconds: f.seconds });
   // A form's bonus health (Shyvana's Dragon Form): on at the cast, off when its bar runs dry.
   for (const f of r.forms ?? []) if (X.dragon?.health > 0) {
@@ -684,6 +686,19 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
   const log = [];
   sides.forEach((s, n) => { if (s.shields.length) log.push({ t: 0, who: n, kind: "shield", key: "Mosstomper", amount: s.X.pet.shield }); });
   sides.forEach((s, n) => { for (const g of s.guards) log.push({ t: 0, who: n, kind: "guard", key: g.key, amount: g.armor || g.mr, until: Infinity }); });
+  /**
+   * Crowd control on side s at t ends the channel it is in (breaks in HELD): the rest never lands, what follows comes sooner,
+   * and it has no cooldown back: one planned before the full cooldown is left out (drop).
+   */
+  const drop = (s, c) => { for (const q of s.queues) q.events = q.events.filter((e, i) => i < q.i || e.chan !== c); };
+  const stop = (s, t) => {
+    const c = s.chan, rest = c ? c.end + s.offset - t : 0;
+    s.chan = null;
+    if (!(rest > 1e-9)) return;
+    drop(s, c);
+    s.lock = c.ready + s.offset;
+    s.offset -= rest;
+  };
   // Damage over time already on the target: it ticks whatever its dealer does next.
   const dots = [];
   /** The heal factor for side s at t: Ignite's cut. */
@@ -757,6 +772,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       if (strike(dot.n, dot.t, dot.amount * (dot.had ? sides[1 - dot.n].hp / dot.had : 1) + (dot.mark ? dot.mark.dealt * dot.mark.share : 0), dot.key, dot.type ?? "true")) break;
       if (dot.cc) { // a summon's own stun (Daisy's shockwave)
         const held = sides[1 - dot.n], length = dot.cc * (1 - Math.min(1, held.X.me.tenacity.total));
+        if (length > 0) stop(held, dot.t);
         held.free = Math.max(held.free, dot.t + length);
         log.push({ t: dot.t, who: dot.n, kind: "cc", key: dot.key, amount: length });
       }
@@ -768,6 +784,10 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     me.offset += stopped - planned;
     q.held += t - stopped;
     const e = q.events[q.i++];
+    if (e.chan && e.chan !== me.chan) {
+      if (t < (me.lock ?? 0) - 1e-9) { drop(me, e.chan); me.offset -= e.chan.end - e.chan.start; continue; }
+      me.chan = e.chan;
+    }
     if (e.kind === "hit") {
       const had = foe.hp; // bites for a share of current health shrink with it
       if (strike(n, t, e.amount, e.key, e.type)) break;
@@ -829,6 +849,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       log.push({ t, who: n, kind: "hide", key: e.key, amount: e.seconds });
     } else if (e.kind === "cc") {
       const seconds = e.seconds * (e.moved ? 1 : 1 - Math.min(1, foe.X.me.tenacity.total));
+      if (seconds > 0) stop(foe, t);
       if (e.silence) foe.mute = Math.max(foe.mute, t + seconds); else foe.free = Math.max(foe.free, t + seconds);
       log.push({ t, who: n, kind: "cc", key: e.key, amount: seconds, word: e.word, silence: e.silence });
     }
