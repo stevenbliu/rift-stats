@@ -469,6 +469,9 @@ export function plainTarget(t, hpPct = 100) {
  *     the opening's first cast of it is the recast; with no opening the clock casts the recasts at 0 (Lee Sin's Q2).
  *   burst: { share, seconds, again: ["R"] } for seconds from the first damage, each attack and ability also deals share of
  *     what it dealt as magic damage; a cast in again starts the window over (Kayn's Shadow Assassin; CONDITIONS in duel.js).
+ *   shadows: { by: { W: 5 }, copies: ["Q"] } a cast in by leaves a shadow for its seconds; each one up repeats the casts in copies.
+ *   refunds: { E: { W: 3 } } casting E takes 3 s off W's running cooldown.
+ *   low on a part: only against a target under half health (or that share of it, when below 1). rest: seconds between two of it.
  *   Parts with on: "first" land once, with the first attack or ability that deals damage, and again after a cast of their
  *   reset slot (Qiyana's passive and W); with attack, only an attack lands them; with start: false, not before the first
  *   cast of reset; a recast with rearm (RECASTS) counts as that cast (Kha'Zix's Unseen Threat after each R). }
@@ -652,12 +655,15 @@ export function simulate(s) {
     sim.state[key] = { n, until: sim.t + p.pile };
     return n;
   };
+  /** Whether the target is below a part's health limit (low: true or 1 for half, else the share). */
+  const under = (low) => sim.target.currentHp / sim.target.hp.total < (low < 1 ? low : 0.5);
   /** On-hit effects. repeat: an attack's second time, without what one attack does only once. keep: piles don't grow. */
   const onHits = (share = 1, repeat = false, keep = false) => {
     for (const f of effects) f.rule.onHit?.(sim, f, share);
     for (const [slot, parts] of Object.entries(s.parts ?? {})) for (const p of parts) {
       if (repeat && (p.once || p.after || p.cool)) continue;
-      if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || !due(slot, p)) continue;
+      if (p.on !== "attack" || !p.times || (s.ranks?.[slot] ?? 1) < 1 || (p.low && !under(p.low)) || !due(slot, p)) continue;
+      if (p.rest && !sim.ready(`rest${slot}`, p.rest)) continue;
       if (p.every && sim.count(`every${slot}${parts.indexOf(p)}`) % p.every) continue;
       const c = now(slot, p), x = sim.x(s.ranks?.[slot] ?? 1);
       const amount = partAmount(c.part, x) * c.times * share * (1 + boostOf(partKey(slot, p), p, x)) * (repeat || keep ? pileOf(slot, p) : pile(slot, p));
@@ -787,6 +793,7 @@ export function simulate(s) {
   /** recast: { spec, n } for the nth recast (RECASTS), which deals only its own parts. */
   /** Seconds a cast takes (castTimes: { Q: 0, Qr: 0 }, Qr for its recasts; 0.25 when not listed). */
   const castTime = (slot, recast) => (recast ? s.castTimes?.[`${slot}r`] : undefined) ?? s.castTimes?.[slot] ?? 0.25;
+  const shadows = {}; // by the cast that left it: when it goes
   const cast = (slot, held, until = Infinity, recast = null, quiet = false) => {
     sim.settle();
     const rank = s.ranks?.[slot] ?? 1;
@@ -801,6 +808,8 @@ export function simulate(s) {
     if (!recast && s.empower?.cdLess?.[slot] !== undefined) cutCd[slot] = strong ? s.empower.cdLess[slot] : 0;
     sim.casts.push({ t: sim.t, key: slot, recast: recast?.n ?? 0, ...(strong && { empowered: true }) });
     if (!recast && s.dashes?.includes(slot)) sim.state.dashed = sim.t;
+    const copies = 1 + (s.shadows?.copies.includes(slot) ? Object.values(shadows).filter((u) => u > sim.t + 1e-9).length : 0);
+    if (!recast && s.shadows?.by[slot]) shadows[slot] = sim.t + s.shadows.by[slot];
     if (!recast && s.burst?.again?.includes(slot)) sim.state.burst = sim.t;
     for (const f of effects) f.rule.onCast?.(sim, f, slot);
     charge(slot, strongParts);
@@ -824,7 +833,7 @@ export function simulate(s) {
       const own = p.type === "heal" && D?.self?.some(([k, n]) => k === slot && n === i);
       const part = own ? { ...c.part, terms: c.part.terms.filter((t) => t.of !== "missingHp") } : c.part;
       const missing = own ? c.part.terms.filter((t) => t.of === "missingHp").reduce((v, t) => v + evaluate(t.e, sim.x(rank)) * t.scale, 0) * c.times : 0;
-      const amount = partAmount(part, sim.x(rank)) * c.times * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
+      const amount = partAmount(part, sim.x(rank)) * c.times * copies * (recast?.spec.scale ?? 1) * (1 + (s.ramps?.[slot]?.more ?? 0) * rampOf(slot)) * (1 + (hunted() ? s.mark.more?.[slot] ?? 0 : 0));
       if (p.type === "heal") sim.heal(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot, missing);
       else if (p.type === "shield") sim.shield(amount * (slot[0] === "R" ? ultAmp(effects, sim) : 1), slot);
       else {
@@ -928,6 +937,7 @@ export function simulate(s) {
    */
   const spend = (c, last, t) => {
     if (s.needs?.[c.key]) sim.state[`need${c.key}`] = 0;
+    for (const [k, n] of Object.entries(s.refunds?.[c.key] ?? {})) if (typeof last[k] === "number") last[k] -= n;
     // zone: { by, seconds, cd: { Q: 4 } } while the area is up those abilities have that cooldown; its cast cuts a longer one running.
     if (s.zone?.by === c.key) {
       sim.state.zone = t + s.zone.seconds;

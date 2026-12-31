@@ -502,6 +502,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Shaco's box | `TRAPS`, `DELAYS` labels.js | 10 shots 0.5 s apart, 2 s to arm | wiki and game text; first shot at once is assumed | none |
 | Kindred's Wolf | `TRAPS`, `ZONES` labels.js | 8.5 s, 0.558 attacks a second + growth + 25% of her bonus | game files and wiki; first bite at once is assumed | none |
 | Daisy and Zyra's plants | `SUMMONS` labels.js | attack speeds, Daisy's damage | game files and wiki; magic damage assumed for Daisy | none |
+| Zed's shadows and Death Mark | `SHADOWS`, `DEATH_MARKS`, `REFUNDS` labels.js | seconds, share | ability texts; 0.95 s cast from the wiki | none |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -1146,8 +1147,19 @@ Kindred's Wolf turned out to count once. Damage over time ("x a second for y sec
   Assumed: Daisy's hits are magic; the enemy never attacks Daisy or a plant. Left out: R's enraged plants (+50%), more
   than one seed per cast, Zyra R's knock-up 2 s late, Ivern E's burst 2 s late. Both win games through their team too, which
   a 1v1 can't show, so part of the gap may stay.
-- **Found, not fixed yet (queued):** Cho'Gath E (empowers three attacks, counted once), Aatrox W (hits again if the target
-  stays), Ambessa E (a second strike after her dash), Zed's shadows (copy Q and E, not counted).
+- **Zed (31.4 to 7.9).** Four things were missing. His shadows repeat Q for full damage while they stand (`SHADOWS`: W 5 s,
+  R 7.5 s; not E, whose text says extra slashes add no damage). Death Mark repeats 25/40/55% of the physical and magic
+  damage he deals in its 3 s, landing with its own AD damage as it ends (`DEATH_MARKS`), and he is untargetable for its
+  0.95 s cast (`HIDES`, wiki). His passive lands on targets below half health, once per 10 s. E takes 3 s off W
+  (`REFUNDS`); W and E take no cast time. Assumed: every shuriken hits; the repeat is of damage after resists (the wiki
+  stores it before them: the same for physical damage).
+- **Cho'Gath E (26.2 to 36.9, worse).** It empowers his next three attacks and resets the attack timer, as its text and
+  the wiki say; it counted once, with the cast. Kept because it is the rule: he already won too often, and the likely cause is
+  Rupture, which always lands here though it erupts 1.1 s after the cast (queued). The 6 s limit on the three attacks isn't modeled.
+- **Ekko W's passive (17.1 to 19.4)**: his attacks on targets below 30% health deal its missing-health damage.
+- **Ambessa E (18.9, unchanged)**: strikes twice, as she dashes out of it by her own choice.
+- **Aatrox W's second hit**: depends on the enemy staying 1.5 s, so it is the toggle "Chains pull" (off by default;
+  15.1 off, 14.9 on). The pull itself isn't a stop.
 
 RMS gap of every jungler before this section's fixes: Ivern 52, Zyra 48, Skarner 34, Elise and Zac 33, Nunu and Sejuani 32,
 Zed and Udyr 31, Taliyah 30, Lillia 28, Shaco and Cho'Gath 26, Briar 25, Karthus 24, Nocturne and Wukong 22, Jarvan IV and

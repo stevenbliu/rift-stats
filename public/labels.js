@@ -62,7 +62,8 @@ export const CAST_TIMES = {
   Briar: { Q: 0, W: 0, E: 0.15, R: 2.25 },
   Elise: { W: 0.125, Q2: 0, R: 0 }, // Q, E 0.25 (human form)
   Rengar: { W: 0, E: 0, R: 0 }, // Q 0.25 (empowered Q none, not told apart)
-  Chogath: { Q: 0.5, W: 0.5 }, // wiki 2026-12-05; E, R 0.25
+  Chogath: { Q: 0.5, W: 0.5, E: 0 }, // wiki 2026-12-05 and 12-31; R 0.25
+  Zed: { W: 0, E: 0, R: 0.95 }, // wiki 2026-12-31; Q 0.25; R: gone 0.6 s, then a 0.35 s dash
   Kindred: { Q: 0, W: 0 }, // wiki 2026-12-31; E, R 0.25
 };
 
@@ -103,6 +104,7 @@ export const ISOLATED = {
  * in his Brush (45 s, half a second between casts), so its on-hit magic damage counts on every attack.
  */
 export const SET_UP = {
+  Ambessa: { E: { 0: { times: 2 } } }, // she dashes out of E, which strikes again for the same damage (wiki, 2026-12-31)
   Ivern: { W: { 0: everyAttack } },
   Talon: { Q: { 0: off, 1: { times: 1 }, 2: off } }, // melee Q: critical strike; heal and refund on a kill only
   Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
@@ -177,6 +179,7 @@ export const RESETS = {
 
 /** Duels only: casts that reset the attack timer, so an attack can follow right away. Rengar's Q ("next 2 Attacks"). */
 export const SWINGS = {
+  Chogath: ["E"], // "Vorpal Spikes resets Cho'Gath's basic attack timer" (wiki, 2026-12-31)
   Kindred: ["Q"], // "Dance of Arrows resets Lamb's basic attack timer" (wiki, 2026-12-31)
   Rengar: ["Q"],
 };
@@ -195,6 +198,7 @@ export const RECOVERS = {
  */
 export const HIDES = {
   Naafiri: { W: { seconds: "untargetableduration" } },
+  Zed: { R: { seconds: 0.95 } }, // CAST_TIMES
 };
 
 /**
@@ -340,6 +344,28 @@ export const SUMMONS = {
  */
 export const ZONES = {
   Kindred: { by: "W", seconds: 8.5, cd: { Q: "cdnewvalue" } },
+};
+
+/**
+ * Duels only: casts that leave a shadow (by: its seconds, from the texts), each one standing repeating the abilities in
+ * copies for their full damage. Zed's E isn't one: "Enemies hit by multiple slashes take no additional damage".
+ * Assumed: the shadows' shurikens hit too.
+ */
+export const SHADOWS = {
+  Zed: { by: { W: 5, R: 7.5 }, copies: ["Q"] },
+};
+
+/** Duels only: casts that take seconds off another ability's running cooldown when they hit. Zed's E ("shadowhitcdr"). */
+export const REFUNDS = {
+  Zed: { E: { W: 3 } },
+};
+
+/**
+ * Duels only: a cast that marks the target from `after` for `seconds`; as the mark ends, the cast's own damage lands with `share`
+ * (a percent in its text) of the physical and magic damage its owner dealt meanwhile. Zed's Death Mark.
+ */
+export const DEATH_MARKS = {
+  Zed: { R: { after: 0.95, seconds: 3, share: "rdamageamp*100" } },
 };
 
 /**
@@ -497,10 +523,11 @@ export const LABELS = {
   Belveth: { E: { 0: { on: "cast", times: 6, perAs: 40, grow: 1 }, 1: off }, R: { 0: { pile: 5 }, 2: off } }, // 6 strikes + 1 per 40% bonus AS, up to double at no health (wiki, 26.16); R's true damage piles up per attack while the 5 s mark lasts
   Blitzcrank: { R: { 0: { on: "attack", times: 0 } } },
   Corki: { P: { 0: everyAttack }, W: { 0: { times: 1 } } },
+  Chogath: { E: { 0: next(3) } },
   Darius: { Q: { 1: off } },
   Diana: { R: { 1: off } },
   DrMundo: { E: { 1: off } },
-  Ekko: { P: { 0: nth(3) } },
+  Ekko: { P: { 0: nth(3) }, W: { 0: { ...everyAttack, low: 0.3 } } }, // W: attacks on a target below 30% health
   Elise: { P: { 0: off, 1: off } },
   Evelynn: { Q: { 1: next(3), 2: { times: 3 } } },
   Fizz: { W: { 0: once } },
@@ -581,6 +608,7 @@ export const LABELS = {
   Yunara: { Q: { 0: everyAttack, 1: { on: "attack", times: 0 } } },
   Yuumi: { Q: { 1: off } },
   Zaahen: { P: { 0: off } },
+  Zed: { P: { 0: { ...everyAttack, low: 1, rest: 10 } } }, // attacks on a target below half health, once per 10 s ("perunitcd")
   Zoe: { W: { 0: { times: 3 } } },
 };
 

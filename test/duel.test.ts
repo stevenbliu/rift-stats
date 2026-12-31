@@ -766,6 +766,33 @@ describe("summons that fight by themselves (SUMMONS)", () => {
   });
 });
 
+describe("abilities that hit more than once", () => {
+  const side = (id: string, more: any = {}) => D.prepare({ champ: read(`champions/${id}`), level: 9, items: [], runes: [], shards: [], ranks: { Q: 5, W: 1, E: 2, R: 1 }, ...more }, data);
+  const dummy = () => { const Y = side("LeeSin"); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } }; return Y; };
+  const hits = (X: any, Y: any, key: string) => D.duel(X, Y, data, { seconds: 8, head: 8 }).log.filter((e: any) => e.kind === "hit" && e.who === 0 && e.key === key);
+  const play = (id: string, opening: string[]) => ({ ...side(id), opening, casts: [] });
+
+  it("Zed: Q counts once more per shadow up; Death Mark ends 3.95 s after the cast with AD + 25% of what he dealt meanwhile", () => {
+    const Y = dummy(), one = hits(play("Zed", ["Q"]), Y, "Q")[0].amount;
+    expect(hits(play("Zed", ["W", "Q"]), Y, "Q")[0].amount).toBeCloseTo(2 * one, 6);
+    expect(hits(play("Zed", ["W", "R", "Q"]), Y, "Q")[0].amount).toBeCloseTo(3 * one, 6);
+    const X = play("Zed", ["R", "Q"]), log = D.duel(X, Y, data, { seconds: 8, head: 8 }).log.filter((e: any) => e.kind === "hit" && e.who === 0);
+    const pop = log.find((e: any) => e.key === "R"), during = log.filter((e: any) => e.key !== "R" && e.t >= 0.95 && e.t < 3.95).reduce((v: number, e: any) => v + e.amount, 0);
+    expect(pop.t).toBeCloseTo(3.95, 9);
+    expect(pop.amount).toBeCloseTo(X.me.ad.total * 100 / (100 + Y.me.armor.total) + 0.25 * during, 6);
+  });
+
+  it("Cho'Gath's E rides three attacks; Ambessa's E strikes twice; Aatrox's W again after 1.5 s with Chains pull on", () => {
+    const Y = dummy();
+    expect(side("Chogath").parts.E[0]).toMatchObject({ on: "attack", after: 3, times: 1 });
+    expect(side("Ambessa").parts.E[0].times).toBe(2);
+    const w = (conditions: string[]) => hits({ ...side("Aatrox", { conditions }), opening: ["W"], casts: [] }, Y, "W");
+    expect(w([])).toHaveLength(1);
+    const [a, b] = w(["pull"]);
+    expect([b.t - a.t, b.amount / a.amount]).toEqual([expect.closeTo(1.5, 9), expect.closeTo(1, 9)]);
+  });
+});
+
 describe("Shaco's boxes set (CONDITIONS)", () => {
   const shaco = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Shaco"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);
@@ -1152,7 +1179,10 @@ describe("Cho'Gath's Rupture erupts 1.127 s after its cast (DELAYS, CAST_TIMES) 
   it("vs Lee Sin level 3, off: Q's 0.5 s cast, then it hits (80 x 100/135.02 magic resist) and knocks up 1 s at 1.127; the next Q at 6 + 1.127", () => {
     const Y = lee(), log = mine(cho(), Y), q = log.filter((e: any) => e.key === "Q");
     expect(Y.me.mr.total).toBeCloseTo(35.02375, 6);
-    expect(q.map((e: any) => [e.kind, e.t])).toEqual([["hit", 1.127], ["cc", 1.127], ["hit", 7.127], ["cc", 7.127]]);
+    expect(q.slice(0, 2).map((e: any) => [e.kind, e.t])).toEqual([["hit", 1.127], ["cc", 1.127]]);
+    expect(q.slice(2).map((e: any) => e.kind)).toEqual(["hit", "cc"]); // the second cast waits for an attack's windup at most
+    expect(q[2].t).toBeGreaterThanOrEqual(7.127);
+    expect(q[2].t).toBeLessThan(7.127 + 0.35);
     expect(q[0].amount).toBeCloseTo(80 * 100 / (100 + Y.me.mr.total), 6);
     expect(q[1].amount).toBe(1);
     expect(log.find((e: any) => e.key === "A").t).toBeCloseTo(0.5, 6); // after Q's 0.5 s cast, not 0.25
