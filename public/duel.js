@@ -3,7 +3,7 @@
 // and crowd control that holds the other side back (everything it would do next waits until it can act again).
 
 import { abilityBuffs, appliesOnHit, computeStats, effectiveResist, evaluate, grow, heldFor, mitigation, partAmount, partsOf, simulate } from "./engine.js";
-import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
+import { BUFFS, BURROWED, CAST_TIMES, CC_IF, CC_SECONDS, CHARGES, CLONES, DELAYS, DISTANCE, DRAGON, EMPOWER, GAPS, GUARDS, HELD, DASHES, HIDES, ISOLATED, LABELS, MARKS, NEEDS, ONHIT, PROCS, RAMPS, RANKED_BY_R, RECASTS, RECOVERS, RESETS, SET_UP, SUMMONS, SWARMS, SWINGS, TOGGLES, TRAPS, ZONES } from "./labels.js";
 import { controlsOf } from "./effects.js";
 import { keyed } from "./abilities.js";
 import { COMBOS, FORMS, comboSteps } from "./combos.js";
@@ -282,7 +282,7 @@ export function prepare(side, data) {
   const burst = side.burst ?? (spec ? { share: read(spec.share), seconds: read(spec.seconds), again: spec.again ?? [] } : null);
   // Guards up as the fight starts (CONDITIONS rested: Sejuani's Frost Armor after time away from damage).
   const rested = conditions.flatMap((c) => c.rested ?? []).filter((k) => guards[k]);
-  return { rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? TRAPS[champ.id] ?? {}, { level, me }), zone, clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
+  return { rested, before, set, planted, ramped, cooling, primed, charges, open: landed, opens, channeled, charged, stacks, without, ccOff, burst, conditions: side.conditions ?? [], dashes: dashes.by ?? [], gaps, hides, delays: side.delays ?? DELAYS[champ.id] ?? {}, traps: trapsOf(side.traps ?? TRAPS[champ.id] ?? {}, { level, me }), zone, summons: summonsOf(side.summons ?? SUMMONS[champ.id] ?? {}, abilities, ranks, { level, me }), clones: side.clones ?? CLONES[champ.id] ?? {}, swarm: swarmOf(side.swarm ?? SWARMS[champ.id], ranks, me, conditions), procs: procsOf(side.procs ?? PROCS[champ.id], abilities, { level, me }), dragon, auras, empower, pet, ignite, guards, recovers, ramps, resets: side.resets ?? RESETS[champ.id] ?? {}, swings: side.swings ?? SWINGS[champ.id] ?? [], needs: Object.fromEntries(Object.entries(needs).filter(([, n]) => !n.never)), mark, castTimes: side.castTimes ?? Object.assign({ ...CAST_TIMES[champ.id] }, ...conditions.map((c) => c.castTimes ?? {})), id: champ.id, name: champ.name, champ, level, abilities, ranks, parts, recasts, onHit, build, me, casts, opening, combo: shown, timed: buffs.timed, reduce: buffs.reduce, ult, recall: side.recall ?? null, budget: side.budget ?? null };
 }
 
 /** TRAPS with their pace worked out: one that attacks at a rate of its own (Kindred's Wolf) grows with level and attack speed. */
@@ -291,6 +291,23 @@ function trapsOf(traps, { level, me }) {
     if (!t.rate) return [k, t];
     const rate = t.rate * (1 + grow(0, t.perLevel, level) + t.share * (me.as.bonus ?? 0));
     return [k, { every: 1 / rate, shots: Math.max(1, Math.floor(t.seconds * rate + 1e-9)) }];
+  }));
+}
+
+/** SUMMONS at the side's ranks and stats: when each attack comes after the cast, its damage before resists and its stun. */
+function summonsOf(summons, abilities, ranks, { level, me }) {
+  return Object.fromEntries(Object.entries(summons).filter(([k]) => ranks[k] > 0).map(([k, s]) => {
+    const at = (v) => (Array.isArray(v) ? v[Math.min(ranks[k], v.length) - 1] : v), nums = abilities.find((a) => a.key === k).nums;
+    const read = (token) => evaluate(nums[token].e, { level, me, target: {}, melee: me.melee, rank: ranks[k] });
+    const amount = typeof s.damage === "string" ? read(s.damage) : at(s.damage) + (s.ap ?? 0) * (me.ap?.total ?? 0);
+    const every = 1 / (s.rate * (1 + (at(s.bonus) ?? 0))), hits = [];
+    let count = 0, ready = 0;
+    for (let t = s.after; t <= s.seconds + 1e-9; t += every) {
+      const slam = s.third && ++count >= 3 && t >= ready - 1e-9;
+      if (slam) { count = 0; ready = t + s.third.cooldown; }
+      hits.push({ after: t, amount: amount + (slam ? read(s.third.damage) : 0), ...(slam && { cc: s.third.cc }) });
+    }
+    return [k, { ...s, hits }];
   }));
 }
 
@@ -569,6 +586,17 @@ function timeline(X, Y, data, seconds) {
       .map((h) => ({ after: h.t - c.t, amount: h.dealt * copy.share, type: h.type }));
     events.push({ t: c.t, kind: "clone", key: "Clone", cast: true, hits });
   }
+  // SUMMONS: attacks of what a cast summons, against the plain resists; weaker while an earlier one still stands.
+  const until = []; // when each one so far leaves
+  for (const c of r.casts) {
+    const s = c.recast ? null : X.summons?.[c.key];
+    if (!s) continue;
+    const k = { physical: "armor", magic: "mr" }[s.type];
+    const got = k ? mitigation(effectiveResist(target[k].total, s.pen && k === "mr" ? { pen: me.magicPenPct.total, flatPen: me.magicPen.total } : { pen: 0, flatPen: 0 })) : 1;
+    const earlier = [...until];
+    events.push({ t: c.t, kind: "clone", key: s.name, cast: true, hits: s.hits.map((h) => ({ ...h, type: s.type, amount: h.amount * got * (s.overlap !== undefined && earlier.some((u) => u > c.t + h.after) ? s.overlap : 1) })) });
+    until.push(c.t + s.seconds);
+  }
   // SWARMS: each first-form cast stores a pet (up to count; all of them when it arrives full), each swap to the other form
   // summons the stored ones and each swap back ends them. Their attacks are worked out against the plain resists.
   if (X.swarm) {
@@ -671,6 +699,11 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
     if (dot && dot.t <= seconds && (!best || dot.t < best.t)) {
       dots.splice(dots.indexOf(dot), 1);
       if (strike(dot.n, dot.t, dot.amount * (dot.had ? sides[1 - dot.n].hp / dot.had : 1), dot.key, dot.type ?? "true")) break;
+      if (dot.cc) { // a summon's own stun (Daisy's shockwave)
+        const held = sides[1 - dot.n], length = dot.cc * (1 - Math.min(1, held.X.me.tenacity.total));
+        held.free = Math.max(held.free, dot.t + length);
+        log.push({ t: dot.t, who: dot.n, kind: "cc", key: dot.key, amount: length });
+      }
       continue;
     }
     if (!best || !(best.t <= seconds)) break;
@@ -688,7 +721,7 @@ export function duel(A, B, data, { head = 0, seconds = SECONDS } = {}) {
       if (strike(n, t, e.amount, e.key, e.type)) break;
       for (let k = t + 1; k <= seconds + 1e-9; k++) dots.push({ t: k, n, amount: e.amount, key: e.key, type: e.type });
     } else if (e.kind === "clone") {
-      for (const h of e.hits) dots.push({ t: t + h.after, n, amount: h.amount, key: e.key, type: h.type });
+      for (const h of e.hits) dots.push({ t: t + h.after, n, amount: h.amount, key: e.key, type: h.type, cc: h.cc });
     } else if (e.kind === "swarm") {
       // Pets attack on their own clock: the owner's stuns don't hold them (dots), until a swap back (unswarm) ends them.
       for (let k = t + e.windup; k <= seconds + 1e-9; k += e.period) dots.push({ t: k, n, amount: e.amount * e.count, key: e.key, type: e.type, swarm: true });

@@ -740,6 +740,32 @@ describe("Kha'Zix's Unseen Threat after R, and evolved R (CONDITIONS)", () => {
   });
 });
 
+describe("summons that fight by themselves (SUMMONS)", () => {
+  const side = (id: string, ranks: any, level = 9) => D.prepare({ champ: read(`champions/${id}`), level, items: [], runes: [], shards: [], ranks }, data);
+  const dummy = () => { const Y = side("LeeSin", { Q: 5, W: 1, E: 2, R: 1 }); Y.me = { ...Y.me, hp: { ...Y.me.hp, total: 99999 } }; return Y; };
+
+  it("Daisy: 70 magic every 1/0.975 s from her cast on; every third attack adds 90 and stuns for 1 s, 3 s apart at least", () => {
+    const Y = dummy(), log = D.duel(side("Ivern", { Q: 3, W: 1, E: 4, R: 1 }), Y, data, { seconds: 12, head: 12 }).log.filter((e: any) => e.key === "Daisy");
+    const hits = log.filter((e: any) => e.kind === "hit"), got = 100 / (100 + Y.me.mr.total);
+    expect(hits.slice(0, 6).map((e: any) => +(e.amount / got).toFixed(4))).toEqual([70, 70, 160, 70, 70, 160]);
+    expect(hits[1].t - hits[0].t).toBeCloseTo(1 / 0.975, 9);
+    const stuns = log.filter((e: any) => e.kind === "cc");
+    expect(stuns.slice(0, 2).map((e: any) => e.t)).toEqual([hits[2].t, hits[5].t]);
+    expect(stuns[0].amount).toBeCloseTo(1, 9);
+    expect(side("Ivern", { Q: 2, W: 1, E: 1, R: 0 }, 4).summons).toEqual({});
+  });
+
+  it("Zyra's plants: 0.8 attacks a second for 8 s after each Q and E, half damage while an earlier plant stands", () => {
+    const Y = dummy(), X = side("Zyra", { Q: 5, W: 1, E: 2, R: 0 });
+    const hits = D.duel(X, Y, data, { seconds: 6, head: 6 }).log.filter((e: any) => e.key === "Plant");
+    const full = (15 + 60 * 8 / 17) * 100 / (100 + Y.me.mr.total); // 15-75 by level
+    expect(X.summons.E.hits).toHaveLength(7);
+    expect(X.summons.E.hits[1].after - X.summons.E.hits[0].after).toBeCloseTo(1.25, 9);
+    expect(new Set(hits.map((e: any) => e.amount.toFixed(4)))).toEqual(new Set([full.toFixed(4), (full / 2).toFixed(4)]));
+    expect(hits[0].amount).toBeCloseTo(full, 6);
+  });
+});
+
 describe("Shaco's boxes set (CONDITIONS)", () => {
   const shaco = (conditions: string[] = [], ranks: any = { Q: 1, W: 1, E: 1, R: 0 }) => D.prepare({ champ: read("champions/Shaco"), level: 3, items: [], runes: [], shards: [], ranks, conditions }, data);
   const lee = () => D.prepare({ champ: read("champions/LeeSin"), level: 3, items: [], runes: [], shards: [], ranks: { Q: 1, W: 1, E: 1, R: 0 } }, data);

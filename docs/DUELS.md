@@ -501,6 +501,7 @@ not claims about the game; "game rule" numbers come from the wiki and only need 
 | Delayed effects | `DELAYS` labels.js | Ekko's W stuns and shields 3 s after the cast, as he walks straight in; Cho'Gath's Q hits and knocks up 1.127 s after its cast starts | game rule (wiki, 2026-12-05) for the delay; walking in at once is a choice | none: when he detonates it isn't in match data |
 | Shaco's box | `TRAPS`, `DELAYS` labels.js | 10 shots 0.5 s apart, 2 s to arm | wiki and game text; first shot at once is assumed | none |
 | Kindred's Wolf | `TRAPS`, `ZONES` labels.js | 8.5 s, 0.558 attacks a second + growth + 25% of her bonus | game files and wiki; first bite at once is assumed | none |
+| Daisy and Zyra's plants | `SUMMONS` labels.js | attack speeds, Daisy's damage | game files and wiki; magic damage assumed for Daisy | none |
 | Arrive-with timings | `CONDITIONS` duel.js | Rengar cast 2 s / 6 s before, Shaco's boxes 5 s before | choice | none: they describe the toggle |
 | Shyvana's bar | `DRAGON` labels.js | full fury bar with R up, target stays 2 s in E's trail | estimate | timelines can't show fury; stays a named assumption |
 | Bel'Veth on-hit shares | `ONHIT` labels.js | Q full share, piles not added to R | estimate (wiki silent) | practice tool |
@@ -1131,6 +1132,26 @@ page only ever shows one pair. An all-pairs grid, if wanted later, also runs in 
   edge 80). Whether she lands the center is uncertain, so it is a toggle, not an assumption. Level 3 vs Lee Sin: W 177.75
   instead of 59.25. Live data (`COND=center duel-gaps.mjs 0 Lillia`): RMS gap 33.0 to 17.3 (time-weighted 34.2 to 21.3);
   Wukong 6 to 23% (57% of games), Lee Sin 10 to 29% (52), Hecarim 40 to 63% (48). Default asked under Needs Steven.
+
+## Lasting abilities counted as one hit (2026-12-31)
+
+All 46 junglers' texts were searched for things that last or repeat, beside what a duel counts, after Shaco's box and
+Kindred's Wolf turned out to count once. Damage over time ("x a second for y seconds", "over y seconds") was already whole.
+
+- **Ivern's Daisy and Zyra's plants (`SUMMONS`).** Daisy dealt nothing; a plant hit once. Both now attack by themselves for
+  their whole life, through their owner's stuns. Daisy: 45 s, 0.975/1.0875/1.2 attacks a second, 70/100/130 + 15% AP, and
+  every third attack the text's shockwave (90/140/190 + 50% AP, 1 s knock-up, 3 s apart). Plants: 0.8 attacks a second for
+  8 s, half damage while an earlier one stands, one per Q and E. Also Ivern: his Brush's magic damage on every attack (he
+  fights in it), and E's second shield dropped (only when its burst hits nobody). Live Master+ (8 pairs each), RMS gap: Ivern 52.3 to 36.3, Zyra 48.2 to 33.4.
+  Assumed: Daisy's hits are magic; the enemy never attacks Daisy or a plant. Left out: R's enraged plants (+50%), more
+  than one seed per cast, Zyra R's knock-up 2 s late, Ivern E's burst 2 s late. Both win games through their team too, which
+  a 1v1 can't show, so part of the gap may stay.
+- **Found, not fixed yet (queued):** Cho'Gath E (empowers three attacks, counted once), Aatrox W (hits again if the target
+  stays), Ambessa E (a second strike after her dash), Zed's shadows (copy Q and E, not counted).
+
+RMS gap of every jungler before this section's fixes: Ivern 52, Zyra 48, Skarner 34, Elise and Zac 33, Nunu and Sejuani 32,
+Zed and Udyr 31, Taliyah 30, Lillia 28, Shaco and Cho'Gath 26, Briar 25, Karthus 24, Nocturne and Wukong 22, Jarvan IV and
+Shyvana 21, Zaahen 20, the other 25 under 20 (Kindred lowest, 8).
 
 ## Cast times (2026-12-05)
 

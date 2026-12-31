@@ -88,6 +88,8 @@ export const CHARGES = {
  */
 export const ISOLATED = {
   Khazix: { Q: { 0: off, 1: { times: 1 } } },
+  Ivern: { E: { 2: off } }, // the second shield only comes when the burst hits no enemy champion
+  Zyra: { Q: { 1: off }, E: { 1: off } }, // the plants' damage: SUMMONS
 };
 
 /**
@@ -97,9 +99,11 @@ export const ISOLATED = {
  * (part 1) adds its damage when the target is below half health (low). Ice's root and Wild's stealth change nothing
  * when both stand in range. Kha'Zix's Unseen Threat lands on his first attack after each R and recast (invisible again);
  * arriving unseen without R isn't counted. Talon's Q lands in melee range, as both stand in range: the critical strike
- * (part 1) instead of the leap's damage, and its heal (part 2) only comes with a kill, which ends the duel.
+ * (part 1) instead of the leap's damage, and its heal (part 2) only comes with a kill, which ends the duel. Ivern fights
+ * in his Brush (45 s, half a second between casts), so its on-hit magic damage counts on every attack.
  */
 export const SET_UP = {
+  Ivern: { W: { 0: everyAttack } },
   Talon: { Q: { 0: off, 1: { times: 1 }, 2: off } }, // melee Q: critical strike; heal and refund on a kill only
   Khazix: { P: { 0: { on: "first", times: 1, attack: true, reset: "R", start: false } } }, // Unseen Threat: the first attack after each R (or recast)
   Qiyana: { P: { 0: { on: "first", times: 1, reset: "W" } }, Q: { 1: { times: 1, low: 1 } }, W: { 0: everyAttack } },
@@ -308,6 +312,25 @@ export const TRAPS = {
   // Wolf attacks for the territory's 8.5 s. His own pace, from the game files (CommunityDragon kindredwolf.bin.json, 2026-12-31):
   // 0.558 attacks a second, +2.7% a level (taken as Kindred's level), +25% of her bonus attack speed (without Q's 4 s).
   Kindred: { W: { seconds: 8.5, rate: 0.558, perLevel: 0.027, share: 0.25 } },
+};
+
+/**
+ * Duels only: something a cast summons that attacks the target by itself for `seconds`, from `after` the cast, whatever
+ * happens to its owner. damage: by rank plus ap, or a number in the ability's text; rate: attacks a second, times 1 + bonus by rank.
+ * third: every third attack adds that text number and stuns for cc seconds, at most once every cooldown seconds.
+ * overlap: the share an attack deals while an earlier one still stands. pen: its hits get the owner's magic penetration.
+ * Ivern's Daisy: 45 s and the shockwave from the text; 0.75 attacks a second +30/45/60% and 70/100/130 damage (game files,
+ * ivernminion.bin.json and IvernR, 2026-12-31) + 15% AP (wiki). Zyra's plants: 0.8 attacks a second (game files) for 8 s, a second
+ * one on the same target deals 50% (wiki); one per Q and E, as W's two charges and her passive keep seeds in stock.
+ * after: Q's 0.25 s cast and 0.625 s delay, others the cast, and the first attack's windup.
+ * Assumed: Daisy's hits are magic, like her shockwave (not stated); the enemy fights the champion, not Daisy or the plants.
+ */
+export const SUMMONS = {
+  Ivern: { R: { name: "Daisy", seconds: 45, after: 0.8, rate: 0.75, bonus: [0.3, 0.45, 0.6], damage: [70, 100, 130], ap: 0.15, type: "magic", third: { damage: "totalshockwavedamage", cc: 1, cooldown: 3 } } },
+  Zyra: {
+    Q: { name: "Plant", seconds: 8, after: 1.15, rate: 0.8, damage: "spell.zyrap:plantdamage", type: "magic", overlap: 0.5, pen: true },
+    E: { name: "Plant", seconds: 8, after: 0.5, rate: 0.8, damage: "spell.zyrap:plantdamage", type: "magic", overlap: 0.5, pen: true },
+  },
 };
 
 /**
